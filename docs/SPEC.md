@@ -1,0 +1,151 @@
+# Spinebound — Product & Architecture Spec
+
+Open-source (GPLv3) Android EPUB reader with a Material 3 Expressive interface, in the spirit of Moon+ Reader.
+Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target/compile SDK 36 · single `:app` module.
+
+## 1. Decisions
+
+| Topic | Decision |
+|---|---|
+| Language / UI | Kotlin, Jetpack Compose, Material 3 (Expressive components where stable), Material 3 Adaptive |
+| Architecture | MVVM + unidirectional data flow; domain layer (use cases) only where logic is shared or complex |
+| DI | Hilt (KSP) |
+| Database | Room (KSP) with exported schemas and migration tests |
+| Settings storage | DataStore Preferences |
+| Reading engine | Readium Kotlin Toolkit (shared, streamer, navigator) |
+| Navigation | Navigation Compose with type-safe `@Serializable` routes |
+| Images | Coil (covers) |
+| Background work | WorkManager (folder scanning) |
+| Formats in v1.0 | EPUB only |
+| Importing | Both: pick files, and watched folders that are rescanned |
+| File storage | Read in place via SAF URIs with persistable permissions; no copying |
+| Default reading mode | Paginated |
+| Reader page theme | Follows app light/dark by default ("Auto"), user can override |
+| v1.0 features | Library, reader, reader customization, bookmarks, in-book search |
+| Later | Highlights & notes, text-to-speech, reading stats, PDF/CBZ, OPDS, WebDAV sync |
+| License | GPLv3; no proprietary dependencies (keeps F-Droid possible) |
+| Formatting | ktlint (android_studio style) via the ktlint Gradle plugin |
+
+## 2. Architecture
+
+```
+UI (Compose)            Route → Screen(UiState, events)
+                          │
+ViewModel               StateFlow<UiState>, event functions
+                          │
+Domain (optional)       Use cases for shared/complex logic
+                          │
+Data                    Repositories → Room DAOs · DataStore · Readium · SAF
+```
+
+- Screens are stateless; Routes connect ViewModels and navigation.
+- ViewModels hold no Android `Context`; anything needing it lives in the data layer.
+- Repositories map entities to domain models and expose `Flow`s.
+- Coroutines with injected dispatchers; no blocking I/O on the main thread.
+
+### Package layout
+
+```
+com.mowtiie.spinebound
+├── SpineboundApplication.kt        (@HiltAndroidApp)
+├── MainActivity.kt                 (FragmentActivity, edge-to-edge, hosts NavHost)
+├── core/                           constants, dispatchers qualifiers, result helpers
+├── di/                             DatabaseModule, ReadiumModule, DataStoreModule, DispatchersModule
+├── data/
+│   ├── db/                         AppDatabase, Converters, migration/
+│   ├── db/dao/                     BookDao, BookmarkDao, WatchedFolderDao
+│   ├── db/entity/                  BookEntity, BookmarkEntity, WatchedFolderEntity
+│   ├── preferences/                AppPreferencesRepository, ReaderPreferencesRepository (DataStore)
+│   ├── readium/                    ReadiumServices, CoverExtractor, PublicationMetadataReader
+│   ├── importer/                   BookImporter, FolderScanWorker
+│   └── repository/                 BookRepository, BookmarkRepository, FolderRepository
+├── domain/
+│   ├── model/                      Book, Bookmark, WatchedFolder, ReaderSettings, enums
+│   └── usecase/                    only when needed (e.g. ImportBooksUseCase)
+└── ui/
+    ├── theme/                      Theme, Color, Type, Shape
+    ├── navigation/                 Routes, SpineboundNavHost
+    ├── components/                 shared composables (BookCover, EmptyState, ...)
+    ├── library/  details/  reader/  settings/  folders/
+```
+
+## 3. Data model (Room, version 1)
+
+**books** (`BookEntity`)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | Long, PK autoGenerate | |
+| uri | String, unique index | SAF document URI |
+| title | String | |
+| author | String? | |
+| description | String? | |
+| publisher | String? | |
+| language | String? | |
+| cover_path | String? | cached cover file in app storage |
+| file_size | Long | bytes |
+| added_at | Long | epoch millis |
+| last_opened_at | Long? | indexed (Continue reading) |
+| progression | Float | 0..1, for library cards |
+| locator_json | String? | Readium `Locator` |
+| is_finished | Boolean | |
+| is_missing | Boolean | URI no longer readable |
+| folder_id | Long? | FK → watched_folders, SET NULL |
+
+**bookmarks** (`BookmarkEntity`)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | Long, PK | |
+| book_id | Long, FK → books, CASCADE, indexed | |
+| locator_json | String | |
+| chapter_title | String? | |
+| snippet | String? | text around the position |
+| progression | Float | total progression 0..1 |
+| created_at | Long | |
+
+**watched_folders** (`WatchedFolderEntity`)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | Long, PK | |
+| tree_uri | String, unique index | SAF tree URI |
+| display_name | String | |
+| last_scanned_at | Long? | |
+
+Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`, `LibraryLayout { GRID, LIST }`, `ReaderTheme { AUTO, DAY, SEPIA, NIGHT }`, `ReadingMode { PAGINATED, SCROLL }`, `SpacingPreset { COMPACT, NORMAL, RELAXED }`, `TextAlignment { START, JUSTIFIED }`, `ThemeMode { SYSTEM, LIGHT, DARK }`.
+
+## 4. DataStore preferences
+
+- App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `keep_screen_on`, `volume_keys_turn_pages`, `tap_zones_enabled`, `missing_books_behavior`.
+- Reader defaults: `reader_theme`, `font_size`, `font_family`, `line_spacing`, `page_margins`, `text_alignment`, `reading_mode`, `publisher_styles`.
+
+Key names are `const val`s in the repository companion objects.
+
+## 5. Navigation
+
+Routes (`@Serializable`): `Library`, `BookDetails(bookId: Long)`, `Reader(bookId: Long, openBookmarks: Boolean = false)`, `Settings`, `WatchedFolders`.
+On expanded+ windows, Library + BookDetails and Settings + category render in `ListDetailPaneScaffold`.
+
+## 6. Milestones
+
+Each milestone ends with a building app and passing unit tests.
+
+1. **Foundation**: dependencies, Hilt, Room v1 schema, DataStore, theme (dynamic + static fallback), navigation skeleton, empty Library screen, ktlint, LICENSE/README/CHANGELOG.
+   *Done when:* app launches to the Library empty state in light and dark, edge-to-edge, on Android 10 and 14+.
+2. **Import & library**: file picker and folder picking with persistable permissions, metadata + cover extraction via Readium, grid/list, sort, search, remove with undo, missing-file detection, WorkManager folder rescan.
+   *Done when:* importing a folder of 20 EPUBs shows progress, covers and metadata; duplicates are skipped; a deleted file shows as missing.
+3. **Basic reader**: open EPUB, paginated reading, tap zones, controls toggle, progress slider, TOC sheet, save/restore `Locator` (incl. rotation and process death), Continue reading row.
+   *Done when:* reopening a book returns to the exact position; rotation keeps the position.
+4. **Reader customization**: display settings sheet backed by DataStore + `EpubPreferences`, Auto/Day/Sepia/Night, scroll mode, two-page spread on wide screens.
+   *Done when:* every setting applies live and persists across launches.
+5. **Bookmarks**: toggle bookmark in reader, Bookmarks tab, swipe to delete with undo, open-on-bookmarks from Book details.
+6. **In-book search**: search UI per breakpoint, streamed results grouped by chapter, jump + highlight + "Jump back".
+7. **Settings, adaptive polish & release**: Settings and Watched folders screens, list-detail on large screens, accessibility pass (TalkBack, 48dp targets, contrast), CI (GitHub Actions: ktlint + unit tests + assembleRelease), signed v1.0.0.
+
+## 7. Risks
+
+- Fragment inside Compose: verify lifecycle, rotation and process death in milestone 3.
+- Malformed EPUBs: show "Couldn't open this book", never crash; keep a set of messy test files.
+- Revoked/moved URIs: detect on open and on rescan; mark as missing.
+- Large libraries: paging or lazy loading for covers; folder scans off the main thread with progress.

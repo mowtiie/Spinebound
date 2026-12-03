@@ -1,82 +1,311 @@
 package com.mowtiie.spinebound.ui.library
 
 import android.content.res.Configuration
+import android.content.res.Resources
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.ImportProgress
+import com.mowtiie.spinebound.domain.model.ImportSummary
+import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
 @Composable
-fun LibraryScreen(
-    uiState: LibraryUiState,
-    onAddBooksClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun LibraryScreen(uiState: LibraryUiState, actions: LibraryActions, modifier: Modifier = Modifier) {
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val horizontalMargin = if (isAtLeastMedium) 24.dp else 16.dp
+    var isSearchOpen by rememberSaveable { mutableStateOf(false) }
+    var isAddMenuOpen by rememberSaveable { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val searchText = rememberTextFieldState()
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            // Becomes a search app bar when search lands in milestone 2.
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                navigationIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_logo),
-                        contentDescription = null,
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                },
-                actions = {
-                    IconButton(onClick = onSettingsClick) {
-                        Icon(
-                            imageVector = Icons.Outlined.Settings,
-                            contentDescription = stringResource(R.string.library_open_settings)
-                        )
-                    }
+    LaunchedEffect(searchText) {
+        snapshotFlow { searchText.text.toString() }.collect(actions.onQueryChanged)
+    }
+    UndoRemovalSnackbar(uiState.removedIds, snackbarHostState, actions)
+    ImportSummarySnackbar(uiState.importState.summary, snackbarHostState, actions.onImportSummaryShown)
+    BackHandler(enabled = uiState.isSelecting, onBack = actions.onSelectionCleared)
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                if (uiState.isSelecting) {
+                    SelectionTopBar(uiState.selectedIds.size, actions.onSelectionCleared)
+                } else {
+                    LibraryTopBar(onSearchClick = { isSearchOpen = true }, onSettingsClick = actions.onSettingsClick)
                 }
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            floatingActionButton = {
+                if (!uiState.isSelecting && !uiState.isLoading) {
+                    // The menu brings its own 16dp margin on top of the Scaffold's.
+                    val inset = if (isAtLeastMedium) 8.dp else 16.dp
+                    AddBooksMenu(
+                        expanded = isAddMenuOpen,
+                        onExpandedChange = { isAddMenuOpen = it },
+                        onAddFilesClick = actions.onAddFilesClick,
+                        onAddFolderClick = actions.onAddFolderClick,
+                        modifier = Modifier.offset(x = inset, y = inset)
+                    )
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                LibraryContent(
+                    uiState = uiState,
+                    actions = actions,
+                    horizontalMargin = horizontalMargin,
+                    onAddBooksClick = { isAddMenuOpen = true }
+                )
+                if (uiState.isSelecting) {
+                    SelectionToolbar(actions, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+                }
+            }
+        }
+
+        if (isSearchOpen) {
+            LibrarySearch(
+                textFieldState = searchText,
+                results = uiState.searchResults,
+                isDocked = isAtLeastMedium,
+                horizontalMargin = horizontalMargin,
+                onResultClick = actions.onBookClick,
+                onClose = { isSearchOpen = false }
             )
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            // The book grid and list arrive with importing in milestone 2.
-            if (uiState.isEmpty) {
-                EmptyState(
-                    illustration = R.drawable.ic_empty_shelf,
-                    title = R.string.library_empty_title,
-                    actionLabel = R.string.library_empty_add_books,
-                    onActionClick = onAddBooksClick,
-                    horizontalMargin = horizontalMargin
+    }
+}
+
+@Composable
+private fun LibraryContent(
+    uiState: LibraryUiState,
+    actions: LibraryActions,
+    horizontalMargin: Dp,
+    onAddBooksClick: () -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        uiState.importState.progress?.let { ImportIndicator(it, horizontalMargin) }
+        if (uiState.isEmpty) {
+            EmptyState(
+                illustration = R.drawable.ic_empty_shelf,
+                title = R.string.library_empty_title,
+                actionLabel = R.string.library_empty_add_books,
+                onActionClick = onAddBooksClick,
+                horizontalMargin = horizontalMargin
+            )
+        } else if (!uiState.isLoading) {
+            LibraryControls(
+                sort = uiState.sort,
+                layout = uiState.layout,
+                onSortSelected = actions.onSortSelected,
+                onLayoutSelected = actions.onLayoutSelected,
+                horizontalMargin = horizontalMargin
+            )
+            val onClick: (Long) -> Unit = { id ->
+                if (uiState.isSelecting) actions.onSelectionToggled(id) else actions.onBookClick(id)
+            }
+            when (uiState.layout) {
+                LibraryLayout.GRID -> BookGrid(
+                    books = uiState.books,
+                    selectedIds = uiState.selectedIds,
+                    horizontalMargin = horizontalMargin,
+                    onClick = onClick,
+                    onLongClick = actions.onSelectionToggled
+                )
+
+                LibraryLayout.LIST -> BookList(
+                    books = uiState.books,
+                    selectedIds = uiState.selectedIds,
+                    horizontalMargin = horizontalMargin,
+                    onClick = onClick,
+                    onLongClick = actions.onSelectionToggled
                 )
             }
         }
     }
+}
+
+// A single book gets a loading indicator; several get a determinate bar with a count.
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ImportIndicator(progress: ImportProgress, horizontalMargin: Dp) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalMargin, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (progress.total == 1) {
+            val description = stringResource(R.string.library_importing)
+            LoadingIndicator(Modifier.semantics { contentDescription = description })
+        } else {
+            LinearProgressIndicator(
+                progress = { progress.done.toFloat() / progress.total },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(stringResource(R.string.library_importing_count, progress.done, progress.total))
+        }
+    }
+}
+
+@Composable
+private fun LibraryTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
+    TopAppBar(
+        title = { AppBarTitle(stringResource(R.string.app_name)) },
+        actions = {
+            IconButton(onClick = onSearchClick) {
+                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.library_search))
+            }
+            IconButton(onClick = onSettingsClick) {
+                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.library_open_settings))
+            }
+        }
+    )
+}
+
+@Composable
+private fun SelectionTopBar(count: Int, onClose: () -> Unit) {
+    TopAppBar(
+        title = { AppBarTitle(pluralStringResource(R.plurals.library_selection_count, count, count)) },
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.library_selection_clear))
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SelectionToolbar(actions: LibraryActions, modifier: Modifier = Modifier) {
+    HorizontalFloatingToolbar(
+        expanded = true,
+        modifier = modifier,
+        // Standard colors match the list rows behind it.
+        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
+    ) {
+        IconButton(onClick = actions.onRemoveSelected) {
+            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_remove))
+        }
+        IconButton(onClick = actions.onMarkSelectedFinished) {
+            Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.library_mark_finished))
+        }
+    }
+}
+
+@Composable
+private fun UndoRemovalSnackbar(removedIds: Set<Long>, hostState: SnackbarHostState, actions: LibraryActions) {
+    val resources = LocalResources.current
+    val currentActions by rememberUpdatedState(actions)
+    LaunchedEffect(removedIds) {
+        if (removedIds.isEmpty()) return@LaunchedEffect
+        val result = hostState.showSnackbar(
+            message = resources.getQuantityString(R.plurals.library_removed, removedIds.size, removedIds.size),
+            actionLabel = resources.getString(R.string.library_undo),
+            duration = SnackbarDuration.Long
+        )
+        when (result) {
+            SnackbarResult.ActionPerformed -> currentActions.onUndoRemove(removedIds)
+            SnackbarResult.Dismissed -> currentActions.onUndoExpired(removedIds)
+        }
+    }
+}
+
+@Composable
+private fun ImportSummarySnackbar(summary: ImportSummary?, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val resources = LocalResources.current
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(summary) {
+        if (summary == null) return@LaunchedEffect
+        hostState.showSnackbar(summary.message(resources), duration = SnackbarDuration.Long)
+        currentOnShown()
+    }
+}
+
+private fun ImportSummary.message(resources: Resources): String = listOfNotNull(
+    added.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.library_summary_added, it, it) },
+    skipped.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.library_summary_skipped, it, it) },
+    failed.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.library_summary_failed, it, it) },
+    resources.getString(R.string.library_summary_limit).takeIf { limitReached },
+    resources.getString(R.string.library_summary_folder_failed).takeIf { folderFailed }
+).joinToString(" · ")
+
+private val PREVIEW_BOOKS = listOf("Middlemarch", "Dracula", "Persuasion", "Walden").mapIndexed { index, title ->
+    Book(
+        id = index.toLong(),
+        uri = "content://books/$index",
+        title = title,
+        author = "An Author",
+        description = null,
+        publisher = null,
+        language = null,
+        coverPath = null,
+        fileSize = 1,
+        addedAt = 1,
+        lastOpenedAt = null,
+        progression = index / 4f,
+        locator = null,
+        isFinished = false,
+        isMissing = index == 3,
+        folderId = null
+    )
 }
 
 @Preview(name = "Light")
@@ -85,10 +314,19 @@ fun LibraryScreen(
 @Composable
 private fun LibraryScreenEmptyPreview() {
     SpineboundTheme(dynamicColor = false) {
+        LibraryScreen(uiState = LibraryUiState(isLoading = false), actions = LibraryActions())
+    }
+}
+
+@Preview(name = "Books light")
+@Preview(name = "Books dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Books wide", widthDp = 900, heightDp = 600)
+@Composable
+private fun LibraryScreenBooksPreview() {
+    SpineboundTheme(dynamicColor = false) {
         LibraryScreen(
-            uiState = LibraryUiState(isLoading = false),
-            onAddBooksClick = {},
-            onSettingsClick = {}
+            uiState = LibraryUiState(isLoading = false, books = PREVIEW_BOOKS),
+            actions = LibraryActions()
         )
     }
 }

@@ -57,7 +57,10 @@ data class BookEntity(
     @ColumnInfo(name = COLUMN_IS_MISSING)
     val isMissing: Boolean = false,
     @ColumnInfo(name = COLUMN_FOLDER_ID)
-    val folderId: Long? = null
+    val folderId: Long? = null,
+    // Removed books stay as rows so a folder rescan does not add them again.
+    @ColumnInfo(name = COLUMN_IS_REMOVED, defaultValue = "0")
+    val isRemoved: Boolean = false
 ) {
     companion object {
         const val TABLE_NAME = "books"
@@ -77,5 +80,6 @@ data class BookEntity(
         const val COLUMN_IS_FINISHED = "is_finished"
         const val COLUMN_IS_MISSING = "is_missing"
         const val COLUMN_FOLDER_ID = "folder_id"
+        const val COLUMN_IS_REMOVED = "is_removed"
     }
 }

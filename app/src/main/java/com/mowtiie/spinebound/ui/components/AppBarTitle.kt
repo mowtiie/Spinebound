@@ -1,0 +1,19 @@
+package com.mowtiie.spinebound.ui.components
+
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+
+// Every top app bar title is serif.
+@Composable
+fun AppBarTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier,
+        fontFamily = FontFamily.Serif,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}

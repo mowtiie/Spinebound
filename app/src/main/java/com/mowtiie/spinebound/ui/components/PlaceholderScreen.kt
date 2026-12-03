@@ -24,7 +24,7 @@ fun PlaceholderScreen(@StringRes title: Int, onBackClick: () -> Unit, modifier: 
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(title)) },
+                title = { AppBarTitle(stringResource(title)) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(

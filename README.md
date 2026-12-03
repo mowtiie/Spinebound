@@ -2,7 +2,7 @@
 
 An open-source EPUB reader for Android with a Material 3 Expressive interface.
 
-Spinebound is in early development: the app currently opens to an empty library.
+Spinebound is in early development: you can build a library of your EPUB files, but reading them isn't implemented yet.
 
 ## Planned for v1.0
 

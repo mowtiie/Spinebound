@@ -1,0 +1,35 @@
+package com.mowtiie.spinebound.data.importer
+
+import android.content.Context
+import androidx.hilt.work.HiltWorker
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+
+@HiltWorker
+class FolderScanWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted parameters: WorkerParameters,
+    private val scanner: FolderScanner,
+    private val tracker: ImportTracker
+) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        var showedProgress = false
+        try {
+            val summary = scanner.scan {
+                showedProgress = true
+                tracker.onProgress(it)
+            }
+            tracker.onFinished(summary)
+        } finally {
+            // Leave the progress of a file import running alongside alone.
+            if (showedProgress) tracker.onProgress(null)
+        }
+        return Result.success()
+    }
+
+    companion object {
+        const val UNIQUE_NAME = "folder_scan"
+    }
+}

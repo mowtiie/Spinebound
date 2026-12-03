@@ -1,0 +1,29 @@
+package com.mowtiie.spinebound.ui.library
+
+import com.mowtiie.spinebound.domain.model.BookSort
+import com.mowtiie.spinebound.fake.testBook
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class BookSortingTest {
+    private val anonymous = testBook(id = 1, title = "beowulf", author = null, addedAt = 3)
+    private val emma = testBook(id = 2, title = "Emma", author = "Jane Austen", addedAt = 1, lastOpenedAt = 9)
+    private val dracula = testBook(id = 3, title = "Dracula", author = "bram Stoker", addedAt = 2)
+    private val books = listOf(emma, dracula, anonymous)
+
+    @Test
+    fun `sorts every way, ignoring case`() {
+        assertEquals(listOf(anonymous, dracula, emma), books.sortedFor(BookSort.TITLE))
+        assertEquals(listOf(dracula, emma, anonymous), books.sortedFor(BookSort.AUTHOR))
+        assertEquals(listOf(emma, anonymous, dracula), books.sortedFor(BookSort.RECENTLY_READ))
+        assertEquals(listOf(anonymous, dracula, emma), books.sortedFor(BookSort.DATE_ADDED))
+    }
+
+    @Test
+    fun `matches title or author`() {
+        assertEquals(listOf(emma), books.matching(" AUSTEN "))
+        assertEquals(listOf(dracula), books.matching("drac"))
+        assertEquals(books, books.matching("  "))
+        assertEquals(emptyList<Any>(), books.matching("ulysses"))
+    }
+}

@@ -2,25 +2,113 @@ package com.mowtiie.spinebound.data.repository
 
 import com.mowtiie.spinebound.core.DefaultDispatcher
 import com.mowtiie.spinebound.data.db.dao.BookDao
+import com.mowtiie.spinebound.data.db.dao.WatchedFolderDao
 import com.mowtiie.spinebound.data.db.entity.BookEntity
+import com.mowtiie.spinebound.data.importer.CoverStore
+import com.mowtiie.spinebound.data.importer.DocumentSource
+import com.mowtiie.spinebound.data.importer.LibraryLock
+import com.mowtiie.spinebound.data.importer.PermissionResult
+import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
 import com.mowtiie.spinebound.domain.model.Book
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+enum class RelocateResult { RELOCATED, ALREADY_IN_LIBRARY, LIMIT_REACHED, FAILED }
 
 interface BookRepository {
     fun observeBooks(): Flow<List<Book>>
+
+    // Emits null once the book is removed.
+    fun observeBook(id: Long): Flow<Book?>
+
+    fun displayLocation(uri: String): String
+
+    suspend fun remove(ids: Set<Long>)
+
+    suspend fun restore(ids: Set<Long>)
+
+    // Cleans up books removed by hand once they cannot be undone. All of them when ids is null.
+    suspend fun purgeRemoved(ids: Set<Long>? = null)
+
+    suspend fun setFinished(ids: Set<Long>, finished: Boolean)
+
+    suspend fun relocate(id: Long, uri: String): RelocateResult
 }
 
 class DefaultBookRepository @Inject constructor(
     private val bookDao: BookDao,
+    private val folderDao: WatchedFolderDao,
+    private val lock: LibraryLock,
+    private val documentSource: DocumentSource,
+    private val metadataReader: PublicationMetadataReader,
+    private val coverStore: CoverStore,
     @param:DefaultDispatcher private val dispatcher: CoroutineDispatcher
 ) : BookRepository {
     override fun observeBooks(): Flow<List<Book>> = bookDao.observeAll()
         .map { books -> books.map { it.toBook() } }
         .flowOn(dispatcher)
+
+    override fun observeBook(id: Long): Flow<Book?> = bookDao.observeById(id).map { it?.toBook() }.flowOn(dispatcher)
+
+    override fun displayLocation(uri: String): String = documentSource.displayPath(uri)
+
+    override suspend fun remove(ids: Set<Long>) = bookDao.setRemoved(ids, true)
+
+    override suspend fun restore(ids: Set<Long>) = bookDao.setRemoved(ids, false)
+
+    override suspend fun purgeRemoved(ids: Set<Long>?) = withContext(dispatcher) {
+        lock.withLock {
+            // With a folder watched, the record is what stops a rescan from adding the book (or a copy) again.
+            val keepRecords = folderDao.getAll().isNotEmpty()
+            bookDao.getAll()
+                .filter { it.isRemoved && it.folderId == null && (ids == null || it.id in ids) }
+                .forEach { book ->
+                    if (!keepRecords) {
+                        if (bookDao.deleteRemoved(book.id) == 0) return@forEach
+                        book.coverPath?.let { coverStore.delete(it) }
+                    } else if (bookDao.getById(book.id)?.isRemoved != true) {
+                        return@forEach
+                    }
+                    documentSource.releasePermission(book.uri)
+                }
+        }
+    }
+
+    override suspend fun setFinished(ids: Set<Long>, finished: Boolean) = bookDao.setFinished(ids, finished)
+
+    override suspend fun relocate(id: Long, uri: String): RelocateResult = withContext(dispatcher) {
+        lock.withLock { relocateLocked(id, uri) }
+    }
+
+    private suspend fun relocateLocked(id: Long, uri: String): RelocateResult {
+        val book = bookDao.getById(id) ?: return RelocateResult.FAILED
+        val key = documentSource.documentKey(uri)
+        val sameFile = bookDao.getAll().filter { it.id != id && documentSource.documentKey(it.uri) == key }
+        if (sameFile.any { !it.isRemoved }) return RelocateResult.ALREADY_IN_LIBRARY
+        when (documentSource.takePermission(uri)) {
+            PermissionResult.LIMIT_REACHED -> return RelocateResult.LIMIT_REACHED
+            PermissionResult.FAILED -> return RelocateResult.FAILED
+            PermissionResult.GRANTED -> Unit
+        }
+        val document = documentSource.info(uri)
+        if (document == null || metadataReader.read(uri) == null) {
+            if (uri != book.uri && sameFile.none { it.uri == uri }) documentSource.releasePermission(uri)
+            return RelocateResult.FAILED
+        }
+        // A removed record of this file is replaced by the book the user is pointing at it.
+        sameFile.forEach { removed ->
+            bookDao.delete(removed)
+            removed.coverPath?.let { coverStore.delete(it) }
+        }
+        // The file is now one the user picked, so it no longer follows a folder.
+        bookDao.updateLocation(id, uri, document.size, folderId = null)
+        if (book.uri != uri) documentSource.releasePermission(book.uri)
+        return RelocateResult.RELOCATED
+    }
 }
 
 private fun BookEntity.toBook() = Book(

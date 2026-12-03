@@ -1,11 +1,21 @@
 package com.mowtiie.spinebound.di
 
+import com.mowtiie.spinebound.data.importer.CoverStore
+import com.mowtiie.spinebound.data.importer.DocumentSource
+import com.mowtiie.spinebound.data.importer.FileCoverStore
+import com.mowtiie.spinebound.data.importer.SafDocumentSource
+import com.mowtiie.spinebound.data.importer.ScanScheduler
+import com.mowtiie.spinebound.data.importer.WorkManagerScanScheduler
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.DefaultAppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.DefaultReaderPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
+import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
+import com.mowtiie.spinebound.data.readium.ReadiumMetadataReader
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.DefaultBookRepository
+import com.mowtiie.spinebound.data.repository.DefaultImportRepository
+import com.mowtiie.spinebound.data.repository.ImportRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -26,4 +36,19 @@ interface RepositoryModule {
     @Binds
     @Singleton
     fun bindReaderPreferencesRepository(repository: DefaultReaderPreferencesRepository): ReaderPreferencesRepository
+
+    @Binds
+    fun bindImportRepository(repository: DefaultImportRepository): ImportRepository
+
+    @Binds
+    fun bindDocumentSource(source: SafDocumentSource): DocumentSource
+
+    @Binds
+    fun bindCoverStore(store: FileCoverStore): CoverStore
+
+    @Binds
+    fun bindScanScheduler(scheduler: WorkManagerScanScheduler): ScanScheduler
+
+    @Binds
+    fun bindMetadataReader(reader: ReadiumMetadataReader): PublicationMetadataReader
 }

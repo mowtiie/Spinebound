@@ -11,14 +11,24 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BookDao {
-    @Query("SELECT * FROM ${BookEntity.TABLE_NAME} ORDER BY ${BookEntity.COLUMN_ADDED_AT} DESC")
+    @Query(
+        "SELECT * FROM ${BookEntity.TABLE_NAME} WHERE ${BookEntity.COLUMN_IS_REMOVED} = 0 " +
+            "ORDER BY ${BookEntity.COLUMN_ADDED_AT} DESC"
+    )
     fun observeAll(): Flow<List<BookEntity>>
 
-    @Query("SELECT * FROM ${BookEntity.TABLE_NAME} WHERE ${BookEntity.COLUMN_ID} = :id")
+    @Query(
+        "SELECT * FROM ${BookEntity.TABLE_NAME} " +
+            "WHERE ${BookEntity.COLUMN_ID} = :id AND ${BookEntity.COLUMN_IS_REMOVED} = 0"
+    )
     fun observeById(id: Long): Flow<BookEntity?>
 
-    @Query("SELECT * FROM ${BookEntity.TABLE_NAME} WHERE ${BookEntity.COLUMN_URI} = :uri")
-    suspend fun getByUri(uri: String): BookEntity?
+    // Includes removed books: importing has to know about them.
+    @Query("SELECT * FROM ${BookEntity.TABLE_NAME}")
+    suspend fun getAll(): List<BookEntity>
+
+    @Query("SELECT * FROM ${BookEntity.TABLE_NAME} WHERE ${BookEntity.COLUMN_ID} = :id")
+    suspend fun getById(id: Long): BookEntity?
 
     // Returns the new row id, or -1 if a book with the same URI already exists.
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -29,4 +39,37 @@ interface BookDao {
 
     @Delete
     suspend fun delete(book: BookEntity)
+
+    // Only these columns, so a change made meanwhile to the rest of the row survives.
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_URI} = :uri, " +
+            "${BookEntity.COLUMN_FILE_SIZE} = :fileSize, ${BookEntity.COLUMN_FOLDER_ID} = :folderId, " +
+            "${BookEntity.COLUMN_IS_MISSING} = 0 WHERE ${BookEntity.COLUMN_ID} = :id"
+    )
+    suspend fun updateLocation(id: Long, uri: String, fileSize: Long, folderId: Long?)
+
+    // Does nothing if the removal was undone in the meantime. Returns the number of rows deleted.
+    @Query(
+        "DELETE FROM ${BookEntity.TABLE_NAME} WHERE ${BookEntity.COLUMN_ID} = :id " +
+            "AND ${BookEntity.COLUMN_IS_REMOVED} = 1 AND ${BookEntity.COLUMN_FOLDER_ID} IS NULL"
+    )
+    suspend fun deleteRemoved(id: Long): Int
+
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_IS_REMOVED} = :removed " +
+            "WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
+    )
+    suspend fun setRemoved(ids: Collection<Long>, removed: Boolean)
+
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_IS_FINISHED} = :finished " +
+            "WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
+    )
+    suspend fun setFinished(ids: Collection<Long>, finished: Boolean)
+
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_IS_MISSING} = :missing " +
+            "WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
+    )
+    suspend fun setMissing(ids: Collection<Long>, missing: Boolean)
 }

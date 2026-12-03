@@ -1,0 +1,55 @@
+package com.mowtiie.spinebound.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import java.io.File
+
+// Decorative: the title is always shown as text next to the cover.
+@Composable
+fun BookCover(title: String, coverPath: String?, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .aspectRatio(2f / 3f)
+            // 12dp rather than the carousel's 28dp, so covers look like books.
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.padding(4.dp),
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = FontFamily.Serif,
+            textAlign = TextAlign.Center,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (coverPath != null) {
+            AsyncImage(
+                model = File(coverPath),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
+    }
+}

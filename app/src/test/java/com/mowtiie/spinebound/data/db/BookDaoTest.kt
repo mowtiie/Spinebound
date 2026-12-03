@@ -38,10 +38,37 @@ class BookDaoTest : DatabaseTest() {
 
         dao.update(saved.copy(locator = locator(0.25f), progression = 0.25f, lastOpenedAt = 5))
 
-        val updated = checkNotNull(dao.getByUri(saved.uri))
+        val updated = checkNotNull(dao.getById(id))
         assertEquals(locator(0.25f), updated.locator)
         assertEquals(0.25f, updated.progression)
         assertEquals(5L, updated.lastOpenedAt)
+    }
+
+    @Test
+    fun `removed books are hidden but kept, and can come back`() = runTest {
+        val id = dao.insert(book())
+
+        dao.setRemoved(listOf(id), true)
+        assertEquals(0, dao.observeAll().first().size)
+        assertNull(dao.observeById(id).first())
+        assertEquals(1, dao.getAll().size)
+
+        dao.setRemoved(listOf(id), false)
+        assertEquals(1, dao.observeAll().first().size)
+    }
+
+    @Test
+    fun `finished and missing flags apply to the given books only`() = runTest {
+        val first = dao.insert(book(uri = "content://books/1"))
+        val second = dao.insert(book(uri = "content://books/2"))
+
+        dao.setFinished(listOf(first), true)
+        dao.setMissing(listOf(second), true)
+
+        assertEquals(true, dao.getById(first)?.isFinished)
+        assertEquals(false, dao.getById(first)?.isMissing)
+        assertEquals(false, dao.getById(second)?.isFinished)
+        assertEquals(true, dao.getById(second)?.isMissing)
     }
 
     @Test

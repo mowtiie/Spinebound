@@ -1,0 +1,189 @@
+package com.mowtiie.spinebound.ui.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.sharedCover
+import kotlin.math.roundToInt
+
+// Room under the last item so the floating button or toolbar never covers it.
+private val BOTTOM_CLEARANCE = 96.dp
+
+@Composable
+internal fun BookGrid(
+    books: List<Book>,
+    selectedIds: Set<Long>,
+    horizontalMargin: Dp,
+    onClick: (Long) -> Unit,
+    onLongClick: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 104.dp),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = horizontalMargin,
+            end = horizontalMargin,
+            top = 8.dp,
+            bottom = BOTTOM_CLEARANCE
+        ),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        items(books, key = { it.id }) { book ->
+            BookGridItem(
+                book = book,
+                isSelected = book.id in selectedIds,
+                modifier = Modifier.combinedClickable(
+                    onClick = { onClick(book.id) },
+                    onLongClick = { onLongClick(book.id) }
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun BookGridItem(book: Book, isSelected: Boolean, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.semantics { selected = isSelected },
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box {
+            BookCover(book.title, book.coverPath, Modifier.fillMaxWidth().sharedCover(book.id))
+            if (isSelected) SelectedMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
+        }
+        Text(
+            text = book.title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        book.author?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        book.statusLabel()?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = book.statusColor()) }
+        LinearProgressIndicator(progress = { book.progression }, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+internal fun BookList(
+    books: List<Book>,
+    selectedIds: Set<Long>,
+    horizontalMargin: Dp,
+    onClick: (Long) -> Unit,
+    onLongClick: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = horizontalMargin,
+            end = horizontalMargin,
+            top = 8.dp,
+            bottom = BOTTOM_CLEARANCE
+        ),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
+    ) {
+        itemsIndexed(books, key = { _, book -> book.id }) { index, book ->
+            ListItem(
+                selected = book.id in selectedIds,
+                onClick = { onClick(book.id) },
+                onLongClick = { onLongClick(book.id) },
+                leadingContent = {
+                    BookCover(book.title, book.coverPath, Modifier.width(48.dp).sharedCover(book.id))
+                },
+                supportingContent = book.author?.let { author ->
+                    { Text(author, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                },
+                trailingContent = {
+                    if (book.id in selectedIds) {
+                        SelectedMark()
+                    } else {
+                        Text(
+                            text = book.statusLabel()
+                                ?: stringResource(R.string.library_progress_percent, book.percent()),
+                            color = book.statusColor()
+                        )
+                    }
+                },
+                shapes = ListItemDefaults.segmentedShapes(index, books.size),
+                // A tonal container, so the rows and the gaps between them are visible on the surface.
+                colors = ListItemDefaults.segmentedColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            ) {
+                Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectedMark(modifier: Modifier = Modifier) {
+    Icon(
+        imageVector = Icons.Filled.CheckCircle,
+        contentDescription = null,
+        modifier = modifier
+            .size(24.dp)
+            .background(MaterialTheme.colorScheme.surface, CircleShape),
+        tint = MaterialTheme.colorScheme.primary
+    )
+}
+
+internal fun Book.percent(): Int = (progression * 100).roundToInt()
+
+@Composable
+private fun Book.statusLabel(): String? = when {
+    isMissing -> stringResource(R.string.library_book_missing)
+    isFinished -> stringResource(R.string.library_book_finished)
+    else -> null
+}
+
+@Composable
+private fun Book.statusColor() = if (isMissing) {
+    MaterialTheme.colorScheme.error
+} else {
+    MaterialTheme.colorScheme.onSurfaceVariant
+}

@@ -14,6 +14,9 @@ interface WatchedFolderDao {
     @Query("SELECT * FROM ${WatchedFolderEntity.TABLE_NAME} ORDER BY ${WatchedFolderEntity.COLUMN_DISPLAY_NAME}")
     fun observeAll(): Flow<List<WatchedFolderEntity>>
 
+    @Query("SELECT * FROM ${WatchedFolderEntity.TABLE_NAME}")
+    suspend fun getAll(): List<WatchedFolderEntity>
+
     // Returns the new row id, or -1 if the folder is already watched.
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(folder: WatchedFolderEntity): Long

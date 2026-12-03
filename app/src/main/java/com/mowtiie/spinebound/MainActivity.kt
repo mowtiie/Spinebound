@@ -54,6 +54,12 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Picks up files added, deleted or moved while the app was away.
+        viewModel.onAppForegrounded()
+    }
+
     private companion object {
         // The defaults enableEdgeToEdge() uses behind three-button navigation.
         val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)

@@ -69,7 +69,7 @@ com.mowtiie.spinebound
     ├── library/  details/  reader/  settings/  folders/
 ```
 
-## 3. Data model (Room, version 1)
+## 3. Data model (Room, version 2)
 
 **books** (`BookEntity`)
 
@@ -91,6 +91,7 @@ com.mowtiie.spinebound
 | is_finished | Boolean | |
 | is_missing | Boolean | URI no longer readable |
 | folder_id | Long? | FK → watched_folders, SET NULL |
+| is_removed | Boolean | removed from the library but remembered (version 2) |
 
 **bookmarks** (`BookmarkEntity`)
 
@@ -115,6 +116,14 @@ com.mowtiie.spinebound
 
 Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`, `LibraryLayout { GRID, LIST }`, `ReaderTheme { AUTO, DAY, SEPIA, NIGHT }`, `ReadingMode { PAGINATED, SCROLL }`, `SpacingPreset { COMPACT, NORMAL, RELAXED }`, `TextAlignment { START, JUSTIFIED }`, `ThemeMode { SYSTEM, LIGHT, DARK }`, `ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }`, `ContrastLevel { STANDARD, MEDIUM, HIGH }`, `MissingBooksBehavior { KEEP, REMOVE }`.
 
+### Importing rules
+
+- A file is a duplicate if it is the same document, or has the same file size, title and author as a book in the library.
+- A new file matching a missing book relinks that book, keeping its position and bookmarks.
+- Removing sets `is_removed`, so a folder rescan does not bring the book back; adding the file by hand does. Files are never deleted. Once Undo is no longer offered, a book added one by one releases its file permission, and its record is deleted only if no folder is watched.
+- Watched folders (including subfolders) are rescanned when the app comes to the foreground and after one is added. There is no periodic background scan.
+- Android caps persisted URI permissions, so stop adding single files before the cap and suggest adding a folder.
+
 ## 4. DataStore preferences
 
 - App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `keep_screen_on`, `volume_keys_turn_pages`, `tap_zones_enabled`, `missing_books_behavior`.
@@ -138,7 +147,7 @@ Each milestone ends with a building app and passing unit tests.
 
 1. **Foundation**: dependencies, Hilt, Room v1 schema, DataStore, theme (dynamic + static fallback), navigation skeleton, empty Library screen, ktlint, LICENSE/README/CHANGELOG.
    *Done when:* app launches to the Library empty state in light and dark, edge-to-edge, on Android 10 and 14+.
-2. **Import & library**: file picker and folder picking with persistable permissions, metadata + cover extraction via Readium, grid/list, sort, search, remove with undo, missing-file detection, WorkManager folder rescan.
+2. **Import & library**: file picker and folder picking with persistable permissions, metadata + cover extraction via Readium, grid/list, sort, search, remove with undo, missing-file detection, WorkManager folder rescan, Book details screen (single pane; the reading and Bookmarks buttons come with milestones 3 and 5).
    *Done when:* importing a folder of 20 EPUBs shows progress, covers and metadata; duplicates are skipped; a deleted file shows as missing.
 3. **Basic reader**: open EPUB, paginated reading, tap zones, controls toggle, progress slider, TOC sheet, save/restore `Locator` (incl. rotation and process death), Continue reading row.
    *Done when:* reopening a book returns to the exact position; rotation keeps the position.

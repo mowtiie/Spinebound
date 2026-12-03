@@ -1,14 +1,69 @@
 package com.mowtiie.spinebound.fake
 
 import com.mowtiie.spinebound.data.repository.BookRepository
+import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Book
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.map
 
 class FakeBookRepository : BookRepository {
     private val books = MutableSharedFlow<List<Book>>(replay = 1)
+    val calls = mutableListOf<String>()
+    var relocateResult = RelocateResult.RELOCATED
 
     suspend fun emit(value: List<Book>) = books.emit(value)
 
     override fun observeBooks(): Flow<List<Book>> = books
+
+    override fun observeBook(id: Long): Flow<Book?> = books.map { list -> list.firstOrNull { it.id == id } }
+
+    override fun displayLocation(uri: String): String = "path of $uri"
+
+    override suspend fun remove(ids: Set<Long>) {
+        calls += "remove $ids"
+    }
+
+    override suspend fun restore(ids: Set<Long>) {
+        calls += "restore $ids"
+    }
+
+    override suspend fun purgeRemoved(ids: Set<Long>?) {
+        calls += "purge $ids"
+    }
+
+    override suspend fun setFinished(ids: Set<Long>, finished: Boolean) {
+        calls += "finished $ids $finished"
+    }
+
+    override suspend fun relocate(id: Long, uri: String): RelocateResult {
+        calls += "relocate $id $uri"
+        return relocateResult
+    }
 }
+
+fun testBook(
+    id: Long = 1,
+    title: String = "Middlemarch",
+    author: String? = "George Eliot",
+    addedAt: Long = id,
+    lastOpenedAt: Long? = null,
+    isFinished: Boolean = false
+) = Book(
+    id = id,
+    uri = "content://books/$id",
+    title = title,
+    author = author,
+    description = null,
+    publisher = null,
+    language = "en",
+    coverPath = null,
+    fileSize = 1024,
+    addedAt = addedAt,
+    lastOpenedAt = lastOpenedAt,
+    progression = 0f,
+    locator = null,
+    isFinished = isFinished,
+    isMissing = false,
+    folderId = null
+)

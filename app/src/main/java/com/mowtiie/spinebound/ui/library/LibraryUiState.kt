@@ -1,7 +1,21 @@
 package com.mowtiie.spinebound.ui.library
 
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.BookSort
+import com.mowtiie.spinebound.domain.model.ImportState
+import com.mowtiie.spinebound.domain.model.LibraryLayout
 
-data class LibraryUiState(val isLoading: Boolean = true, val books: List<Book> = emptyList()) {
+data class LibraryUiState(
+    val isLoading: Boolean = true,
+    val books: List<Book> = emptyList(),
+    val sort: BookSort = BookSort.RECENTLY_READ,
+    val layout: LibraryLayout = LibraryLayout.GRID,
+    val searchResults: List<Book> = emptyList(),
+    val selectedIds: Set<Long> = emptySet(),
+    // Just removed and still undoable.
+    val removedIds: Set<Long> = emptySet(),
+    val importState: ImportState = ImportState()
+) {
     val isEmpty: Boolean get() = !isLoading && books.isEmpty()
+    val isSelecting: Boolean get() = selectedIds.isNotEmpty()
 }

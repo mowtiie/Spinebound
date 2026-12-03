@@ -1,47 +1,62 @@
 package com.mowtiie.spinebound
 
+import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mowtiie.spinebound.domain.model.ThemeMode
+import com.mowtiie.spinebound.ui.MainViewModel
+import com.mowtiie.spinebound.ui.navigation.SpineboundNavHost
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
+import dagger.hilt.android.AndroidEntryPoint
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity because Readium's EPUB navigator is a Fragment.
+@AndroidEntryPoint
+class MainActivity : FragmentActivity() {
+    private val viewModel: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SpineboundTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            // Draw nothing until the theme preference is read, so the wrong theme never flashes.
+            if (uiState.isLoading) return@setContent
+
+            val darkTheme = when (uiState.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            // System bar icons must follow the app theme, which can differ from the system's.
+            LaunchedEffect(darkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
+                    navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { darkTheme }
+                )
+            }
+            SpineboundTheme(darkTheme = darkTheme, dynamicColor = uiState.dynamicColor) {
+                // Keeps the window background from showing through screen transitions.
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    SpineboundNavHost()
                 }
             }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    SpineboundTheme {
-        Greeting("Android")
+    private companion object {
+        // The defaults enableEdgeToEdge() uses behind three-button navigation.
+        val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 }

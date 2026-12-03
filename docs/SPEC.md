@@ -1,7 +1,7 @@
 # Spinebound — Product & Architecture Spec
 
 Open-source (GPLv3) Android EPUB reader with a Material 3 Expressive interface, in the spirit of Moon+ Reader.
-Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target/compile SDK 36 · single `:app` module.
+Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · compile SDK 37.1 · single `:app` module.
 
 ## 1. Decisions
 
@@ -113,12 +113,17 @@ com.mowtiie.spinebound
 | display_name | String | |
 | last_scanned_at | Long? | |
 
-Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`, `LibraryLayout { GRID, LIST }`, `ReaderTheme { AUTO, DAY, SEPIA, NIGHT }`, `ReadingMode { PAGINATED, SCROLL }`, `SpacingPreset { COMPACT, NORMAL, RELAXED }`, `TextAlignment { START, JUSTIFIED }`, `ThemeMode { SYSTEM, LIGHT, DARK }`.
+Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`, `LibraryLayout { GRID, LIST }`, `ReaderTheme { AUTO, DAY, SEPIA, NIGHT }`, `ReadingMode { PAGINATED, SCROLL }`, `SpacingPreset { COMPACT, NORMAL, RELAXED }`, `TextAlignment { START, JUSTIFIED }`, `ThemeMode { SYSTEM, LIGHT, DARK }`, `ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }`, `ContrastLevel { STANDARD, MEDIUM, HIGH }`, `MissingBooksBehavior { KEEP, REMOVE }`.
 
 ## 4. DataStore preferences
 
 - App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `keep_screen_on`, `volume_keys_turn_pages`, `tap_zones_enabled`, `missing_books_behavior`.
 - Reader defaults: `reader_theme`, `font_size`, `font_family`, `line_spacing`, `page_margins`, `text_alignment`, `reading_mode`, `publisher_styles`.
+
+Defaults:
+
+- App: theme System, dynamic color on, contrast Standard, sort Recently read, layout Grid, keep screen on, volume keys off, tap zones on, missing books Keep (shown as missing).
+- Reader: theme Auto, font size 1.0×, font Publisher default, line spacing and margins Normal, alignment Start, Paginated, publisher styles on.
 
 Key names are `const val`s in the repository companion objects.
 

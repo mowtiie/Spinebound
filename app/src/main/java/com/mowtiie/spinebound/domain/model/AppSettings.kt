@@ -1,0 +1,13 @@
+package com.mowtiie.spinebound.domain.model
+
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = true,
+    val contrastLevel: ContrastLevel = ContrastLevel.STANDARD,
+    val librarySort: BookSort = BookSort.RECENTLY_READ,
+    val libraryLayout: LibraryLayout = LibraryLayout.GRID,
+    val keepScreenOn: Boolean = true,
+    val volumeKeysTurnPages: Boolean = false,
+    val tapZonesEnabled: Boolean = true,
+    val missingBooksBehavior: MissingBooksBehavior = MissingBooksBehavior.KEEP
+)

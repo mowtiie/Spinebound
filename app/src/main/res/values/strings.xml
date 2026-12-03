@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">Spinebound</string>
+
+    <string name="navigate_back">Back</string>
+    <string name="placeholder_message">Coming soon</string>
+
+    <string name="library_open_settings">Settings</string>
+    <string name="library_empty_title">Your shelf is empty</string>
+    <string name="library_empty_add_books">Add books</string>
+
+    <string name="book_details_title">Book details</string>
+    <string name="reader_title">Reader</string>
+    <string name="settings_title">Settings</string>
+    <string name="watched_folders_title">Watched folders</string>
 </resources>

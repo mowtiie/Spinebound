@@ -1,0 +1,25 @@
+package com.mowtiie.spinebound.data.db
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import com.mowtiie.spinebound.data.db.dao.BookDao
+import com.mowtiie.spinebound.data.db.dao.BookmarkDao
+import com.mowtiie.spinebound.data.db.dao.WatchedFolderDao
+import com.mowtiie.spinebound.data.db.entity.BookEntity
+import com.mowtiie.spinebound.data.db.entity.BookmarkEntity
+import com.mowtiie.spinebound.data.db.entity.WatchedFolderEntity
+
+@Database(
+    entities = [BookEntity::class, BookmarkEntity::class, WatchedFolderEntity::class],
+    version = 1,
+    exportSchema = true
+)
+@TypeConverters(Converters::class)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun bookDao(): BookDao
+
+    abstract fun bookmarkDao(): BookmarkDao
+
+    abstract fun watchedFolderDao(): WatchedFolderDao
+}

@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+    <!-- Shelf with two books, one leaning against them, and room to spare. -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M8,104h112v8H8z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M20,32h14v68H20zM38,44h12v56H38z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M70.5,42.7l11.8,-3.2 15.7,58.4 -11.8,3.2z" />
+</vector>

@@ -66,7 +66,9 @@ internal fun SettingsGroup(title: String, rows: List<SettingRow>, modifier: Modi
             color = MaterialTheme.colorScheme.primary
         )
         rows.forEachIndexed { index, row ->
-            val shapes = ListItemDefaults.segmentedShapes(index, rows.size)
+            // Nor does it change shape, which would break up the group.
+            val segment = ListItemDefaults.segmentedShapes(index, rows.size)
+            val shapes = segment.copy(selectedShape = segment.shape)
             // A switch says whether its row is on, so the row itself keeps one color, also when disabled.
             val colors = ListItemDefaults.segmentedColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,

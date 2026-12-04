@@ -54,6 +54,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -80,6 +81,7 @@ private const val LOADING_DELAY_MILLIS = 200L
 
 private val PAGE_MARGIN = 16.dp
 private val DRAG_HANDLE_HEIGHT = 48.dp
+private const val JUMP_BACK_MILLIS = 10_000L
 
 // The page colors of Readium's themes, for the margins around the navigator.
 private val DAY_PAGE = Color(0xFFFFFFFF)
@@ -155,6 +157,7 @@ private fun Reading(
     }
     BackHandler(enabled = uiState.isSettingsOpen, onBack = actions.onSettingsDismiss)
     PublisherStylesNotice(uiState.showPublisherStylesNotice, scaffoldState.snackbarHostState, actions.onNoticeShown)
+    JumpBackTimeout(uiState, actions.onJumpBackExpired)
 
     BottomSheetScaffold(
         scaffoldState = scaffoldState,
@@ -190,6 +193,25 @@ private fun BookmarkToggle(isMarked: Boolean, onToggle: () -> Unit) {
                 if (isMarked) R.string.reader_bookmark_remove else R.string.reader_bookmark_add
             )
         )
+    }
+}
+
+// "Jump back" is offered for a while and then goes. The time starts once a slider drag has ended, and is
+// longer for people who have asked Android for more time to act.
+@Composable
+private fun JumpBackTimeout(uiState: ReaderUiState, onExpired: () -> Unit) {
+    val accessibility = LocalAccessibilityManager.current
+    val currentOnExpired by rememberUpdatedState(onExpired)
+    val isDragging = uiState.sliderProgression != null
+    LaunchedEffect(uiState.canJumpBack, uiState.jumpCount, isDragging) {
+        if (!uiState.canJumpBack || isDragging) return@LaunchedEffect
+        val timeout = accessibility?.calculateRecommendedTimeoutMillis(
+            originalTimeoutMillis = JUMP_BACK_MILLIS,
+            containsText = true,
+            containsControls = true
+        )
+        delay(timeout ?: JUMP_BACK_MILLIS)
+        currentOnExpired()
     }
 }
 

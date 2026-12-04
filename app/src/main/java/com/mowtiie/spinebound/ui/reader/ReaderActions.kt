@@ -12,6 +12,7 @@ data class ReaderActions(
     val onSliderMoved: (Float) -> Unit = {},
     val onSliderReleased: () -> Unit = {},
     val onJumpBack: () -> Unit = {},
+    val onJumpBackExpired: () -> Unit = {},
     val onLocateClick: () -> Unit = {},
     val onLocateResultShown: () -> Unit = {},
     val onSettingsClick: () -> Unit = {},

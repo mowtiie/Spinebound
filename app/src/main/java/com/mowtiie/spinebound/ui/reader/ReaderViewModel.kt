@@ -357,9 +357,14 @@ class ReaderViewModel @Inject constructor(
         goTo(origin)
     }
 
+    fun onJumpBackExpired() {
+        jumpOrigin = null
+        state.update { it.copy(canJumpBack = false) }
+    }
+
     private fun rememberJumpOrigin() {
         jumpOrigin = shown
-        state.update { it.copy(canJumpBack = jumpOrigin != null) }
+        state.update { it.copy(canJumpBack = jumpOrigin != null, jumpCount = it.jumpCount + 1) }
     }
 
     private fun goTo(locator: Locator, toContainingPage: Boolean = false) {

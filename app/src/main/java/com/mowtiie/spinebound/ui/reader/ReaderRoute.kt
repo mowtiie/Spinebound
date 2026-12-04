@@ -93,6 +93,7 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
             onSliderMoved = viewModel::onSliderMoved,
             onSliderReleased = viewModel::onSliderReleased,
             onJumpBack = viewModel::onJumpBack,
+            onJumpBackExpired = viewModel::onJumpBackExpired,
             onLocateClick = { filePicker.launch(arrayOf("application/epub+zip")) },
             onLocateResultShown = viewModel::onLocateResultShown,
             onSettingsClick = viewModel::onSettingsClick,

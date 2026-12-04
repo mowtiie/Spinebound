@@ -42,6 +42,8 @@ data class ReaderUiState(
     val removedBookmarks: List<Bookmark> = emptyList(),
     val areControlsVisible: Boolean = false,
     val canJumpBack: Boolean = false,
+    // Counts the jumps, so that each one gets the full time to be undone.
+    val jumpCount: Int = 0,
     val command: ReaderCommand? = null,
     val keepScreenOn: Boolean = false,
     val volumeKeysTurnPages: Boolean = false,

@@ -487,6 +487,22 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `the way back goes when its time is up, and each jump is counted`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onChapterSelected(contents[1])
+        val first = state(viewModel).jumpCount
+        viewModel.onChapterSelected(contents[0])
+        assertEquals(first + 1, state(viewModel).jumpCount)
+
+        viewModel.onJumpBackExpired()
+        val state = state(viewModel)
+        assertFalse(state.canJumpBack)
+        val command = state.command
+        viewModel.onJumpBack()
+        assertEquals(command, state(viewModel).command)
+    }
+
+    @Test
     fun `coming from Book details opens the bookmarks once`() = runTest(dispatcher) {
         val handle = SavedStateHandle(
             mapOf(ReaderViewModel.KEY_BOOK_ID to 7L, ReaderViewModel.KEY_OPEN_BOOKMARKS to true)

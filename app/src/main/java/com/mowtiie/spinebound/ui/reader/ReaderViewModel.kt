@@ -5,11 +5,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
+import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.ReadingRepository
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.ReaderFont
+import com.mowtiie.spinebound.domain.model.ReaderSettings
+import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.SpacingPreset
+import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -35,11 +42,13 @@ class ReaderViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val readingRepository: ReadingRepository,
     private val bookRepository: BookRepository,
-    appPreferencesRepository: AppPreferencesRepository
+    appPreferencesRepository: AppPreferencesRepository,
+    private val readerPreferencesRepository: ReaderPreferencesRepository
 ) : ViewModel() {
     private val bookId: Long = checkNotNull(savedStateHandle[KEY_BOOK_ID])
     private val state = MutableStateFlow(ReaderUiState())
     private var settings = AppSettings()
+    private var readerSettings = ReaderSettings()
 
     // Where the page is, whoever moved it: the place a jump returns to.
     private var shown: Locator? = null
@@ -53,9 +62,18 @@ class ReaderViewModel @Inject constructor(
     private var commandCount = 0L
     private var isFinishReported = false
 
-    val uiState: StateFlow<ReaderUiState> = combine(state, appPreferencesRepository.settings) { current, latest ->
-        settings = latest
-        current.copy(keepScreenOn = latest.keepScreenOn, volumeKeysTurnPages = latest.volumeKeysTurnPages)
+    val uiState: StateFlow<ReaderUiState> = combine(
+        state,
+        appPreferencesRepository.settings,
+        readerPreferencesRepository.settings
+    ) { current, app, reader ->
+        settings = app
+        readerSettings = reader
+        current.copy(
+            keepScreenOn = app.keepScreenOn,
+            volumeKeysTurnPages = app.volumeKeysTurnPages,
+            settings = reader
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReaderUiState())
 
     init {
@@ -73,6 +91,7 @@ class ReaderViewModel @Inject constructor(
                         it.copy(
                             status = ReaderStatus.READING,
                             sessionId = result.sessionId,
+                            isFixedLayout = result.isFixedLayout,
                             bookTitle = result.title,
                             contents = result.contents,
                             chapterTitle = result.position?.title ?: chapter?.let { i -> result.contents[i].title },
@@ -139,7 +158,14 @@ class ReaderViewModel @Inject constructor(
     }
 
     fun onPageTapped(x: Float, isRightToLeft: Boolean) {
-        when (tapAction(x, isRightToLeft, settings.tapZonesEnabled)) {
+        if (state.value.isSettingsOpen) {
+            onSettingsDismissed()
+            return
+        }
+        // Scrolled pages have nothing to turn, so any tap is for the controls.
+        val isScrolling = readerSettings.readingMode == ReadingMode.SCROLL && !state.value.isFixedLayout
+        val zones = settings.tapZonesEnabled && !isScrolling
+        when (tapAction(x, isRightToLeft, zones)) {
             TapAction.NEXT_PAGE -> turnPage(forward = true)
             TapAction.PREVIOUS_PAGE -> turnPage(forward = false)
             TapAction.TOGGLE_CONTROLS -> state.update { it.copy(areControlsVisible = !it.areControlsVisible) }
@@ -161,6 +187,57 @@ class ReaderViewModel @Inject constructor(
     fun onCommandHandled(id: Long) = state.update { if (it.command?.id == id) it.copy(command = null) else it }
 
     fun onContentsClick() = state.update { it.copy(isContentsOpen = true) }
+
+    // The controls make way, so the page is visible while it changes.
+    fun onSettingsClick() = state.update { it.copy(isSettingsOpen = true, areControlsVisible = false) }
+
+    fun onSettingsDismissed() = state.update { it.copy(isSettingsOpen = false) }
+
+    fun onThemeSelected(theme: ReaderTheme) = change { setTheme(theme) }
+
+    fun onDayNightToggled(isPageDark: Boolean) = change {
+        setTheme(if (isPageDark) ReaderTheme.DAY else ReaderTheme.NIGHT)
+    }
+
+    fun onFontSizeChanged(size: Float) {
+        val snapped = snapFontSize(size)
+        if (snapped != readerSettings.fontSize) change { setFontSize(snapped) }
+    }
+
+    fun onFontSelected(font: ReaderFont) = change { setFont(font) }
+
+    fun onPageMarginsSelected(margins: SpacingPreset) = change { setPageMargins(margins) }
+
+    fun onLineSpacingSelected(spacing: SpacingPreset) {
+        if (spacing != readerSettings.lineSpacing) changeIgnoredByPublisherStyles { setLineSpacing(spacing) }
+    }
+
+    fun onAlignmentSelected(alignment: TextAlignment) {
+        if (alignment != readerSettings.textAlignment) changeIgnoredByPublisherStyles { setTextAlignment(alignment) }
+    }
+
+    fun onReadingModeSelected(mode: ReadingMode) = change { setReadingMode(mode) }
+
+    fun onPublisherStylesChanged(enabled: Boolean) = change { setPublisherStyles(enabled) }
+
+    fun onSettingsReset() = change { resetToDefaults() }
+
+    fun onNoticeShown() = state.update { it.copy(showPublisherStylesNotice = false) }
+
+    private fun change(write: suspend ReaderPreferencesRepository.() -> Unit) {
+        // The page is about to reflow, and the new layout is opened at the position saved now.
+        save()
+        viewModelScope.launch { readerPreferencesRepository.write() }
+    }
+
+    private fun changeIgnoredByPublisherStyles(write: suspend ReaderPreferencesRepository.() -> Unit) {
+        val turnsStylesOff = readerSettings.publisherStyles
+        if (turnsStylesOff) state.update { it.copy(showPublisherStylesNotice = true) }
+        change {
+            write()
+            if (turnsStylesOff) setPublisherStyles(false)
+        }
+    }
 
     fun onContentsDismissed() = state.update { it.copy(isContentsOpen = false) }
 

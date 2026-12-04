@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Grid and list views, sorting, and search by title or author.
 - Book details, marking books as finished, and removing books with Undo.
 - Authors exclude illustrators and translators, and covers a book fails to declare are still shown.
+- Display settings while reading: Auto, Day, Sepia and Night pages, font and size, spacing, margins,
+  alignment, scrolling, and two pages in wide landscape. A toolbar button switches between day and night.
 - Reading EPUB books page by page, with tap zones, a position slider, the table of contents and a way to jump
   back. Your place is saved, and the books you are reading appear at the top of the library.
 - Books whose files have disappeared are marked as missing and can be located again.

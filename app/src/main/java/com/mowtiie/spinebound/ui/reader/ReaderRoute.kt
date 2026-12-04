@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
+import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.delay
 import org.readium.r2.shared.publication.Locator
 
@@ -35,7 +37,11 @@ private const val SETTLE_MILLIS = 300L
 @Composable
 fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewModel: ReaderViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isAppDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val windowSize = LocalWindowInfo.current.containerSize
+    val isWideLandscape = currentWindowAdaptiveInfoV2().windowSizeClass
+        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) && windowSize.width > windowSize.height
+    val appearance = readerAppearance(uiState.settings, isAppDark, isWideLandscape, uiState.isFixedLayout)
     var host by remember { mutableStateOf<ReaderHostFragment?>(null) }
     val callbacks = remember(viewModel) {
         object : ReaderHostFragment.Callbacks {
@@ -57,9 +63,9 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
         if (uiState.status == ReaderStatus.GONE) lifecycle.withResumed { onBackClick() }
     }
     // AndroidFragment's update block runs only once, so later session or theme changes are passed on here.
-    LaunchedEffect(host, uiState.sessionId, isDark) {
+    LaunchedEffect(host, uiState.sessionId, appearance) {
         val sessionId = uiState.sessionId ?: return@LaunchedEffect
-        host?.show(sessionId, isDark)
+        host?.show(sessionId, appearance)
     }
     LaunchedEffect(host, uiState.command) {
         val command = uiState.command ?: return@LaunchedEffect
@@ -69,7 +75,11 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
         isImmersive = uiState.status == ReaderStatus.READING && !uiState.areControlsVisible,
         keepScreenOn = uiState.status == ReaderStatus.READING && uiState.keepScreenOn
     )
-    VolumeKeys(uiState.status == ReaderStatus.READING && uiState.volumeKeysTurnPages, viewModel::onVolumeKey)
+    // In scroll mode a "page turn" would skip a whole chapter, so the keys keep changing the volume.
+    VolumeKeys(
+        isEnabled = uiState.status == ReaderStatus.READING && uiState.volumeKeysTurnPages && !appearance.isScrolling,
+        onVolumeKey = viewModel::onVolumeKey
+    )
 
     ReaderScreen(
         uiState = uiState,
@@ -82,7 +92,22 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
             onSliderReleased = viewModel::onSliderReleased,
             onJumpBack = viewModel::onJumpBack,
             onLocateClick = { filePicker.launch(arrayOf("application/epub+zip")) },
-            onLocateResultShown = viewModel::onLocateResultShown
+            onLocateResultShown = viewModel::onLocateResultShown,
+            onSettingsClick = viewModel::onSettingsClick,
+            onSettingsDismiss = viewModel::onSettingsDismissed,
+            onDayNightToggle = { viewModel.onDayNightToggled(appearance.theme == PageTheme.NIGHT) },
+            onNoticeShown = viewModel::onNoticeShown,
+            display = DisplayActions(
+                onThemeSelected = viewModel::onThemeSelected,
+                onFontSizeChanged = viewModel::onFontSizeChanged,
+                onFontSelected = viewModel::onFontSelected,
+                onLineSpacingSelected = viewModel::onLineSpacingSelected,
+                onPageMarginsSelected = viewModel::onPageMarginsSelected,
+                onAlignmentSelected = viewModel::onAlignmentSelected,
+                onReadingModeSelected = viewModel::onReadingModeSelected,
+                onPublisherStylesChanged = viewModel::onPublisherStylesChanged,
+                onReset = viewModel::onSettingsReset
+            )
         ),
         page = {
             if (uiState.sessionId != null) {
@@ -92,7 +117,7 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
                 }
             }
         },
-        isDarkPage = isDark,
+        pageTheme = appearance.theme,
         modifier = modifier
     )
 }

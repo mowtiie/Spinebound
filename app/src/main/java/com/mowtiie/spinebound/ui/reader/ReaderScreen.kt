@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.reader
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -22,6 +24,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -29,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -37,6 +42,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,10 +52,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,22 +74,32 @@ import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 
 // Waits shorter than this show nothing.
 private const val LOADING_DELAY_MILLIS = 200L
 
 private val PAGE_MARGIN = 16.dp
+private val DRAG_HANDLE_HEIGHT = 48.dp
 
-// The page colors of Readium's light and dark themes, for the margins around the navigator.
-private val LIGHT_PAGE = Color(0xFFFFFFFF)
-private val DARK_PAGE = Color(0xFF000000)
+// The page colors of Readium's themes, for the margins around the navigator.
+private val DAY_PAGE = Color(0xFFFFFFFF)
+private val SEPIA_PAGE = Color(0xFFFAF4E8)
+private val NIGHT_PAGE = Color(0xFF000000)
+
+private fun PageTheme.background(): Color = when (this) {
+    PageTheme.DAY -> DAY_PAGE
+    PageTheme.SEPIA -> SEPIA_PAGE
+    PageTheme.NIGHT -> NIGHT_PAGE
+}
 
 @Composable
 fun ReaderScreen(
     uiState: ReaderUiState,
     actions: ReaderActions,
     page: @Composable () -> Unit,
-    isDarkPage: Boolean,
+    pageTheme: PageTheme,
     modifier: Modifier = Modifier
 ) {
     val useSidePanel = currentWindowAdaptiveInfoV2().windowSizeClass
@@ -89,44 +110,99 @@ fun ReaderScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (isDarkPage) DARK_PAGE else LIGHT_PAGE)
+            .background(pageTheme.background())
     ) {
         when (uiState.status) {
             ReaderStatus.LOADING -> Loading(Modifier.align(Alignment.Center))
-
             ReaderStatus.MISSING -> Problem(R.string.details_missing, actions.onBackClick, actions.onLocateClick)
-
             ReaderStatus.UNREADABLE -> Problem(R.string.details_locate_failed, actions.onBackClick)
-
             ReaderStatus.GONE -> Unit
-
-            ReaderStatus.READING -> {
-                // Padded for the cutout only. The system bars lie over the page when shown: making room for them
-                // would reflow the text, and Android 10 does not report their size reliably while hidden.
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.displayCutout)
-                        .padding(vertical = PAGE_MARGIN)
-                ) { page() }
-                if (!uiState.areControlsVisible) FaintProgress(uiState.progression, isDarkPage)
-                Controls(uiState, actions)
-                ContentsSheet(
-                    isOpen = uiState.isContentsOpen,
-                    useSidePanel = useSidePanel,
-                    contents = uiState.contents,
-                    currentChapter = uiState.currentChapter,
-                    onChapterSelected = actions.onChapterSelected,
-                    onDismiss = actions.onContentsDismiss
-                )
-            }
+            ReaderStatus.READING -> Reading(uiState, actions, page, pageTheme, useSidePanel)
         }
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 }
 
+// The display settings are a standard sheet, so the page stays visible and changes as they do.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BoxScope.FaintProgress(progression: Float, isDarkPage: Boolean) {
+private fun Reading(
+    uiState: ReaderUiState,
+    actions: ReaderActions,
+    page: @Composable () -> Unit,
+    pageTheme: PageTheme,
+    useSidePanel: Boolean
+) {
+    // The sheet is either away or open. With no peek height there is no half-way position to rest in.
+    val scaffoldState = rememberBottomSheetScaffoldState(
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+        )
+    )
+    val sheetState = scaffoldState.bottomSheetState
+    // The sheet is to open at no more than half the screen, drag handle included.
+    val maxSheetHeight =
+        with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() } - DRAG_HANDLE_HEIGHT
+    val currentOnDismiss by rememberUpdatedState(actions.onSettingsDismiss)
+    LaunchedEffect(uiState.isSettingsOpen) {
+        if (uiState.isSettingsOpen) sheetState.expand() else sheetState.hide()
+    }
+    // Dragging the sheet away closes it.
+    LaunchedEffect(sheetState) {
+        snapshotFlow { sheetState.currentValue }
+            .drop(1)
+            .filter { it == SheetValue.Hidden }
+            .collect { currentOnDismiss() }
+    }
+    BackHandler(enabled = uiState.isSettingsOpen, onBack = actions.onSettingsDismiss)
+    PublisherStylesNotice(uiState.showPublisherStylesNotice, scaffoldState.snackbarHostState, actions.onNoticeShown)
+
+    BottomSheetScaffold(
+        scaffoldState = scaffoldState,
+        sheetPeekHeight = 0.dp,
+        sheetContent = {
+            DisplaySettings(uiState.settings, actions.display, Modifier.heightIn(max = maxSheetHeight))
+        },
+        containerColor = pageTheme.background()
+    ) {
+        // The scaffold's padding is ignored: the page must not move when the sheet does.
+        Box(Modifier.fillMaxSize()) {
+            // Padded for the cutout only. The system bars lie over the page when shown: making room for them
+            // would reflow the text, and Android 10 does not report their size reliably while hidden.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(vertical = PAGE_MARGIN)
+            ) { page() }
+            if (!uiState.areControlsVisible) FaintProgress(uiState.progression, pageTheme)
+            Controls(uiState, actions, pageTheme)
+            ContentsSheet(
+                isOpen = uiState.isContentsOpen,
+                useSidePanel = useSidePanel,
+                contents = uiState.contents,
+                currentChapter = uiState.currentChapter,
+                onChapterSelected = actions.onChapterSelected,
+                onDismiss = actions.onContentsDismiss
+            )
+        }
+    }
+}
+
+@Composable
+private fun PublisherStylesNotice(isDue: Boolean, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val resources = LocalResources.current
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(isDue) {
+        if (!isDue) return@LaunchedEffect
+        hostState.showSnackbar(resources.getString(R.string.display_publisher_styles_off))
+        currentOnShown()
+    }
+}
+
+@Composable
+private fun BoxScope.FaintProgress(progression: Float, pageTheme: PageTheme) {
     Text(
         text = stringResource(R.string.library_progress_percent, (progression * 100).roundToInt()),
         modifier = Modifier
@@ -134,13 +210,13 @@ private fun BoxScope.FaintProgress(progression: Float, isDarkPage: Boolean) {
             .windowInsetsPadding(WindowInsets.displayCutout)
             .padding(horizontal = 16.dp),
         style = MaterialTheme.typography.labelSmall,
-        color = (if (isDarkPage) LIGHT_PAGE else DARK_PAGE).copy(alpha = 0.5f)
+        color = (if (pageTheme == PageTheme.NIGHT) DAY_PAGE else NIGHT_PAGE).copy(alpha = 0.5f)
     )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BoxScope.Controls(uiState: ReaderUiState, actions: ReaderActions) {
+private fun BoxScope.Controls(uiState: ReaderUiState, actions: ReaderActions, pageTheme: PageTheme) {
     AnimatedVisibility(
         visible = uiState.areControlsVisible,
         modifier = Modifier.align(Alignment.TopCenter),
@@ -183,14 +259,14 @@ private fun BoxScope.Controls(uiState: ReaderUiState, actions: ReaderActions) {
             enter = slideInVertically { it },
             exit = slideOutVertically { it }
         ) {
-            BottomControls(uiState, actions)
+            BottomControls(uiState, actions, pageTheme)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions) {
+private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions, pageTheme: PageTheme) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -236,6 +312,22 @@ private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.List,
                         contentDescription = stringResource(R.string.reader_contents)
+                    )
+                }
+                val settingsDescription = stringResource(R.string.reader_display_settings)
+                IconButton(
+                    onClick = actions.onSettingsClick,
+                    modifier = Modifier.semantics { contentDescription = settingsDescription }
+                ) {
+                    Text(stringResource(R.string.reader_display_settings_symbol))
+                }
+                IconButton(onClick = actions.onDayNightToggle) {
+                    val isNight = pageTheme == PageTheme.NIGHT
+                    Icon(
+                        painter = painterResource(if (isNight) R.drawable.ic_day else R.drawable.ic_night),
+                        contentDescription = stringResource(
+                            if (isNight) R.string.reader_switch_to_day else R.string.reader_switch_to_night
+                        )
                     )
                 }
             }
@@ -305,7 +397,7 @@ private fun ReaderScreenPreview() {
             ),
             actions = ReaderActions(),
             page = {},
-            isDarkPage = false
+            pageTheme = PageTheme.DAY
         )
     }
 }

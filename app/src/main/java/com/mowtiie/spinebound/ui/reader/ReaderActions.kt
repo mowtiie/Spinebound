@@ -12,5 +12,10 @@ data class ReaderActions(
     val onSliderReleased: () -> Unit = {},
     val onJumpBack: () -> Unit = {},
     val onLocateClick: () -> Unit = {},
-    val onLocateResultShown: () -> Unit = {}
+    val onLocateResultShown: () -> Unit = {},
+    val onSettingsClick: () -> Unit = {},
+    val onSettingsDismiss: () -> Unit = {},
+    val onDayNightToggle: () -> Unit = {},
+    val onNoticeShown: () -> Unit = {},
+    val display: DisplayActions = DisplayActions()
 )

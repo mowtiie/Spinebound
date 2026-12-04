@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.reader
 
 import com.mowtiie.spinebound.data.repository.RelocateResult
+import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.TocEntry
 import org.readium.r2.shared.publication.Locator
 
@@ -20,6 +21,7 @@ sealed interface ReaderCommand {
 data class ReaderUiState(
     val status: ReaderStatus = ReaderStatus.LOADING,
     val sessionId: String? = null,
+    val isFixedLayout: Boolean = false,
     val bookTitle: String = "",
     val chapterTitle: String? = null,
     val progression: Float = 0f,
@@ -33,5 +35,9 @@ data class ReaderUiState(
     val command: ReaderCommand? = null,
     val keepScreenOn: Boolean = false,
     val volumeKeysTurnPages: Boolean = false,
+    val settings: ReaderSettings = ReaderSettings(),
+    val isSettingsOpen: Boolean = false,
+    // Tells the reader that publisher styles were switched off for them.
+    val showPublisherStylesNotice: Boolean = false,
     val locateResult: RelocateResult? = null
 )

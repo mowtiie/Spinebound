@@ -132,7 +132,11 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 - The saved `Locator` in the database is the source of truth: saved about once a second while reading and on stop.
 - A book is marked finished once its last page has stayed on screen for about a second; dragging the slider past it does not count.
 - Continue reading lists up to 10 opened books, newest first, leaving out finished and missing ones; the row is hidden when empty.
-- Until reader customization (milestone 4), pages follow the app's light or dark theme.
+- Reader settings apply to all books. The Auto theme follows the app's light or dark theme; the page theme changes only the page.
+- Changing line spacing or alignment turns publisher styles off, with a notice, because Readium ignores both while they are on.
+- The Day/Night button switches to the opposite of what is showing; Auto and Sepia are chosen in the settings sheet.
+- Two pages are shown in landscape windows at least 600dp wide, phones included.
+- In scroll mode any tap shows or hides the controls, sideways swipes change chapter, and volume keys are left to the system. Fixed-layout books are never scrolled.
 - After rotation the navigator is reopened at the saved position rather than restored, and the shown page is checked against it. Only positions the reader moved to are saved, so rotating cannot creep the position.
 - The page is padded for the display cutout only; system bars and controls lie over it, so showing them never reflows the text.
 

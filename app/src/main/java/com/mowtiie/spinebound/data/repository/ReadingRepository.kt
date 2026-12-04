@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.readium.r2.shared.publication.Layout
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
@@ -28,7 +29,9 @@ sealed interface OpenResult {
         val contents: List<TocEntry>,
         val position: Locator?,
         // The book's files in reading order.
-        val readingOrder: List<Url> = emptyList()
+        val readingOrder: List<Url> = emptyList(),
+        // Pages drawn by the book itself, such as comics, which are never scrolled.
+        val isFixedLayout: Boolean = false
     ) : OpenResult
 
     data object Missing : OpenResult
@@ -80,7 +83,8 @@ class DefaultReadingRepository @Inject constructor(
             bookDao.markOpened(bookId, clock.now())
             val readingOrder = publication.readingOrder.map { it.url() }
             val sessionId = sessions.add(ReaderSession(publication, book.locator))
-            return OpenResult.Opened(sessionId, book.title, contents, book.locator, readingOrder)
+            val isFixedLayout = publication.metadata.layout == Layout.FIXED
+            return OpenResult.Opened(sessionId, book.title, contents, book.locator, readingOrder, isFixedLayout)
         } catch (e: Throwable) {
             // Until the session owns it, leaving the reader while it opens must not leak the publication.
             publication.close()

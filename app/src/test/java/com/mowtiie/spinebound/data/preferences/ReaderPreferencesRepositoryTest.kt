@@ -46,4 +46,20 @@ class ReaderPreferencesRepositoryTest : PreferencesTest() {
             repository.settings.first()
         )
     }
+
+    @Test
+    fun `reset restores the defaults and leaves app preferences alone`() = runTest {
+        val dataStore = createDataStore()
+        val repository = DefaultReaderPreferencesRepository(dataStore)
+        val app = DefaultAppPreferencesRepository(dataStore)
+        repository.setTheme(ReaderTheme.NIGHT)
+        repository.setFontSize(1.5f)
+        repository.setPublisherStyles(false)
+        app.setKeepScreenOn(false)
+
+        repository.resetToDefaults()
+
+        assertEquals(ReaderSettings(), repository.settings.first())
+        assertEquals(false, app.settings.first().keepScreenOn)
+    }
 }

@@ -19,6 +19,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.data.readium.ReaderSession
 import com.mowtiie.spinebound.data.readium.ReaderSessionStore
+import com.mowtiie.spinebound.domain.model.ReaderFont
+import com.mowtiie.spinebound.domain.model.TextAlignment
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.math.abs
@@ -31,9 +33,15 @@ import org.readium.r2.navigator.HyperlinkNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.epub.css.ColCount
+import org.readium.r2.navigator.epub.css.RsProperties
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.navigator.preferences.ColumnCount
+import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.preferences.ReadingProgression
+import org.readium.r2.navigator.preferences.Spread
+import org.readium.r2.navigator.preferences.TextAlign
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Layout
@@ -62,9 +70,9 @@ class ReaderHostFragment : Fragment() {
 
     var callbacks: Callbacks? = null
     private var sessionId: String? = null
-    private var isDark = false
+    private var appearance = ReaderAppearance()
 
-    // The navigator is not created until show() has said which theme to create it with.
+    // The navigator is not created until show() has said how to create it.
     private var isShown = false
     private var positionJob: Job? = null
 
@@ -120,16 +128,28 @@ class ReaderHostFragment : Fragment() {
         outState.putString(KEY_SESSION, sessionId)
     }
 
-    fun show(id: String, dark: Boolean) {
-        val themeChanged = isShown && dark != isDark
-        isDark = dark
+    fun show(id: String, wanted: ReaderAppearance) {
+        val previous = appearance
+        // The column defaults are fixed when a navigator is created, so a new window shape needs a new one.
+        val isStale = id != sessionId || (isShown && wanted.isWideLandscape != previous.isWideLandscape)
+        val hasChanged = isShown && wanted != previous
+        appearance = wanted
         isShown = true
-        if (id != sessionId) {
-            sessionId = id
+        sessionId = id
+        if (isStale && !childFragmentManager.isStateSaved) {
             navigator?.let { stale -> childFragmentManager.commitNow { remove(stale) } }
         }
         attach()
-        if (themeChanged) navigator?.submitPreferences(preferences())
+        if (hasChanged && !isStale) restyle(id)
+    }
+
+    // New preferences reflow the book. The movement that follows is not the reader's, so it is not saved, and
+    // the page is checked against the place they were at.
+    private fun restyle(id: String) {
+        val current = navigator ?: return
+        hasUserMoved = false
+        current.submitPreferences(preferences())
+        sessions.get(id)?.position?.let { settle(current, it) }
     }
 
     fun execute(command: ReaderCommand): Boolean {
@@ -178,9 +198,16 @@ class ReaderHostFragment : Fragment() {
                 current.currentLocator.collect { locator ->
                     callbacks?.onPositionChanged(locator, hasUserMoved)
                     // Fixed-layout books report no pagination; each of their files is one page.
-                    val session = sessions.get(id)
-                    if (hasUserMoved && session?.publication?.metadata?.layout == Layout.FIXED) {
-                        callbacks?.onEndChanged(isInLastFile(session, locator))
+                    val session = sessions.get(id) ?: return@collect
+                    if (!hasUserMoved) return@collect
+                    if (session.publication.metadata.layout == Layout.FIXED) {
+                        val index = session.publication.readingOrder.indexOfFirst { it.url() == locator.href }
+                        val count = session.publication.readingOrder.size
+                        callbacks?.onEndChanged(isLastFixedPage(index, count, appearance.hasTwoPages))
+                    } else if (appearance.isScrolling && !isVerticalText(current)) {
+                        val atEnd = isInLastFile(session, locator) &&
+                            (measure(current) as? ScrollMetrics)?.isAtEnd == true
+                        callbacks?.onEndChanged(atEnd)
                     }
                 }
             }
@@ -191,35 +218,69 @@ class ReaderHostFragment : Fragment() {
     // rotation, it lands pages away. This checks what is really shown and asks again until it matches.
     private fun settle(created: EpubNavigatorFragment, target: Locator) {
         val progression = target.locations.progression ?: return
-        // Right-to-left and scrolled layouts measure differently; they keep Readium's own result.
-        if (created.overflow.value.readingProgression == ReadingProgression.RTL) return
+        // Right-to-left layouts measure differently; they keep Readium's own result.
+        if (created.overflow.value.readingProgression == ReadingProgression.RTL || isVerticalText(created)) return
         settleJob?.cancel()
         settleJob = viewLifecycleOwner.lifecycleScope.launch {
             var matches = 0
             repeat(SETTLE_CHECKS) {
                 delay(SETTLE_INTERVAL_MILLIS)
                 if (hasUserMoved || matches >= SETTLE_MATCHES) return@launch
-                // The call waits for the current page, cannot be cancelled and may never return, so it runs apart
-                // and only its result is waited for.
-                val request = viewLifecycleOwner.lifecycleScope.async { created.evaluateJavascript(PageMetrics.SCRIPT) }
-                val answer = withTimeoutOrNull(SETTLE_INTERVAL_MILLIS) { request.await() }
-                val metrics = PageMetrics.parse(answer) ?: return@repeat
+                val metrics = measure(created) ?: return@repeat
                 if (metrics.shows(progression)) {
                     matches++
                 } else {
                     // The reader may have turned the page while the answer was on its way.
                     if (hasUserMoved) return@launch
                     matches = 0
-                    created.go(target, false)
+                    val wanted = target.locations.copy(progression = metrics.request(progression))
+                    created.go(target.copy(locations = wanted), false)
                 }
             }
         }
     }
 
+    // Vertical text scrolls sideways, which the vertical measurements here would read as already at the end.
+    private fun isVerticalText(current: EpubNavigatorFragment): Boolean = current.settings.value.verticalText
+
+    private suspend fun measure(current: EpubNavigatorFragment): ViewMetrics? {
+        val isScrolling = appearance.isScrolling
+        val script = if (isScrolling) ScrollMetrics.SCRIPT else PageMetrics.SCRIPT
+        // The call waits for the current page, cannot be cancelled and may never return, so it runs apart
+        // and only its result is waited for.
+        val request = viewLifecycleOwner.lifecycleScope.async { current.evaluateJavascript(script) }
+        val answer = withTimeoutOrNull(SETTLE_INTERVAL_MILLIS) { request.await() }
+        return if (isScrolling) ScrollMetrics.parse(answer) else PageMetrics.parse(answer)
+    }
+
     private fun isInLastFile(session: ReaderSession, locator: Locator): Boolean =
         locator.href == session.publication.readingOrder.lastOrNull()?.url()
 
-    private fun preferences() = EpubPreferences(theme = if (isDark) Theme.DARK else Theme.LIGHT)
+    private fun preferences() = EpubPreferences(
+        theme = when (appearance.theme) {
+            PageTheme.DAY -> Theme.LIGHT
+            PageTheme.SEPIA -> Theme.SEPIA
+            PageTheme.NIGHT -> Theme.DARK
+        },
+        fontSize = appearance.fontSize.toDouble(),
+        fontFamily = when (appearance.font) {
+            ReaderFont.PUBLISHER_DEFAULT -> null
+            ReaderFont.SERIF -> FontFamily.SERIF
+            ReaderFont.SANS_SERIF -> FontFamily.SANS_SERIF
+        },
+        lineHeight = appearance.lineHeight?.toDouble(),
+        textAlign = when (appearance.alignment) {
+            TextAlignment.START -> TextAlign.START
+            TextAlignment.JUSTIFIED -> TextAlign.JUSTIFY
+            null -> null
+        },
+        pageMargins = appearance.pageMargins.toDouble(),
+        scroll = appearance.isScrolling,
+        publisherStyles = appearance.publisherStyles,
+        // Reflowable books use columns for two pages; fixed-layout ones use a spread.
+        columnCount = if (appearance.hasTwoPages) ColumnCount.TWO else ColumnCount.ONE,
+        spread = if (appearance.hasTwoPages) Spread.ALWAYS else Spread.NEVER
+    )
 
     private fun factory(session: ReaderSession) = EpubNavigatorFactory(session.publication).createFragmentFactory(
         initialLocator = session.position,
@@ -238,12 +299,16 @@ class ReaderHostFragment : Fragment() {
         paginationListener = object : EpubNavigatorFragment.PaginationListener {
             override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
                 // While a chapter is laying out it can look one page long, so only a reader who moved counts.
-                if (!hasUserMoved) return
+                // A scrolled chapter always reports a single page; its end is measured instead.
+                if (!hasUserMoved || appearance.isScrolling) return
                 callbacks?.onEndChanged(isInLastFile(session, locator) && pageIndex >= totalPages - 1)
             }
         },
         // The reader does its own padding, so the text does not move when the system bars come and go.
-        configuration = EpubNavigatorFragment.Configuration { shouldApplyInsetsPadding = false }
+        configuration = EpubNavigatorFragment.Configuration {
+            shouldApplyInsetsPadding = false
+            if (appearance.isWideLandscape) readiumCssRsProperties = TWO_COLUMNS
+        }
     )
 
     private companion object {
@@ -252,6 +317,10 @@ class ReaderHostFragment : Fragment() {
         const val SETTLE_MATCHES = 4
         const val KEY_SESSION = "reader_session"
         const val NAVIGATOR_TAG = "epub_navigator"
+
+        // Readium's stylesheet honors a requested column count only from 960dp, or at 576 to 752dp in
+        // landscape, which leaves out many phones. These defaults apply at any width.
+        val TWO_COLUMNS = RsProperties(colCount = ColCount.TWO, overrides = mapOf("--RS__colWidth" to "auto"))
     }
 }
 

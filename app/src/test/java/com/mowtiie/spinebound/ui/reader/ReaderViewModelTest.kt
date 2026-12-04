@@ -5,9 +5,16 @@ import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.ReaderFont
+import com.mowtiie.spinebound.domain.model.ReaderSettings
+import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.SpacingPreset
+import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
+import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReadingRepository
 import com.mowtiie.spinebound.fake.testLocator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +45,7 @@ class ReaderViewModelTest {
     private val reading = FakeReadingRepository()
     private val books = FakeBookRepository()
     private val preferences = FakeAppPreferencesRepository()
+    private val readerPreferences = FakeReaderPreferencesRepository()
 
     private val contents = listOf(
         TocEntry("One", 0, testLocator("c0.xhtml")),
@@ -46,7 +54,7 @@ class ReaderViewModelTest {
 
     private fun TestScope.viewModel(settings: AppSettings = AppSettings()): ReaderViewModel {
         val handle = SavedStateHandle(mapOf(ReaderViewModel.KEY_BOOK_ID to 7L))
-        val viewModel = ReaderViewModel(handle, reading, books, preferences)
+        val viewModel = ReaderViewModel(handle, reading, books, preferences, readerPreferences)
         backgroundScope.launch { viewModel.uiState.collect {} }
         backgroundScope.launch { preferences.emit(settings) }
         runCurrent()
@@ -166,6 +174,109 @@ class ReaderViewModelTest {
         val order = listOf("colour.xhtml", "c1.xhtml", "art.xhtml").map { checkNotNull(Url(it)) }
 
         assertEquals(0, listedLast.indexOfChapter(testLocator("art.xhtml"), order))
+    }
+
+    @Test
+    fun `settings changes are stored and shown, saving the position first`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onPositionChanged(testLocator(progression = 0.3), byUser = true)
+
+        viewModel.onThemeSelected(ReaderTheme.SEPIA)
+        assertEquals(1, reading.saved.size)
+        viewModel.onFontSizeChanged(1.34f)
+        viewModel.onFontSelected(ReaderFont.SERIF)
+        viewModel.onPageMarginsSelected(SpacingPreset.RELAXED)
+        viewModel.onReadingModeSelected(ReadingMode.SCROLL)
+
+        val settings = state(viewModel).settings
+        assertEquals(ReaderTheme.SEPIA, settings.theme)
+        assertEquals(1.3f, settings.fontSize)
+        assertEquals(ReaderFont.SERIF, settings.font)
+        assertEquals(SpacingPreset.RELAXED, settings.pageMargins)
+        assertEquals(ReadingMode.SCROLL, settings.readingMode)
+        assertTrue(settings.publisherStyles)
+
+        viewModel.onSettingsReset()
+        assertEquals(ReaderSettings(), state(viewModel).settings)
+    }
+
+    @Test
+    fun `spacing and alignment switch publisher styles off, saying so once`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        runCurrent()
+
+        viewModel.onLineSpacingSelected(SpacingPreset.RELAXED)
+        var state = state(viewModel)
+        assertFalse(state.settings.publisherStyles)
+        assertTrue(state.showPublisherStylesNotice)
+
+        viewModel.onNoticeShown()
+        viewModel.onAlignmentSelected(TextAlignment.JUSTIFIED)
+        state = state(viewModel)
+        assertEquals(TextAlignment.JUSTIFIED, state.settings.textAlignment)
+        assertFalse(state.showPublisherStylesNotice)
+    }
+
+    @Test
+    fun `choosing what is already chosen leaves publisher styles on`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        runCurrent()
+
+        viewModel.onLineSpacingSelected(SpacingPreset.NORMAL)
+        viewModel.onAlignmentSelected(TextAlignment.START)
+
+        assertTrue(state(viewModel).settings.publisherStyles)
+        assertFalse(state(viewModel).showPublisherStylesNotice)
+    }
+
+    @Test
+    fun `a fixed layout book keeps its tap zones when scrolling is chosen`() = runTest(dispatcher) {
+        readerPreferences.settings.value = ReaderSettings(readingMode = ReadingMode.SCROLL)
+        reading.result = OpenResult.Opened("session", "Comic", emptyList(), null, isFixedLayout = true)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+
+        assertTrue(state(viewModel).command is ReaderCommand.NextPage)
+    }
+
+    @Test
+    fun `day and night switches to the opposite of what is showing`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onDayNightToggled(isPageDark = false)
+        assertEquals(ReaderTheme.NIGHT, state(viewModel).settings.theme)
+        viewModel.onDayNightToggled(isPageDark = true)
+        assertEquals(ReaderTheme.DAY, state(viewModel).settings.theme)
+    }
+
+    @Test
+    fun `opening the settings hides the controls, and a tap on the page closes them`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onPageTapped(0.5f, isRightToLeft = false)
+
+        viewModel.onSettingsClick()
+        var state = state(viewModel)
+        assertTrue(state.isSettingsOpen)
+        assertFalse(state.areControlsVisible)
+
+        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+        state = state(viewModel)
+        assertFalse(state.isSettingsOpen)
+        assertNull(state.command)
+    }
+
+    @Test
+    fun `in scroll mode every tap is for the controls`() = runTest(dispatcher) {
+        readerPreferences.settings.value = ReaderSettings(readingMode = ReadingMode.SCROLL)
+        val viewModel = openViewModel()
+        runCurrent()
+
+        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+
+        assertNull(state(viewModel).command)
+        assertTrue(state(viewModel).areControlsVisible)
     }
 
     @Test

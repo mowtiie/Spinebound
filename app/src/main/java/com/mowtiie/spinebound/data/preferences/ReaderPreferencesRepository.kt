@@ -35,6 +35,8 @@ interface ReaderPreferencesRepository {
     suspend fun setReadingMode(mode: ReadingMode)
 
     suspend fun setPublisherStyles(enabled: Boolean)
+
+    suspend fun resetToDefaults()
 }
 
 class DefaultReaderPreferencesRepository @Inject constructor(private val dataStore: DataStore<Preferences>) :
@@ -58,6 +60,11 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
     override suspend fun setReadingMode(mode: ReadingMode) = set(READING_MODE, mode.name)
 
     override suspend fun setPublisherStyles(enabled: Boolean) = set(PUBLISHER_STYLES, enabled)
+
+    // Removes only the reader's keys: the app preferences share the same store.
+    override suspend fun resetToDefaults() {
+        dataStore.edit { preferences -> ALL_KEYS.forEach { preferences.remove(it) } }
+    }
 
     private suspend fun <T> set(key: Preferences.Key<T>, value: T) {
         dataStore.edit { it[key] = value }
@@ -95,5 +102,16 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
         private val TEXT_ALIGNMENT = stringPreferencesKey(KEY_TEXT_ALIGNMENT)
         private val READING_MODE = stringPreferencesKey(KEY_READING_MODE)
         private val PUBLISHER_STYLES = booleanPreferencesKey(KEY_PUBLISHER_STYLES)
+
+        private val ALL_KEYS = listOf(
+            READER_THEME,
+            FONT_SIZE,
+            FONT_FAMILY,
+            LINE_SPACING,
+            PAGE_MARGINS,
+            TEXT_ALIGNMENT,
+            READING_MODE,
+            PUBLISHER_STYLES
+        )
     }
 }

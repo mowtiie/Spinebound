@@ -7,6 +7,18 @@
     <string name="placeholder_message">Coming soon</string>
     <string name="cancel">Cancel</string>
 
+    <string name="crash_title">Spinebound closed unexpectedly</string>
+    <string name="crash_message">A report of what went wrong is saved on this device. Error messages that appear to name a file are left out. Nothing is sent unless you copy or export it yourself.</string>
+    <string name="crash_copy">Copy to clipboard</string>
+    <string name="crash_export">Export to file</string>
+    <string name="crash_view">View report</string>
+    <string name="crash_hide">Hide report</string>
+    <string name="crash_dismiss">Dismiss</string>
+    <string name="crash_clip_label">Spinebound crash report</string>
+    <string name="crash_copied">Crash report copied</string>
+    <string name="crash_saved">Crash report saved</string>
+    <string name="crash_save_failed">Couldn\'t save the crash report</string>
+
     <string name="library_open_settings">Settings</string>
     <string name="library_search">Search</string>
     <string name="library_search_hint">Search title or author</string>

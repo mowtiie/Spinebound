@@ -17,6 +17,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.ui.MainViewModel
+import com.mowtiie.spinebound.ui.crash.CrashReportRoute
 import com.mowtiie.spinebound.ui.navigation.SpineboundNavHost
 import com.mowtiie.spinebound.ui.reader.VolumeKeyHost
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -68,6 +69,7 @@ class MainActivity :
                 // Keeps the window background from showing through screen transitions.
                 Surface(modifier = Modifier.fillMaxSize()) {
                     SpineboundNavHost()
+                    CrashReportRoute()
                 }
             }
         }

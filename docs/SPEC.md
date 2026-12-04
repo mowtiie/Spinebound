@@ -147,6 +147,13 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 - Release builds are shrunk with R8 and signed from `keystore.properties` when it exists. CI builds them unsigned.
 - Medium and high contrast darken the secondary container, so progress bars and sliders use a lighter track there.
 
+### Crash reports
+
+- An uncaught error is written to app-private storage, replacing any earlier report, and then crashes as usual. The report is not backed up and the app sends nothing.
+- Messages that look like they name a file or path are removed whole.
+- On the next start a dialog offers Copy, Export, View and Dismiss. Only its buttons close it. Copying, a successful export and dismissing delete the report.
+- Release builds keep line numbers and copy the R8 mapping to `release/mapping-<version>.txt`; see `docs/CRASH_REPORTS.md`.
+
 ### Reading rules
 
 - The saved `Locator` in the database is the source of truth: saved about once a second while reading and on stop.

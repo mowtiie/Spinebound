@@ -45,6 +45,9 @@ keyPassword=your-password
 
 The two passwords are the same: the kind of keystore `keytool` creates has only one.
 
+Each release build also saves its R8 mapping file in `release/`, which you need to read
+[crash reports](docs/CRASH_REPORTS.md) from that build.
+
 Both files are ignored by git. Keep a copy of them somewhere safe: an installed app can only be updated by a
 build signed with the same key. Use forward slashes if `storeFile` is a full path. Without
 `keystore.properties` the release APK is built unsigned.

@@ -1,5 +1,7 @@
 package com.mowtiie.spinebound.di
 
+import com.mowtiie.spinebound.data.crash.CrashReportStore
+import com.mowtiie.spinebound.data.crash.FileCrashReportStore
 import com.mowtiie.spinebound.data.importer.CoverStore
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.FileCoverStore
@@ -60,6 +62,9 @@ interface RepositoryModule {
 
     @Binds
     fun bindCoverStore(store: FileCoverStore): CoverStore
+
+    @Binds
+    fun bindCrashReportStore(store: FileCrashReportStore): CrashReportStore
 
     @Binds
     fun bindScanScheduler(scheduler: WorkManagerScanScheduler): ScanScheduler

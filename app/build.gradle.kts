@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -80,6 +81,23 @@ android {
         unitTests {
             isIncludeAndroidResources = true
         }
+    }
+}
+
+// Each release's mapping file is needed to read its crash reports, and the next build overwrites it.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val version = android.defaultConfig.versionName
+        val keepMapping = tasks.register<Copy>("keepReleaseMapping") {
+            from(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
+            into(rootProject.layout.projectDirectory.dir("release"))
+            rename { "mapping-$version.txt" }
+            // A new version must write its file even when the mapping itself has not changed.
+            inputs.property("version", version.orEmpty())
+        }
+        // Every way of producing or installing a release build.
+        val releaseTasks = setOf("assembleRelease", "bundleRelease", "installRelease")
+        tasks.matching { it.name in releaseTasks }.configureEach { finalizedBy(keepMapping) }
     }
 }
 

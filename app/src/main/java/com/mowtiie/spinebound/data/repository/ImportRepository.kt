@@ -25,6 +25,9 @@ interface ImportRepository {
 
     fun rescan()
 
+    // As rescan, returning once the scan is done, with its summary in state.
+    suspend fun scanNow()
+
     fun consumeSummary()
 }
 
@@ -81,6 +84,8 @@ class DefaultImportRepository @Inject constructor(
     }
 
     override fun rescan() = scanScheduler.schedule(afterRunning = false)
+
+    override suspend fun scanNow() = scanScheduler.scanAndAwait()
 
     override fun consumeSummary() = tracker.consumeSummary()
 }

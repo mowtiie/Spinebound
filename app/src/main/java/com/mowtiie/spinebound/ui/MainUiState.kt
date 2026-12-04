@@ -1,9 +1,11 @@
 package com.mowtiie.spinebound.ui
 
+import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.ThemeMode
 
 data class MainUiState(
     val isLoading: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true
+    val dynamicColor: Boolean = true,
+    val contrastLevel: ContrastLevel = ContrastLevel.STANDARD
 )

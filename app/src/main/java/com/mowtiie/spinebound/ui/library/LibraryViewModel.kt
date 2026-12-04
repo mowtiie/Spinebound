@@ -8,6 +8,7 @@ import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.ImportRepository
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +38,13 @@ class LibraryViewModel @Inject constructor(
         appPreferencesRepository.settings,
         interaction,
         importRepository.state
-    ) { books, settings, interaction, importState ->
+    ) { all, settings, interaction, importState ->
+        // Hidden books keep their records, and are back as soon as their files are.
+        val books = if (settings.missingBooksBehavior == MissingBooksBehavior.REMOVE) {
+            all.filterNot { it.isMissing }
+        } else {
+            all
+        }
         val sorted = books.sortedFor(settings.librarySort)
         LibraryUiState(
             isLoading = false,

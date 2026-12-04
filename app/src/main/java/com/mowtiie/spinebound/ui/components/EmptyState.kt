@@ -26,7 +26,8 @@ fun EmptyState(
     @DrawableRes illustration: Int,
     @StringRes title: Int,
     horizontalMargin: Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    @StringRes body: Int? = null
 ) {
     Column(
         modifier = modifier
@@ -48,5 +49,13 @@ fun EmptyState(
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center
         )
+        body?.let {
+            Text(
+                text = stringResource(it),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }

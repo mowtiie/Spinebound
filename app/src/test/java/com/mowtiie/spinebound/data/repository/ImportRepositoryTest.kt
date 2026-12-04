@@ -26,16 +26,32 @@ class ImportRepositoryTest : DatabaseTest() {
 
     private val repository by lazy {
         val importer =
-            BookImporter(database.bookDao(), documents, metadata, FakeCoverStore(), Clock(), LibraryLock())
+            BookImporter(
+                database.bookDao(),
+                database.watchedFolderDao(),
+                documents,
+                metadata,
+                FakeCoverStore(),
+                Clock(),
+                LibraryLock()
+            )
         DefaultImportRepository(
             importer,
             documents,
-            FolderRepository(database.watchedFolderDao(), database.bookDao(), documents),
+            DefaultFolderRepository(
+                database.watchedFolderDao(),
+                database.bookDao(),
+                documents,
+                LibraryLock(),
+                Dispatchers.Unconfined
+            ),
             tracker,
             object : ScanScheduler {
                 override fun schedule(afterRunning: Boolean) {
                     scheduled += afterRunning
                 }
+
+                override suspend fun scanAndAwait() = Unit
             },
             CoroutineScope(Dispatchers.Unconfined)
         )

@@ -24,6 +24,8 @@ class FolderScanner @Inject constructor(
         var summary = ImportSummary()
         val listings = mutableListOf<Pair<WatchedFolderEntity, Map<String, DocumentInfo>>>()
         for (folder in folderDao.getAll()) {
+            // Books kept when this folder stopped being watched belong to it again.
+            if (folder.lastScannedAt == null) reattach(folder)
             val listing = documentSource.listEpubs(folder.treeUri)
             val folderBooks = bookDao.getAll().filter { it.folderId == folder.id && !it.isRemoved }
             if (listing == null) {
@@ -49,8 +51,15 @@ class FolderScanner @Inject constructor(
             .filterNot { it.isMissing && !it.isRemoved }
             .map { documentSource.documentKey(it.uri) }
             .toSet()
+        // A newly added folder also brings back the books that left with a folder.
+        val returnable = bookDao.getAll()
+            .filter { it.removedWithFolder }
+            .map { documentSource.documentKey(it.uri) }
+            .toSet()
         val scans = listings.map { (folder, listed) ->
-            PendingFolder(folder, listed.filterKeys { it !in known }.values.toList())
+            val isNewFolder = folder.lastScannedAt == null
+            val newFiles = listed.filterKeys { it !in known || (isNewFolder && it in returnable) }
+            PendingFolder(folder, newFiles.values.toList())
         }
 
         val total = scans.filter { it.folder.lastScannedAt == null }.sumOf { it.newFiles.size }
@@ -59,7 +68,7 @@ class FolderScanner @Inject constructor(
             val isFirstScan = folder.lastScannedAt == null
             for (document in newFiles) {
                 if (isFirstScan) onProgress(ImportProgress(done++, total))
-                val outcome = importer.import(document, folder.id)
+                val outcome = importer.import(document, folder.id, isNewFolder = isFirstScan)
                 summary += when {
                     isFirstScan -> outcome.toSummary()
                     outcome == ImportOutcome.ADDED -> ImportSummary(added = 1)
@@ -70,6 +79,14 @@ class FolderScanner @Inject constructor(
             folderDao.update(folder.copy(lastScannedAt = clock.now()))
         }
         return summary
+    }
+
+    private suspend fun reattach(folder: WatchedFolderEntity) = lock.withLock {
+        // The folder may have been removed again since it was listed for scanning.
+        if (folderDao.getAll().none { it.id == folder.id }) return@withLock
+        val kept = bookDao.getAll()
+            .filter { it.folderId == null && !it.isRemoved && isInFolder(it.uri, folder.treeUri) }
+        bookDao.setFolder(kept.map { it.id }, folder.id)
     }
 
     private data class PendingFolder(val folder: WatchedFolderEntity, val newFiles: List<DocumentInfo>)

@@ -16,7 +16,8 @@ abstract class ImporterTest : DatabaseTest() {
 
     @Before
     fun createImporter() {
-        importer = BookImporter(database.bookDao(), documents, metadata, covers, Clock(), lock)
+        importer =
+            BookImporter(database.bookDao(), database.watchedFolderDao(), documents, metadata, covers, Clock(), lock)
     }
 
     // A readable EPUB at the given URI.

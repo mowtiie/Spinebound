@@ -1,0 +1,389 @@
+package com.mowtiie.spinebound.ui.settings
+
+import android.content.res.Configuration
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
+import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.ContrastLevel
+import com.mowtiie.spinebound.domain.model.ImportProgress
+import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ReaderFont
+import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.ThemeMode
+import com.mowtiie.spinebound.ui.components.AppBarTitle
+import com.mowtiie.spinebound.ui.components.message
+import com.mowtiie.spinebound.ui.theme.SpineboundTheme
+
+// Which single-choice dialog is open.
+private enum class Choice { NONE, THEME, CONTRAST, PAGE_THEME, FONT, LAYOUT, MISSING_BOOKS }
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SettingsScreen(
+    uiState: SettingsUiState,
+    actions: SettingsActions,
+    version: String,
+    isDynamicColorAvailable: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
+        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val margin: Dp = if (isAtLeastMedium) 24.dp else 16.dp
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var choice by rememberSaveable { mutableStateOf(Choice.NONE) }
+    ScanResultSnackbar(uiState, snackbarHostState, actions.onScanResultShown)
+
+    Scaffold(
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { AppBarTitle(stringResource(R.string.settings_title)) },
+                navigationIcon = {
+                    IconButton(onClick = actions.onBackClick) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.navigate_back)
+                        )
+                    }
+                },
+                scrollBehavior = scrollBehavior
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
+        // Stored values are not shown until they are read, so no switch is seen to flip.
+        if (uiState.isLoading) return@Scaffold
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(start = margin, end = margin, bottom = 24.dp)
+        ) {
+            val full = Modifier.fillMaxWidth()
+            SettingsGroup(
+                stringResource(R.string.settings_appearance),
+                appearanceRows(uiState, actions, isDynamicColorAvailable) { choice = it },
+                full
+            )
+            SettingsGroup(
+                stringResource(R.string.settings_reading),
+                readingRows(uiState, actions) {
+                    choice = it
+                },
+                full
+            )
+            SettingsGroup(
+                stringResource(R.string.settings_library),
+                libraryRows(uiState, actions) {
+                    choice = it
+                },
+                full
+            )
+            if (uiState.isScanning) ScanProgress(uiState.scanProgress, full.padding(top = 8.dp))
+            SettingsGroup(stringResource(R.string.settings_about), aboutRows(actions, version), full)
+        }
+    }
+
+    ChoiceDialogs(choice, uiState, actions) { choice = Choice.NONE }
+}
+
+// How far along is only known while new folders are first read.
+@Composable
+private fun ScanProgress(progress: ImportProgress?, modifier: Modifier = Modifier) {
+    if (progress == null) {
+        LinearProgressIndicator(modifier)
+    } else {
+        LinearProgressIndicator(
+            progress = { progress.done.toFloat() / progress.total.coerceAtLeast(1) },
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+private fun appearanceRows(
+    uiState: SettingsUiState,
+    actions: SettingsActions,
+    isDynamicColorAvailable: Boolean,
+    open: (Choice) -> Unit
+): List<SettingRow> {
+    val app = uiState.app
+    val isDynamic = isDynamicColorAvailable && app.dynamicColor
+    return listOf(
+        SettingRow.Entry(
+            stringResource(R.string.settings_theme),
+            stringResource(app.themeMode.label()),
+            onClick = { open(Choice.THEME) }
+        ),
+        SettingRow.Toggle(
+            stringResource(R.string.settings_dynamic_color),
+            isChecked = isDynamic,
+            onChange = actions.onDynamicColorChanged,
+            summary = stringResource(
+                if (isDynamicColorAvailable) {
+                    R.string.settings_dynamic_color_summary
+                } else {
+                    R.string.settings_dynamic_color_unavailable
+                }
+            ),
+            isEnabled = isDynamicColorAvailable
+        ),
+        SettingRow.Entry(
+            stringResource(R.string.settings_contrast),
+            stringResource(if (isDynamic) R.string.settings_contrast_dynamic else app.contrastLevel.label()),
+            onClick = { open(Choice.CONTRAST) },
+            isEnabled = !isDynamic
+        )
+    )
+}
+
+@Composable
+private fun readingRows(uiState: SettingsUiState, actions: SettingsActions, open: (Choice) -> Unit) = listOf(
+    SettingRow.Entry(
+        stringResource(R.string.settings_reader_theme),
+        stringResource(uiState.reader.theme.label()),
+        onClick = { open(Choice.PAGE_THEME) }
+    ),
+    SettingRow.Entry(
+        stringResource(R.string.settings_font),
+        stringResource(uiState.reader.font.label()),
+        onClick = { open(Choice.FONT) }
+    ),
+    SettingRow.Entry(
+        stringResource(R.string.settings_layout),
+        stringResource(uiState.reader.readingMode.label()),
+        onClick = { open(Choice.LAYOUT) }
+    ),
+    SettingRow.Toggle(
+        stringResource(R.string.settings_tap_zones),
+        uiState.app.tapZonesEnabled,
+        actions.onTapZonesChanged
+    ),
+    SettingRow.Toggle(
+        stringResource(R.string.settings_volume_keys),
+        uiState.app.volumeKeysTurnPages,
+        actions.onVolumeKeysChanged
+    ),
+    SettingRow.Toggle(
+        stringResource(R.string.settings_keep_screen_on),
+        uiState.app.keepScreenOn,
+        actions.onKeepScreenOnChanged
+    )
+)
+
+@Composable
+private fun libraryRows(uiState: SettingsUiState, actions: SettingsActions, open: (Choice) -> Unit): List<SettingRow> {
+    val progress = uiState.scanProgress
+    val rescanSummary = when {
+        progress != null ->
+            stringResource(R.string.settings_rescanning_count, progress.done + 1, progress.total)
+
+        uiState.isScanning -> stringResource(R.string.settings_rescanning)
+
+        else -> stringResource(R.string.settings_rescan_summary)
+    }
+    return listOf(
+        SettingRow.Entry(
+            stringResource(R.string.watched_folders_title),
+            stringResource(R.string.settings_watched_folders_summary),
+            onClick = actions.onWatchedFoldersClick
+        ),
+        SettingRow.Entry(
+            stringResource(R.string.settings_rescan),
+            rescanSummary,
+            onClick = actions.onRescanClick,
+            isEnabled = !uiState.isScanning
+        ),
+        SettingRow.Entry(
+            stringResource(R.string.settings_missing_books),
+            stringResource(uiState.app.missingBooksBehavior.label()),
+            onClick = { open(Choice.MISSING_BOOKS) }
+        )
+    )
+}
+
+@Composable
+private fun aboutRows(actions: SettingsActions, version: String) = listOf(
+    SettingRow.Entry(stringResource(R.string.settings_version), version),
+    SettingRow.Entry(stringResource(R.string.settings_author), stringResource(R.string.settings_author_name)),
+    SettingRow.Entry(
+        stringResource(R.string.settings_source),
+        stringResource(R.string.settings_source_url),
+        onClick = actions.onSourceClick
+    ),
+    SettingRow.Entry(
+        stringResource(R.string.settings_license),
+        stringResource(R.string.settings_license_name),
+        onClick = actions.onLicenseClick
+    )
+)
+
+@Composable
+private fun ChoiceDialogs(choice: Choice, uiState: SettingsUiState, actions: SettingsActions, onDismiss: () -> Unit) {
+    when (choice) {
+        Choice.NONE -> Unit
+
+        Choice.THEME -> ChoiceDialog(
+            stringResource(R.string.settings_theme),
+            ThemeMode.entries,
+            uiState.app.themeMode,
+            { stringResource(it.label()) },
+            actions.onThemeModeSelected,
+            onDismiss
+        )
+
+        Choice.CONTRAST -> ChoiceDialog(
+            stringResource(R.string.settings_contrast),
+            ContrastLevel.entries,
+            uiState.app.contrastLevel,
+            { stringResource(it.label()) },
+            actions.onContrastSelected,
+            onDismiss
+        )
+
+        Choice.PAGE_THEME -> ChoiceDialog(
+            stringResource(R.string.settings_reader_theme),
+            ReaderTheme.entries,
+            uiState.reader.theme,
+            { stringResource(it.label()) },
+            actions.onReaderThemeSelected,
+            onDismiss
+        )
+
+        Choice.FONT -> ChoiceDialog(
+            stringResource(R.string.settings_font),
+            ReaderFont.entries,
+            uiState.reader.font,
+            { stringResource(it.label()) },
+            actions.onFontSelected,
+            onDismiss
+        )
+
+        Choice.LAYOUT -> ChoiceDialog(
+            stringResource(R.string.settings_layout),
+            ReadingMode.entries,
+            uiState.reader.readingMode,
+            { stringResource(it.label()) },
+            actions.onReadingModeSelected,
+            onDismiss
+        )
+
+        Choice.MISSING_BOOKS -> ChoiceDialog(
+            stringResource(R.string.settings_missing_books),
+            MissingBooksBehavior.entries,
+            uiState.app.missingBooksBehavior,
+            { stringResource(it.label()) },
+            actions.onMissingBooksSelected,
+            onDismiss
+        )
+    }
+}
+
+@Composable
+private fun ScanResultSnackbar(uiState: SettingsUiState, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val resources = LocalResources.current
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(uiState.scanResult) {
+        val result = uiState.scanResult ?: return@LaunchedEffect
+        val message = if (result.isEmpty) {
+            resources.getString(R.string.settings_rescan_nothing)
+        } else {
+            result.message(resources)
+        }
+        hostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        currentOnShown()
+    }
+}
+
+@StringRes
+private fun ThemeMode.label() = when (this) {
+    ThemeMode.SYSTEM -> R.string.settings_theme_system
+    ThemeMode.LIGHT -> R.string.settings_theme_light
+    ThemeMode.DARK -> R.string.settings_theme_dark
+}
+
+@StringRes
+private fun ContrastLevel.label() = when (this) {
+    ContrastLevel.STANDARD -> R.string.settings_contrast_standard
+    ContrastLevel.MEDIUM -> R.string.settings_contrast_medium
+    ContrastLevel.HIGH -> R.string.settings_contrast_high
+}
+
+@StringRes
+private fun ReaderTheme.label() = when (this) {
+    ReaderTheme.AUTO -> R.string.display_theme_auto
+    ReaderTheme.DAY -> R.string.display_theme_day
+    ReaderTheme.SEPIA -> R.string.display_theme_sepia
+    ReaderTheme.NIGHT -> R.string.display_theme_night
+}
+
+@StringRes
+private fun ReaderFont.label() = when (this) {
+    ReaderFont.PUBLISHER_DEFAULT -> R.string.display_font_publisher
+    ReaderFont.SERIF -> R.string.display_font_serif
+    ReaderFont.SANS_SERIF -> R.string.display_font_sans_serif
+}
+
+@StringRes
+private fun ReadingMode.label() = when (this) {
+    ReadingMode.PAGINATED -> R.string.display_paginated
+    ReadingMode.SCROLL -> R.string.display_scroll
+}
+
+@StringRes
+private fun MissingBooksBehavior.label() = when (this) {
+    MissingBooksBehavior.KEEP -> R.string.settings_missing_keep
+    MissingBooksBehavior.REMOVE -> R.string.settings_missing_hide
+}
+
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Wide", widthDp = 900, heightDp = 600)
+@Composable
+private fun SettingsScreenPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        SettingsScreen(
+            uiState = SettingsUiState(isLoading = false),
+            actions = SettingsActions(),
+            version = "1.0",
+            isDynamicColorAvailable = true
+        )
+    }
+}

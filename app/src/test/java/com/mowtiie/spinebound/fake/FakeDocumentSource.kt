@@ -24,9 +24,17 @@ class FakeDocumentSource : DocumentSource {
 
     override fun displayPath(uri: String): String = documentKey(uri)
 
-    override fun takePermission(uri: String): PermissionResult = permissionResult
+    val held = mutableSetOf<String>()
+
+    override fun takePermission(uri: String): PermissionResult {
+        if (permissionResult == PermissionResult.GRANTED) held += uri
+        return permissionResult
+    }
 
     override fun releasePermission(uri: String) {
+        held -= uri
         released += uri
     }
+
+    override fun heldPermissions(): List<String> = held.toList()
 }

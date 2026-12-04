@@ -71,15 +71,22 @@ interface BookDao {
     // Does nothing if the removal was undone in the meantime. Returns the number of rows deleted.
     @Query(
         "DELETE FROM ${BookEntity.TABLE_NAME} WHERE ${BookEntity.COLUMN_ID} = :id " +
-            "AND ${BookEntity.COLUMN_IS_REMOVED} = 1 AND ${BookEntity.COLUMN_FOLDER_ID} IS NULL"
+            "AND ${BookEntity.COLUMN_IS_REMOVED} = 1 AND ${BookEntity.COLUMN_FOLDER_ID} IS NULL " +
+            "AND ${BookEntity.COLUMN_REMOVED_WITH_FOLDER} = 0"
     )
     suspend fun deleteRemoved(id: Long): Int
 
     @Query(
-        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_IS_REMOVED} = :removed " +
-            "WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_IS_REMOVED} = :removed, " +
+            "${BookEntity.COLUMN_REMOVED_WITH_FOLDER} = 0 WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
     )
     suspend fun setRemoved(ids: Collection<Long>, removed: Boolean)
+
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_FOLDER_ID} = :folderId " +
+            "WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
+    )
+    suspend fun setFolder(ids: Collection<Long>, folderId: Long)
 
     @Query(
         "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_IS_FINISHED} = :finished " +

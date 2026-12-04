@@ -10,7 +10,6 @@ import com.mowtiie.spinebound.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 
-// Only what the ViewModels write is implemented.
 class FakeAppPreferencesRepository : AppPreferencesRepository {
     private val flow = MutableSharedFlow<AppSettings>(replay = 1)
     private var current = AppSettings()
@@ -26,17 +25,19 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
 
     override suspend fun setLibraryLayout(layout: LibraryLayout) = emit(current.copy(libraryLayout = layout))
 
-    override suspend fun setThemeMode(themeMode: ThemeMode) = error("Not used")
+    override suspend fun setThemeMode(themeMode: ThemeMode) = emit(current.copy(themeMode = themeMode))
 
-    override suspend fun setDynamicColor(enabled: Boolean) = error("Not used")
+    override suspend fun setDynamicColor(enabled: Boolean) = emit(current.copy(dynamicColor = enabled))
 
-    override suspend fun setContrastLevel(contrastLevel: ContrastLevel) = error("Not used")
+    override suspend fun setContrastLevel(contrastLevel: ContrastLevel) =
+        emit(current.copy(contrastLevel = contrastLevel))
 
-    override suspend fun setKeepScreenOn(enabled: Boolean) = error("Not used")
+    override suspend fun setKeepScreenOn(enabled: Boolean) = emit(current.copy(keepScreenOn = enabled))
 
-    override suspend fun setVolumeKeysTurnPages(enabled: Boolean) = error("Not used")
+    override suspend fun setVolumeKeysTurnPages(enabled: Boolean) = emit(current.copy(volumeKeysTurnPages = enabled))
 
-    override suspend fun setTapZonesEnabled(enabled: Boolean) = error("Not used")
+    override suspend fun setTapZonesEnabled(enabled: Boolean) = emit(current.copy(tapZonesEnabled = enabled))
 
-    override suspend fun setMissingBooksBehavior(behavior: MissingBooksBehavior) = error("Not used")
+    override suspend fun setMissingBooksBehavior(behavior: MissingBooksBehavior) =
+        emit(current.copy(missingBooksBehavior = behavior))
 }

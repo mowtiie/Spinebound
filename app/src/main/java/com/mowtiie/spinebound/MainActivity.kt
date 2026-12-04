@@ -60,7 +60,11 @@ class MainActivity :
                     navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { darkTheme }
                 )
             }
-            SpineboundTheme(darkTheme = darkTheme, dynamicColor = uiState.dynamicColor) {
+            SpineboundTheme(
+                darkTheme = darkTheme,
+                dynamicColor = uiState.dynamicColor,
+                contrast = uiState.contrastLevel
+            ) {
                 // Keeps the window background from showing through screen transitions.
                 Surface(modifier = Modifier.fillMaxSize()) {
                     SpineboundNavHost()

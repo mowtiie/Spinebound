@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.fake
 
 import com.mowtiie.spinebound.data.repository.ImportRepository
 import com.mowtiie.spinebound.domain.model.ImportState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeImportRepository : ImportRepository {
@@ -20,7 +21,16 @@ class FakeImportRepository : ImportRepository {
         calls += "rescan"
     }
 
+    // Completed by a test to end the scan.
+    var scan = CompletableDeferred<Unit>()
+
+    override suspend fun scanNow() {
+        calls += "scan"
+        scan.await()
+    }
+
     override fun consumeSummary() {
         calls += "consume"
+        state.value = state.value.copy(summary = null)
     }
 }

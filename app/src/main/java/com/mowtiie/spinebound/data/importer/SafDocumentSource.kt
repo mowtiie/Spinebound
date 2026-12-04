@@ -89,7 +89,10 @@ class SafDocumentSource @Inject constructor(
 
     override fun displayPath(uri: String): String = runCatching {
         // External storage ids look like "primary:Books/title.epub".
-        DocumentsContract.getDocumentId(Uri.parse(uri)).substringAfter(':')
+        val parsed = Uri.parse(uri)
+        val id = runCatching { DocumentsContract.getDocumentId(parsed) }
+            .getOrElse { DocumentsContract.getTreeDocumentId(parsed) }
+        id.substringAfter(':')
     }.getOrNull()?.ifEmpty { null } ?: Uri.decode(uri)
 
     override fun takePermission(uri: String): PermissionResult {
@@ -110,6 +113,8 @@ class SafDocumentSource @Inject constructor(
         if (resolver.persistedUriPermissions.none { it.uri == parsed }) return
         runCatching { resolver.releasePersistableUriPermission(parsed, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
+
+    override fun heldPermissions(): List<String> = resolver.persistedUriPermissions.map { it.uri.toString() }
 
     private companion object {
         const val EPUB_MIME_TYPE = "application/epub+zip"

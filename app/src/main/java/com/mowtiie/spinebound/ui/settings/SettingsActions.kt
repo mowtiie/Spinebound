@@ -1,0 +1,28 @@
+package com.mowtiie.spinebound.ui.settings
+
+import com.mowtiie.spinebound.domain.model.ContrastLevel
+import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ReaderFont
+import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.ThemeMode
+
+// The screen's events, grouped so previews can omit them.
+data class SettingsActions(
+    val onBackClick: () -> Unit = {},
+    val onThemeModeSelected: (ThemeMode) -> Unit = {},
+    val onDynamicColorChanged: (Boolean) -> Unit = {},
+    val onContrastSelected: (ContrastLevel) -> Unit = {},
+    val onReaderThemeSelected: (ReaderTheme) -> Unit = {},
+    val onFontSelected: (ReaderFont) -> Unit = {},
+    val onReadingModeSelected: (ReadingMode) -> Unit = {},
+    val onTapZonesChanged: (Boolean) -> Unit = {},
+    val onVolumeKeysChanged: (Boolean) -> Unit = {},
+    val onKeepScreenOnChanged: (Boolean) -> Unit = {},
+    val onWatchedFoldersClick: () -> Unit = {},
+    val onRescanClick: () -> Unit = {},
+    val onScanResultShown: () -> Unit = {},
+    val onMissingBooksSelected: (MissingBooksBehavior) -> Unit = {},
+    val onSourceClick: () -> Unit = {},
+    val onLicenseClick: () -> Unit = {}
+)

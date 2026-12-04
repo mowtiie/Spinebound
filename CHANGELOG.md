@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bookmarks: mark a page while reading, list them beside the contents, swipe to delete with Undo, and open
   them from Book details.
 - Search inside a book: results by chapter as they are found, with the match marked in the list and on the page.
+- Settings: theme, contrast, page theme, font and layout, reading controls, a rescan button, how missing books
+  are shown, and the license.
+- Watched folders: see and add folders, and stop watching one while keeping or removing its books.
 - Reading EPUB books page by page, with tap zones, a position slider, the table of contents and a way to jump
   back. Your place is saved, and the books you are reading appear at the top of the library.
 - Books whose files have disappeared are marked as missing and can be located again.

@@ -1,7 +1,6 @@
 package com.mowtiie.spinebound.ui.library
 
 import android.content.res.Configuration
-import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +54,7 @@ import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
+import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
 @Composable
@@ -291,14 +291,6 @@ private fun ImportSummarySnackbar(summary: ImportSummary?, hostState: SnackbarHo
         currentOnShown()
     }
 }
-
-private fun ImportSummary.message(resources: Resources): String = listOfNotNull(
-    added.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.library_summary_added, it, it) },
-    skipped.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.library_summary_skipped, it, it) },
-    failed.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.library_summary_failed, it, it) },
-    resources.getString(R.string.library_summary_limit).takeIf { limitReached },
-    resources.getString(R.string.library_summary_folder_failed).takeIf { folderFailed }
-).joinToString(" · ")
 
 private val PREVIEW_BOOKS = listOf("Middlemarch", "Dracula", "Persuasion", "Walden").mapIndexed { index, title ->
     Book(

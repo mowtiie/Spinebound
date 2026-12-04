@@ -21,7 +21,7 @@ class MainViewModel @Inject constructor(
     private val importRepository: ImportRepository
 ) : ViewModel() {
     val uiState: StateFlow<MainUiState> = appPreferencesRepository.settings
-        .map { MainUiState(isLoading = false, themeMode = it.themeMode, dynamicColor = it.dynamicColor) }
+        .map { MainUiState(false, it.themeMode, it.dynamicColor, it.contrastLevel) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), MainUiState())
 
     init {

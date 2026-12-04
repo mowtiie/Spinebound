@@ -40,6 +40,43 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate2To3_keepsLibrary_andMarksNothingRemovedWithItsFolder() {
+        helper.createDatabase(DATABASE, 2).use { database ->
+            database.execSQL(
+                "INSERT INTO watched_folders (id, tree_uri, display_name) VALUES (1, 'content://tree/books', 'Books')"
+            )
+            database.execSQL(
+                "INSERT INTO books (id, uri, title, file_size, added_at, progression, locator_json, is_finished, " +
+                    "is_missing, folder_id, is_removed) " +
+                    "VALUES (1, 'content://books/1', 'Middlemarch', 1024, 5, 0.5, '{}', 0, 0, 1, 0), " +
+                    "(2, 'content://books/2', 'Emma', 2048, 6, 0.0, NULL, 1, 1, NULL, 1)"
+            )
+            database.execSQL(
+                "INSERT INTO bookmarks (id, book_id, locator_json, progression, created_at) VALUES (1, 1, '{}', 0.5, 7)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 3, true).use { database ->
+            database.query("SELECT title, folder_id, is_removed, removed_with_folder FROM books ORDER BY id")
+                .use { cursor ->
+                    assertEquals(2, cursor.count)
+                    cursor.moveToFirst()
+                    assertEquals("Middlemarch", cursor.getString(0))
+                    assertEquals(1, cursor.getInt(1))
+                    assertEquals(0, cursor.getInt(2))
+                    assertEquals(0, cursor.getInt(3))
+                    cursor.moveToNext()
+                    assertEquals(1, cursor.getInt(2))
+                    assertEquals(0, cursor.getInt(3))
+                }
+            database.query("SELECT COUNT(*) FROM bookmarks").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(1, cursor.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

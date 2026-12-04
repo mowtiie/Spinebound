@@ -45,6 +45,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // For the version shown in Settings.
+        buildConfig = true
     }
     testOptions {
         unitTests {

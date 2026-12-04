@@ -77,7 +77,7 @@ com.mowtiie.spinebound
     ├── library/  details/  reader/  settings/  folders/
 ```
 
-## 3. Data model (Room, version 2)
+## 3. Data model (Room, version 3)
 
 **books** (`BookEntity`)
 
@@ -100,6 +100,7 @@ com.mowtiie.spinebound
 | is_missing | Boolean | URI no longer readable |
 | folder_id | Long? | FK → watched_folders, SET NULL |
 | is_removed | Boolean | removed from the library but remembered (version 2) |
+| removed_with_folder | Boolean | removed along with its watched folder; kept until added again (version 3) |
 
 **bookmarks** (`BookmarkEntity`)
 
@@ -132,6 +133,8 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 - A file is a duplicate if it is the same document, or has the same file size, title and author as a book in the library.
 - A new file matching a missing book relinks that book, keeping its position and bookmarks.
 - Removing sets `is_removed`, so a folder rescan does not bring the book back; adding the file by hand does. Files are never deleted. Once Undo is no longer offered, a book added one by one releases its file permission, and its record is deleted only if no folder is watched.
+- Stopping watching a folder keeps its books or removes them. Kept books stay readable (the folder permission is held while any remains) and rejoin the folder if it is added again. Books removed with a folder are kept as records, with place and bookmarks, until the folder or file is added again; a later scan of an already watched folder does not revive them. Records of folder books are never deleted by cleanup. Locating a missing book to a file that has a removed record replaces that record.
+- "Missing books: hide" leaves books with missing files out of the library until the files return; nothing is deleted.
 - Watched folders (including subfolders) are rescanned when the app comes to the foreground and after one is added. There is no periodic background scan.
 - Android caps persisted URI permissions, so stop adding single files before the cap and suggest adding a folder.
 
@@ -170,7 +173,7 @@ Key names are `const val`s in the repository companion objects.
 
 ## 5. Navigation
 
-Routes (`@Serializable`): `Library`, `BookDetails(bookId: Long)`, `Reader(bookId: Long, openBookmarks: Boolean = false)`, `Settings`, `WatchedFolders`.
+Routes (`@Serializable`): `Library`, `BookDetails(bookId: Long)`, `Reader(bookId: Long, openBookmarks: Boolean = false)`, `Settings`, `License`, `WatchedFolders`.
 On expanded+ windows, Library + BookDetails and Settings + category render in `ListDetailPaneScaffold`.
 
 ## 6. Milestones

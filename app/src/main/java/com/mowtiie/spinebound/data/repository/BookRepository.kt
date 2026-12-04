@@ -8,6 +8,8 @@ import com.mowtiie.spinebound.data.importer.CoverStore
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.importer.PermissionResult
+import com.mowtiie.spinebound.data.importer.isFolderDocument
+import com.mowtiie.spinebound.data.importer.releaseUnusedFolderPermissions
 import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
 import com.mowtiie.spinebound.domain.model.Book
 import javax.inject.Inject
@@ -56,16 +58,27 @@ class DefaultBookRepository @Inject constructor(
 
     override fun displayLocation(uri: String): String = documentSource.displayPath(uri)
 
-    override suspend fun remove(ids: Set<Long>) = bookDao.setRemoved(ids, true)
+    override suspend fun remove(ids: Set<Long>) = lock.withLock {
+        lock.awaitingUndo += ids
+        bookDao.setRemoved(ids, true)
+    }
 
-    override suspend fun restore(ids: Set<Long>) = bookDao.setRemoved(ids, false)
+    override suspend fun restore(ids: Set<Long>) = lock.withLock {
+        lock.awaitingUndo -= ids
+        bookDao.setRemoved(ids, false)
+    }
 
     override suspend fun purgeRemoved(ids: Set<Long>?) = withContext(dispatcher) {
         lock.withLock {
+            if (ids == null) lock.awaitingUndo.clear() else lock.awaitingUndo -= ids
             // With a folder watched, the record is what stops a rescan from adding the book (or a copy) again.
             val keepRecords = folderDao.getAll().isNotEmpty()
             bookDao.getAll()
-                .filter { it.isRemoved && it.folderId == null && (ids == null || it.id in ids) }
+                // Books removed along with a folder are kept until they are added again.
+                // So are all records of folder books: they stop that folder, added again, from reviving a book
+                // that was removed by hand.
+                .filter { it.isRemoved && !it.removedWithFolder && it.folderId == null && !isFolderDocument(it.uri) }
+                .filter { ids == null || it.id in ids }
                 .forEach { book ->
                     if (!keepRecords) {
                         if (bookDao.deleteRemoved(book.id) == 0) return@forEach
@@ -75,6 +88,7 @@ class DefaultBookRepository @Inject constructor(
                     }
                     documentSource.releasePermission(book.uri)
                 }
+            releaseUnusedFolderPermissions(folderDao, bookDao, documentSource, lock.awaitingUndo)
         }
     }
 

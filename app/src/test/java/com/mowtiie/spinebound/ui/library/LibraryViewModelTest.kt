@@ -6,6 +6,7 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeImportRepository
@@ -70,6 +71,22 @@ class LibraryViewModelTest {
         assertEquals(listOf(dracula, emma), viewModel.uiState.value.books)
         assertEquals(BookSort.TITLE, viewModel.uiState.value.sort)
         assertEquals(LibraryLayout.LIST, viewModel.uiState.value.layout)
+    }
+
+    @Test
+    fun `missing books are left out only when set to be hidden`() = runTest {
+        val viewModel = loadedViewModel()
+        books.emit(listOf(dracula.copy(isMissing = true), emma))
+        assertEquals(2, viewModel.uiState.value.books.size)
+
+        preferences.emit(AppSettings(missingBooksBehavior = MissingBooksBehavior.REMOVE))
+        viewModel.onQueryChanged("dracula")
+
+        assertEquals(listOf(emma), viewModel.uiState.value.books)
+        assertTrue(viewModel.uiState.value.searchResults.isEmpty())
+
+        books.emit(listOf(dracula, emma))
+        assertEquals(2, viewModel.uiState.value.books.size)
     }
 
     @Test

@@ -1,0 +1,18 @@
+package com.mowtiie.spinebound.ui.settings
+
+import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.ImportProgress
+import com.mowtiie.spinebound.domain.model.ImportSummary
+import com.mowtiie.spinebound.domain.model.ReaderSettings
+
+data class SettingsUiState(
+    val isLoading: Boolean = true,
+    val app: AppSettings = AppSettings(),
+    // The same values the reader's display sheet changes.
+    val reader: ReaderSettings = ReaderSettings(),
+    // A "Rescan now" is under way. Progress is only known while new folders are first read.
+    val isScanning: Boolean = false,
+    val scanProgress: ImportProgress? = null,
+    // What the last one came to, until shown. Empty means nothing new was found.
+    val scanResult: ImportSummary? = null
+)

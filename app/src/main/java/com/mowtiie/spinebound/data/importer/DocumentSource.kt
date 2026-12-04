@@ -22,4 +22,7 @@ interface DocumentSource {
     fun takePermission(uri: String): PermissionResult
 
     fun releasePermission(uri: String)
+
+    // Every URI the app holds a lasting permission for.
+    fun heldPermissions(): List<String>
 }

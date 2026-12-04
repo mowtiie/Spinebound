@@ -15,4 +15,7 @@ data class Reader(val bookId: Long, val openBookmarks: Boolean = false)
 data object Settings
 
 @Serializable
+data object License
+
+@Serializable
 data object WatchedFolders

@@ -16,8 +16,10 @@ import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.BookmarkRepository
 import com.mowtiie.spinebound.data.repository.DefaultBookRepository
 import com.mowtiie.spinebound.data.repository.DefaultBookmarkRepository
+import com.mowtiie.spinebound.data.repository.DefaultFolderRepository
 import com.mowtiie.spinebound.data.repository.DefaultImportRepository
 import com.mowtiie.spinebound.data.repository.DefaultReadingRepository
+import com.mowtiie.spinebound.data.repository.FolderRepository
 import com.mowtiie.spinebound.data.repository.ImportRepository
 import com.mowtiie.spinebound.data.repository.ReadingRepository
 import dagger.Binds
@@ -43,6 +45,9 @@ interface RepositoryModule {
 
     @Binds
     fun bindBookmarkRepository(repository: DefaultBookmarkRepository): BookmarkRepository
+
+    @Binds
+    fun bindFolderRepository(repository: DefaultFolderRepository): FolderRepository
 
     @Binds
     fun bindReadingRepository(repository: DefaultReadingRepository): ReadingRepository

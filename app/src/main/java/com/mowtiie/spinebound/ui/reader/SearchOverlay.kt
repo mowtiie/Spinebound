@@ -8,15 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -60,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.SearchHit
+import com.mowtiie.spinebound.ui.components.searchBottomInset
 import kotlinx.coroutines.delay
 
 private const val PROGRESS_DELAY_MILLIS = 200L
@@ -122,12 +120,7 @@ internal fun SearchOverlay(
             }
         )
     }
-    // Full screen, the list reaches the bottom of the window, under the navigation bar or the keyboard.
-    val bottomInset = if (isDocked) {
-        0.dp
-    } else {
-        WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
-    }
+    val bottomInset = searchBottomInset(isDocked)
     val content: @Composable () -> Unit = {
         SearchResults(search, listState, bottomInset, actions.onSearchResultSelect)
     }
@@ -148,6 +141,8 @@ internal fun SearchOverlay(
                     )
                     .padding(horizontal = 24.dp, vertical = 8.dp)
                     .width(400.dp)
+                    // Shrinks the panel while the keyboard is up, which in landscape would cover most of it.
+                    .imePadding()
             ) { content() }
         }
     } else {

@@ -3,10 +3,12 @@ package com.mowtiie.spinebound.ui.library
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.searchBottomInset
 
 // Full screen on compact windows, docked under the app bar on wider ones.
 // The newer search views anchor to a collapsed search bar, and this app bar has a title and an icon instead.
@@ -89,7 +92,8 @@ internal fun LibrarySearch(
             }
         )
     }
-    val content: @Composable () -> Unit = { SearchResults(results, onResultClick) }
+    val bottomInset = searchBottomInset(isDocked)
+    val content: @Composable () -> Unit = { SearchResults(results, bottomInset, onResultClick) }
 
     if (isDocked) {
         Box(modifier = modifier.fillMaxSize()) {
@@ -107,6 +111,8 @@ internal fun LibrarySearch(
                     )
                     .padding(horizontal = horizontalMargin, vertical = 8.dp)
                     .width(400.dp)
+                    // Shrinks the panel while the keyboard is up, which in landscape would cover most of it.
+                    .imePadding()
             ) { content() }
         }
     } else {
@@ -120,12 +126,12 @@ internal fun LibrarySearch(
 }
 
 @Composable
-private fun SearchResults(results: List<Book>, onResultClick: (Long) -> Unit) {
+private fun SearchResults(results: List<Book>, bottomInset: Dp, onResultClick: (Long) -> Unit) {
     if (results.isEmpty()) {
         Text(stringResource(R.string.library_search_no_results), modifier = Modifier.padding(16.dp))
         return
     }
-    LazyColumn {
+    LazyColumn(contentPadding = PaddingValues(bottom = bottomInset)) {
         items(results, key = { it.id }) { book ->
             ListItem(
                 onClick = { onResultClick(book.id) },

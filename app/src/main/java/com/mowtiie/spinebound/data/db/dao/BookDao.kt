@@ -42,6 +42,12 @@ interface BookDao {
     suspend fun delete(book: BookEntity)
 
     @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_AUTHOR} = :author, " +
+            "${BookEntity.COLUMN_COVER_PATH} = :coverPath WHERE ${BookEntity.COLUMN_ID} = :id"
+    )
+    suspend fun updateMetadata(id: Long, author: String?, coverPath: String?)
+
+    @Query(
         "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_LOCATOR_JSON} = :locator, " +
             "${BookEntity.COLUMN_PROGRESSION} = :progression, ${BookEntity.COLUMN_LAST_OPENED_AT} = :openedAt " +
             "WHERE ${BookEntity.COLUMN_ID} = :id"

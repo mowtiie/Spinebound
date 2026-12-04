@@ -26,6 +26,7 @@ interface PublicationMetadataReader {
 class ReadiumMetadataReader @Inject constructor(
     private val publicationProvider: PublicationProvider,
     private val coverExtractor: CoverExtractor,
+    private val authorRoles: AuthorRoles,
     @param:IoDispatcher private val dispatcher: CoroutineDispatcher
 ) : PublicationMetadataReader {
     override suspend fun read(uri: String): PublicationMetadata? = withContext(dispatcher) {
@@ -44,7 +45,7 @@ class ReadiumMetadataReader @Inject constructor(
 
     private suspend fun Publication.toMetadata() = PublicationMetadata(
         title = metadata.title.clean(),
-        author = metadata.authors.joinToString { it.name }.clean(),
+        author = (authorRoles.authors(this) ?: metadata.authors.joinToString { it.name }).clean(),
         description = metadata.description?.let {
             HtmlCompat.fromHtml(it, HtmlCompat.FROM_HTML_MODE_COMPACT).toString()
         }.clean(),

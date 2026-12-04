@@ -12,11 +12,14 @@ class FolderScanWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted parameters: WorkerParameters,
     private val scanner: FolderScanner,
+    private val refresher: MetadataRefresher,
     private val tracker: ImportTracker
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         var showedProgress = false
         try {
+            // Before scanning, so new files are compared with up-to-date authors.
+            refresher.refreshOutdated()
             val summary = scanner.scan {
                 showedProgress = true
                 tracker.onProgress(it)

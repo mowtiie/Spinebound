@@ -68,17 +68,16 @@ class ReaderViewModel @Inject constructor(
                 is OpenResult.Opened -> {
                     shown = result.position
                     readingOrder = result.readingOrder
+                    val chapter = result.position?.let { result.contents.indexOfChapter(it, readingOrder) }
                     state.update {
                         it.copy(
                             status = ReaderStatus.READING,
                             sessionId = result.sessionId,
                             bookTitle = result.title,
                             contents = result.contents,
-                            chapterTitle = result.position?.title,
+                            chapterTitle = result.position?.title ?: chapter?.let { i -> result.contents[i].title },
                             progression = result.position.progression(),
-                            currentChapter = result.position?.let { position ->
-                                result.contents.indexOfChapter(position, readingOrder)
-                            }
+                            currentChapter = chapter
                         )
                     }
                 }
@@ -96,15 +95,14 @@ class ReaderViewModel @Inject constructor(
     // every rotation, so only places the reader moved to are kept.
     fun onPositionChanged(locator: Locator, byUser: Boolean) {
         shown = locator
-        state.update {
-            it.copy(
-                chapterTitle = locator.title,
-                progression = locator.progression(),
-                currentChapter = it.contents.indexOfChapter(locator, readingOrder)
-            )
-        }
+        val contents = state.value.contents
+        val chapter = contents.indexOfChapter(locator, readingOrder)
+        // A file with no contents entry, such as a lone illustration, has no title of its own.
+        val title = locator.title ?: chapter?.let { contents[it].title }
+        state.update { it.copy(chapterTitle = title, progression = locator.progression(), currentChapter = chapter) }
         if (!byUser) return
-        unsaved = locator
+        // Saved with the title, which Book details shows beside the progress.
+        unsaved = locator.copy(title = title)
         // A pending save picks up the newest position, so continuous reading still saves every interval.
         if (saveJob?.isActive != true) {
             saveJob = viewModelScope.launch {
@@ -237,12 +235,14 @@ class ReaderViewModel @Inject constructor(
 }
 
 // Several entries can share a file, so the title decides between them when it matches. A file without an
-// entry of its own belongs to the chapter that started before it.
+// entry of its own belongs to the chapter that started last before it in reading order, which is not always
+// the order the contents list uses.
 internal fun List<TocEntry>.indexOfChapter(locator: Locator, readingOrder: List<Url> = emptyList()): Int? {
     val file = locator.href.removeFragment()
     val inSameFile = indices.filter { this[it].locator.href.removeFragment() == file }
     val own = inSameFile.lastOrNull { this[it].title == locator.title } ?: inSameFile.firstOrNull()
     if (own != null) return own
     val current = readingOrder.indexOf(file)
-    return indices.lastOrNull { readingOrder.indexOf(this[it].locator.href.removeFragment()) in 0 until current }
+    val starts = indices.associateWith { readingOrder.indexOf(this[it].locator.href.removeFragment()) }
+    return indices.reversed().filter { starts.getValue(it) in 0 until current }.maxByOrNull { starts.getValue(it) }
 }

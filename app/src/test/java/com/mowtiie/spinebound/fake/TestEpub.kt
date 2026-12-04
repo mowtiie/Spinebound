@@ -6,7 +6,14 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 // A small but valid EPUB 3 with the given chapters, each listed in the table of contents.
-fun writeTestEpub(file: File, chapters: List<String> = listOf("One", "Two")): File {
+fun writeTestEpub(
+    file: File,
+    chapters: List<String> = listOf("One", "Two"),
+    creators: String = "<dc:creator>George Eliot</dc:creator>",
+    // Extra files, listed in the manifest by their extension. None is declared as a cover.
+    images: Map<String, ByteArray> = emptyMap(),
+    firstPage: String? = null
+): File {
     ZipOutputStream(file.outputStream()).use { zip ->
         // The mimetype entry has to come first and be stored uncompressed.
         val mimeType = "application/epub+zip".toByteArray()
@@ -32,17 +39,20 @@ fun writeTestEpub(file: File, chapters: List<String> = listOf("One", "Two")): Fi
         val items = chapters.indices.joinToString("") {
             """<item id="c$it" href="c$it.xhtml" media-type="application/xhtml+xml"/>"""
         }
+        val pictures = images.keys.withIndex().joinToString("") { (index, name) ->
+            """<item id="i$index" href="$name" media-type="image/png"/>"""
+        }
         val spine = chapters.indices.joinToString("") { """<itemref idref="c$it"/>""" }
         entry(
             "content.opf",
             """<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" """ +
                 """unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">""" +
                 """<dc:identifier id="id">urn:test</dc:identifier><dc:title>Middlemarch</dc:title>""" +
-                """<dc:creator>George Eliot</dc:creator><dc:publisher>Blackwood</dc:publisher>""" +
+                creators + """<dc:publisher>Blackwood</dc:publisher>""" +
                 """<dc:language>en</dc:language>""" +
                 """<dc:description>&lt;p&gt;A study of provincial life.&lt;/p&gt;</dc:description>""" +
                 """</metadata><manifest><item id="nav" href="nav.xhtml" """ +
-                """media-type="application/xhtml+xml" properties="nav"/>$items</manifest>""" +
+                """media-type="application/xhtml+xml" properties="nav"/>$items$pictures</manifest>""" +
                 """<spine>$spine</spine></package>"""
         )
         val links = chapters.withIndex().joinToString("") { (index, title) ->
@@ -53,9 +63,14 @@ fun writeTestEpub(file: File, chapters: List<String> = listOf("One", "Two")): Fi
             """<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">""" +
                 """<body><nav epub:type="toc"><ol>$links</ol></nav></body></html>"""
         )
+        images.forEach { (name, bytes) ->
+            zip.putNextEntry(ZipEntry(name))
+            zip.write(bytes)
+        }
         chapters.indices.forEach {
             val text = "<p>Some words to read.</p>".repeat(200)
-            entry("c$it.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body>$text</body></html>""")
+            val body = if (it == 0 && firstPage != null) firstPage else text
+            entry("c$it.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body>$body</body></html>""")
         }
     }
     return file

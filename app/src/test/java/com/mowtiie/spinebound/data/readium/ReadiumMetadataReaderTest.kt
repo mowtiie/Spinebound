@@ -1,12 +1,16 @@
 package com.mowtiie.spinebound.data.readium
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.mowtiie.spinebound.fake.writeTestEpub
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +33,7 @@ class ReadiumMetadataReaderTest {
         val assetRetriever = AssetRetriever(context.contentResolver, httpClient)
         val opener = PublicationOpener(DefaultPublicationParser(context, httpClient, assetRetriever, pdfFactory = null))
         val provider = PublicationProvider(assetRetriever, opener, Dispatchers.Unconfined)
-        ReadiumMetadataReader(provider, CoverExtractor(), Dispatchers.Unconfined)
+        ReadiumMetadataReader(provider, CoverExtractor(), AuthorRoles(), Dispatchers.Unconfined)
     }
 
     @Test
@@ -50,6 +54,63 @@ class ReadiumMetadataReaderTest {
         assertNull(reader.read(Uri.fromFile(broken).toString()))
         assertNull(reader.read(Uri.fromFile(File(temporaryFolder.root, "absent.epub")).toString()))
         assertNull(reader.read("not a uri"))
+    }
+
+    @Test
+    fun `lists only declared authors, not illustrators or translators`() = runBlocking {
+        val creators = """<dc:creator id="a">Nem</dc:creator><dc:creator id="b">Andria McKnight</dc:creator>""" +
+            """<dc:creator id="c">Kenichi</dc:creator>""" +
+            """<meta refines="#a" property="role" scheme="marc:relators">ill</meta>""" +
+            """<meta refines="#b" property="role" scheme="marc:relators">trl</meta>""" +
+            """<meta refines="#c" property="role" scheme="marc:relators">aut</meta>"""
+
+        assertEquals("Kenichi", read(creators = creators).author)
+    }
+
+    @Test
+    fun `without a declared author, lists those with no role`() = runBlocking {
+        val creators = """<dc:creator id="a">Nokito</dc:creator><dc:creator>Tadashi Kubou</dc:creator>""" +
+            """<meta refines="#a" property="role">ill</meta>"""
+
+        assertEquals("Tadashi Kubou", read(creators = creators).author)
+    }
+
+    @Test
+    fun `finds a cover that is only named like one`() = runBlocking {
+        val metadata = read(images = mapOf("images/art.png" to png(10, 10), "images/Cover.png" to png(800, 1200)))
+
+        val cover = checkNotNull(metadata.cover)
+        val decoded = BitmapFactory.decodeByteArray(cover, 0, cover.size)
+        assertEquals(400 to 600, decoded.width to decoded.height)
+    }
+
+    @Test
+    fun `takes the picture on an image-only first page, but not one from a page of text`() = runBlocking {
+        val images = mapOf("images/p1.png" to png(100, 150))
+
+        assertNotNull(read(images = images, firstPage = """<div><img src="images/p1.png" alt=""/></div>""").cover)
+        val text = "Words before the picture. ".repeat(20)
+        assertNull(read(images = images, firstPage = """<p>$text</p><img src="images/p1.png"/>""").cover)
+        assertNull(read().cover)
+    }
+
+    private suspend fun read(
+        creators: String = "<dc:creator>George Eliot</dc:creator>",
+        images: Map<String, ByteArray> = emptyMap(),
+        firstPage: String? = null
+    ): PublicationMetadata {
+        val file = writeTestEpub(
+            temporaryFolder.newFile(),
+            creators = creators,
+            images = images,
+            firstPage = firstPage
+        )
+        return checkNotNull(reader.read(Uri.fromFile(file).toString()))
+    }
+
+    private fun png(width: Int, height: Int): ByteArray = ByteArrayOutputStream().use { output ->
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, output)
+        output.toByteArray()
     }
 
     private fun epub(): File = writeTestEpub(temporaryFolder.newFile("book.epub"))

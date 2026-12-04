@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when you open the app.
 - Grid and list views, sorting, and search by title or author.
 - Book details, marking books as finished, and removing books with Undo.
+- Authors exclude illustrators and translators, and covers a book fails to declare are still shown.
 - Reading EPUB books page by page, with tap zones, a position slider, the table of contents and a way to jump
   back. Your place is saved, and the books you are reading appear at the top of the library.
 - Books whose files have disappeared are marked as missing and can be located again.

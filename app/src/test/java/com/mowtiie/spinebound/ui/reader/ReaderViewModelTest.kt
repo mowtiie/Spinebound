@@ -97,7 +97,8 @@ class ReaderViewModelTest {
         assertTrue(reading.saved.isEmpty())
         advanceTimeBy(600)
 
-        assertEquals(listOf(testLocator(progression = 0.4)), reading.saved)
+        // Saved under its chapter's name, since the page has none of its own.
+        assertEquals(listOf(testLocator(progression = 0.4, title = "One")), reading.saved)
     }
 
     @Test
@@ -136,6 +137,35 @@ class ReaderViewModelTest {
         assertEquals("Two", state.chapterTitle)
         assertEquals(1, state.currentChapter)
         assertEquals(0.6f, state.progression)
+    }
+
+    @Test
+    fun `a page without a title takes its chapter's name, and is saved with it`() = runTest(dispatcher) {
+        reading.result = OpenResult.Opened(
+            "session",
+            "Middlemarch",
+            contents,
+            null,
+            listOf("c0.xhtml", "art.xhtml", "c1.xhtml").map { checkNotNull(Url(it)) }
+        )
+        val viewModel = viewModel()
+
+        viewModel.onPositionChanged(testLocator("art.xhtml", 0.4), byUser = true)
+        viewModel.onStop()
+
+        assertEquals("One", state(viewModel).chapterTitle)
+        assertEquals("One", reading.saved.single().title)
+    }
+
+    @Test
+    fun `the chapter is chosen by reading order, not by where the contents list it`() {
+        val listedLast = listOf(
+            TocEntry("Prologue", 0, testLocator("c1.xhtml")),
+            TocEntry("Color Illustrations", 0, testLocator("colour.xhtml"))
+        )
+        val order = listOf("colour.xhtml", "c1.xhtml", "art.xhtml").map { checkNotNull(Url(it)) }
+
+        assertEquals(0, listedLast.indexOfChapter(testLocator("art.xhtml"), order))
     }
 
     @Test

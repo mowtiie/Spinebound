@@ -118,6 +118,9 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 
 ### Importing rules
 
+- Authors are the creators the book declares as authors (Readium lists illustrators and translators too).
+- A book that declares no cover uses an image named like one, or the picture on an image-only first page.
+- When the way details are read improves, the library is read again once in the background (`metadata_version`).
 - A file is a duplicate if it is the same document, or has the same file size, title and author as a book in the library.
 - A new file matching a missing book relinks that book, keeping its position and bookmarks.
 - Removing sets `is_removed`, so a folder rescan does not bring the book back; adding the file by hand does. Files are never deleted. Once Undo is no longer offered, a book added one by one releases its file permission, and its record is deleted only if no folder is watched.

@@ -226,8 +226,8 @@ private fun TextAlignment.label(): Int = when (this) {
 
 @DrawableRes
 private fun TextAlignment.icon(): Int = when (this) {
-    TextAlignment.START -> R.drawable.ic_align_start
-    TextAlignment.JUSTIFIED -> R.drawable.ic_align_justify
+    TextAlignment.START -> R.drawable.ic_format_align_left
+    TextAlignment.JUSTIFIED -> R.drawable.ic_format_align_justify
 }
 
 @StringRes

@@ -1,9 +1,6 @@
 package com.mowtiie.spinebound.ui.library
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
@@ -41,7 +38,9 @@ internal fun AddBooksMenu(
                 containerColor = { progress -> lerp(closedColor, openColor, progress) }
             ) {
                 Icon(
-                    imageVector = if (checkedProgress > 0.5f) Icons.Filled.Close else Icons.Filled.Add,
+                    painter = painterResource(
+                        if (checkedProgress > 0.5f) R.drawable.ic_close else R.drawable.ic_add
+                    ),
                     contentDescription = stringResource(
                         if (expanded) R.string.library_add_menu_close else R.string.library_add_menu
                     ),
@@ -56,7 +55,7 @@ internal fun AddBooksMenu(
                 onAddFilesClick()
             },
             text = { Text(stringResource(R.string.library_add_files)) },
-            icon = { Icon(painterResource(R.drawable.ic_file), contentDescription = null) }
+            icon = { Icon(painterResource(R.drawable.ic_draft), contentDescription = null) }
         )
         FloatingActionButtonMenuItem(
             onClick = {

@@ -11,12 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -44,6 +38,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -217,10 +212,16 @@ private fun LibraryTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit
         title = { AppBarTitle(stringResource(R.string.app_name)) },
         actions = {
             IconButton(onClick = onSearchClick) {
-                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.library_search))
+                Icon(
+                    painterResource(R.drawable.ic_search),
+                    contentDescription = stringResource(R.string.library_search)
+                )
             }
             IconButton(onClick = onSettingsClick) {
-                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.library_open_settings))
+                Icon(
+                    painterResource(R.drawable.ic_settings),
+                    contentDescription = stringResource(R.string.library_open_settings)
+                )
             }
         }
     )
@@ -232,7 +233,10 @@ private fun SelectionTopBar(count: Int, onClose: () -> Unit) {
         title = { AppBarTitle(pluralStringResource(R.plurals.library_selection_count, count, count)) },
         navigationIcon = {
             IconButton(onClick = onClose) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.library_selection_clear))
+                Icon(
+                    painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.library_selection_clear)
+                )
             }
         }
     )
@@ -248,10 +252,13 @@ private fun SelectionToolbar(actions: LibraryActions, modifier: Modifier = Modif
         colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
     ) {
         IconButton(onClick = actions.onRemoveSelected) {
-            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_remove))
+            Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.library_remove))
         }
         IconButton(onClick = actions.onMarkSelectedFinished) {
-            Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.library_mark_finished))
+            Icon(
+                painterResource(R.drawable.ic_check_circle),
+                contentDescription = stringResource(R.string.library_mark_finished)
+            )
         }
     }
 }

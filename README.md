@@ -28,3 +28,5 @@ You need JDK 17 or newer and the Android SDK with platform 37.1. The app runs on
 ## License
 
 Spinebound is free software, released under the [GNU General Public License v3.0](LICENSE).
+
+Icons are [Material Symbols](https://github.com/google/material-design-icons) by Google, licensed under the Apache License 2.0.

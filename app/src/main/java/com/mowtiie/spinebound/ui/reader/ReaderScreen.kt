@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.BottomSheetScaffold
@@ -228,7 +225,7 @@ private fun BoxScope.Controls(uiState: ReaderUiState, actions: ReaderActions, pa
             navigationIcon = {
                 IconButton(onClick = actions.onBackClick) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        painter = painterResource(R.drawable.ic_arrow_back),
                         contentDescription = stringResource(R.string.navigate_back)
                     )
                 }
@@ -310,7 +307,7 @@ private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions, pageT
             ) {
                 IconButton(onClick = actions.onContentsClick) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.List,
+                        painter = painterResource(R.drawable.ic_list),
                         contentDescription = stringResource(R.string.reader_contents)
                     )
                 }
@@ -324,7 +321,7 @@ private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions, pageT
                 IconButton(onClick = actions.onDayNightToggle) {
                     val isNight = pageTheme == PageTheme.NIGHT
                     Icon(
-                        painter = painterResource(if (isNight) R.drawable.ic_day else R.drawable.ic_night),
+                        painter = painterResource(if (isNight) R.drawable.ic_light_mode else R.drawable.ic_dark_mode),
                         contentDescription = stringResource(
                             if (isNight) R.string.reader_switch_to_day else R.string.reader_switch_to_night
                         )

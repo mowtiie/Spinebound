@@ -25,6 +25,14 @@ Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · 
 | Later | Highlights & notes, text-to-speech, reading stats, PDF/CBZ, OPDS, WebDAV sync |
 | License | GPLv3; no proprietary dependencies (keeps F-Droid possible) |
 | Formatting | ktlint (android_studio style) via the ktlint Gradle plugin |
+| Icons | Material Symbols Rounded, outlined; filled only for a selected or on state |
+
+### Icons
+
+- Material Symbols, Rounded style, weight 400, 24dp, added one by one as vector drawables from `google/material-design-icons` (Apache 2.0). There is no icon library dependency.
+- Icons are outlined. The `_filled` variant is only for a selected or on state: the grid/list switch, the alignment buttons, a selected book's mark and the bookmark toggle. Status marks and actions stay outlined.
+- Where a symbol has no separate filled shape (list, alignment), the button's own highlight shows the selection.
+- `Aa`, `A−` and `A+` in the reader stay text. The launcher icon and empty-shelf artwork are not interface icons.
 
 ## 2. Architecture
 

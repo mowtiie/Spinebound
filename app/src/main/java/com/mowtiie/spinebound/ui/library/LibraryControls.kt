@@ -7,10 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -54,14 +50,14 @@ internal fun LibraryControls(
                 selected = true,
                 onClick = { isMenuOpen = true },
                 label = { Text(stringResource(sort.label())) },
-                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) }
+                trailingIcon = { Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null) }
             )
             DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
                 BookSort.entries.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(stringResource(option.label())) },
                         leadingIcon = {
-                            if (option == sort) Icon(Icons.Filled.Check, contentDescription = null)
+                            if (option == sort) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
                         },
                         onClick = {
                             isMenuOpen = false
@@ -84,7 +80,9 @@ internal fun LibraryControls(
                 modifier = Modifier.semantics { role = Role.RadioButton }
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_grid_view),
+                    painter = painterResource(
+                        if (layout == LibraryLayout.GRID) R.drawable.ic_grid_view_filled else R.drawable.ic_grid_view
+                    ),
                     contentDescription = stringResource(R.string.library_layout_grid),
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
@@ -96,7 +94,7 @@ internal fun LibraryControls(
                 modifier = Modifier.semantics { role = Role.RadioButton }
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.List,
+                    painter = painterResource(R.drawable.ic_list),
                     contentDescription = stringResource(R.string.library_layout_list),
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )

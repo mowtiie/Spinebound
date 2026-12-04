@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxDefaults
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -82,7 +84,9 @@ private fun BookmarkRow(
                 }
             }
         },
-        modifier = modifier,
+        modifier = modifier
+            .padding(horizontal = LIST_MARGIN)
+            .clip(MaterialTheme.shapes.large),
         onDismiss = { onDelete(bookmark) }
     ) {
         val details = stringResource(
@@ -92,6 +96,8 @@ private fun BookmarkRow(
         )
         ListItem(
             onClick = { onSelected(bookmark) },
+            // The sheet's color, and opaque so that the swipe background stays behind the row.
+            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             // Swiping is not available to screen readers.
             modifier = Modifier.semantics {
                 customActions = listOf(

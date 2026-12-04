@@ -126,7 +126,7 @@ internal fun SearchOverlay(
     }
     val bottomInset = searchBottomInset(isDocked)
     val content: @Composable () -> Unit = {
-        SearchResults(search, listState, bottomInset, actions.onSearchResultSelect)
+        SearchResults(search, listState, bottomInset, isDocked, actions.onSearchResultSelect)
     }
 
     if (isDocked) {
@@ -158,6 +158,7 @@ internal fun SearchOverlay(
     } else {
         SearchBar(
             inputField = inputField,
+            colors = SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
             expanded = true,
             onExpandedChange = { if (!it) actions.onSearchDismiss() },
             modifier = modifier.fillMaxWidth()
@@ -171,6 +172,7 @@ private fun SearchResults(
     search: SearchState,
     listState: LazyListState,
     bottomInset: Dp,
+    isDocked: Boolean,
     onSelected: (SearchHit) -> Unit
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -217,7 +219,12 @@ private fun SearchResults(
                         onClick = { onSelected(hit) },
                         shapes = ListItemDefaults.segmentedShapes(index, group.hits.size),
                         colors = ListItemDefaults.segmentedColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            // A step stronger on the full screen, where the lower one hardly shows.
+                            containerColor = if (isDocked) {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            }
                         )
                     ) {
                         Snippet(hit)

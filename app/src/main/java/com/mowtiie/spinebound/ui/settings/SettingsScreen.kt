@@ -12,12 +12,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
@@ -71,7 +71,7 @@ fun SettingsScreen(
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val margin: Dp = if (isAtLeastMedium) 24.dp else 16.dp
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     var choice by rememberSaveable { mutableStateOf(Choice.NONE) }
     ScanResultSnackbar(uiState, snackbarHostState, actions.onScanResultShown)
@@ -79,7 +79,7 @@ fun SettingsScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
+            TopAppBar(
                 title = { AppBarTitle(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = actions.onBackClick) {
@@ -273,8 +273,12 @@ private fun libraryRows(uiState: SettingsUiState, actions: SettingsActions, open
 
 @Composable
 private fun aboutRows(actions: SettingsActions, version: String) = listOf(
-    SettingRow.Entry(stringResource(R.string.settings_version), version),
-    SettingRow.Entry(stringResource(R.string.settings_author), stringResource(R.string.settings_author_name)),
+    SettingRow.Entry(stringResource(R.string.settings_version), version, onClick = actions.onVersionClick),
+    SettingRow.Entry(
+        stringResource(R.string.settings_author),
+        stringResource(R.string.settings_author_name),
+        onClick = actions.onAuthorClick
+    ),
     SettingRow.Entry(
         stringResource(R.string.settings_source),
         stringResource(R.string.settings_source_url),

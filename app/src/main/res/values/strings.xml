@@ -185,6 +185,8 @@
     <string name="settings_version">Version</string>
     <string name="settings_author">Author</string>
     <string name="settings_author_name" translatable="false">mowtiie</string>
+    <string name="settings_author_url" translatable="false">https://github.com/mowtiie</string>
+    <string name="settings_easter_egg" translatable="false">Hilow</string>
     <string name="settings_source">Source code</string>
     <string name="settings_source_url" translatable="false">https://github.com/mowtiie/Spinebound</string>
     <string name="settings_license">License</string>

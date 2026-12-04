@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -28,14 +30,18 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -57,6 +63,7 @@ import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen(
@@ -148,6 +155,23 @@ private fun LibraryContent(uiState: LibraryUiState, actions: LibraryActions, hor
                 horizontalMargin = horizontalMargin
             )
         } else if (!uiState.isLoading) {
+            val gridState = rememberLazyGridState()
+            val listState = rememberLazyListState()
+            val scope = rememberCoroutineScope()
+            var carouselHeight by remember { mutableIntStateOf(0) }
+            val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
+            // Scrolls the carousel away, so that the books it stood for are what is seen.
+            val showAll = {
+                actions.onSortSelected(BookSort.RECENTLY_READ)
+                scope.launch {
+                    val offset = carouselHeight + gap
+                    when (uiState.layout) {
+                        LibraryLayout.GRID -> gridState.animateScrollToItem(0, offset)
+                        LibraryLayout.LIST -> listState.animateScrollToItem(0, offset)
+                    }
+                }
+                Unit
+            }
             val header: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (uiState.continueReading.isNotEmpty()) {
@@ -155,7 +179,8 @@ private fun LibraryContent(uiState: LibraryUiState, actions: LibraryActions, hor
                             books = uiState.continueReading,
                             // Selecting books must not be interrupted by opening one.
                             onClick = { if (!uiState.isSelecting) actions.onContinueReadingClick(it) },
-                            onShowAllClick = { actions.onSortSelected(BookSort.RECENTLY_READ) }
+                            onShowAllClick = showAll,
+                            modifier = Modifier.onSizeChanged { carouselHeight = it.height }
                         )
                     }
                     LibraryControls(
@@ -176,7 +201,8 @@ private fun LibraryContent(uiState: LibraryUiState, actions: LibraryActions, hor
                     horizontalMargin = horizontalMargin,
                     onClick = onClick,
                     onLongClick = actions.onSelectionToggled,
-                    header = header
+                    header = header,
+                    state = gridState
                 )
 
                 LibraryLayout.LIST -> BookList(
@@ -185,7 +211,8 @@ private fun LibraryContent(uiState: LibraryUiState, actions: LibraryActions, hor
                     horizontalMargin = horizontalMargin,
                     onClick = onClick,
                     onLongClick = actions.onSelectionToggled,
-                    header = header
+                    header = header,
+                    state = listState
                 )
             }
         }

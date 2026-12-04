@@ -1,15 +1,22 @@
 package com.mowtiie.spinebound.ui.settings
 
 import android.os.Build
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.spinebound.BuildConfig
 import com.mowtiie.spinebound.R
+
+private const val EASTER_EGG_TAPS = 7
 
 @Composable
 fun SettingsRoute(
@@ -22,6 +29,10 @@ fun SettingsRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     val sourceUrl = stringResource(R.string.settings_source_url)
+    val authorUrl = stringResource(R.string.settings_author_url)
+    val context = LocalContext.current
+    val greeting = stringResource(R.string.settings_easter_egg)
+    var versionTaps by remember { mutableIntStateOf(0) }
 
     SettingsScreen(
         uiState = uiState,
@@ -40,7 +51,15 @@ fun SettingsRoute(
             onRescanClick = viewModel::onRescanClick,
             onScanResultShown = viewModel::onScanResultShown,
             onMissingBooksSelected = viewModel::onMissingBooksSelected,
-            // No app able to open the link is not worth a crash.
+            onVersionClick = {
+                versionTaps++
+                if (versionTaps == EASTER_EGG_TAPS) {
+                    versionTaps = 0
+                    Toast.makeText(context, greeting, Toast.LENGTH_SHORT).show()
+                }
+            },
+            // No app able to open a link is not worth a crash.
+            onAuthorClick = { runCatching { uriHandler.openUri(authorUrl) } },
             onSourceClick = { runCatching { uriHandler.openUri(sourceUrl) } },
             onLicenseClick = onLicenseClick
         ),

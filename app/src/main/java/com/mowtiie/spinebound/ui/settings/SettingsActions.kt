@@ -23,6 +23,8 @@ data class SettingsActions(
     val onRescanClick: () -> Unit = {},
     val onScanResultShown: () -> Unit = {},
     val onMissingBooksSelected: (MissingBooksBehavior) -> Unit = {},
+    val onVersionClick: () -> Unit = {},
+    val onAuthorClick: () -> Unit = {},
     val onSourceClick: () -> Unit = {},
     val onLicenseClick: () -> Unit = {}
 )

@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
@@ -121,6 +122,7 @@ internal fun LibrarySearch(
     } else {
         SearchBar(
             inputField = inputField,
+            colors = SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
             expanded = true,
             onExpandedChange = { if (!it) onClose() },
             modifier = modifier.fillMaxWidth()

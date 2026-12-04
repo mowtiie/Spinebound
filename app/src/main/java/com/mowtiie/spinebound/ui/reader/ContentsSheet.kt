@@ -125,6 +125,9 @@ private fun Tabs(uiState: ReaderUiState, actions: ReaderActions) {
     }
 }
 
+// Keeps rows and their highlight off the edges of the sheet.
+internal val LIST_MARGIN = 12.dp
+
 // Material 3 for Compose has no side sheet, so this builds one.
 @Composable
 private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composable BoxScope.() -> Unit) {
@@ -177,8 +180,9 @@ private fun ContentsList(contents: List<TocEntry>, currentChapter: Int?, onChapt
                 ListItem(
                     selected = index == currentChapter,
                     onClick = { onChapterSelected(entry) },
-                    modifier = Modifier.padding(start = (entry.depth * 16).dp),
+                    modifier = Modifier.padding(start = LIST_MARGIN + (entry.depth * 16).dp, end = LIST_MARGIN),
                     colors = ListItemDefaults.colors(
+                        containerColor = Color.Transparent,
                         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer
                     )
                 ) {

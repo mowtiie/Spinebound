@@ -155,6 +155,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 - Reader settings apply to all books. The Auto theme follows the app's light or dark theme; the page theme changes only the page.
 - Changing line spacing or alignment turns publisher styles off, with a notice, because Readium ignores both while they are on.
 - The Day/Night button switches to the opposite of what is showing; Auto and Sepia are chosen in the settings sheet.
+- Night pages keep pictures in their own colors, including those on pages marked as title pages, which Readium would invert. Pictures with "gaiji" in their class are small characters and stay inverted. This is done by adding a style to pages as they are read.
 - Two pages are shown in landscape windows at least 600dp wide, phones included.
 - A page is bookmarked when a bookmark's spot is on screen, whatever layout it was made in. The button removes every bookmark on the screen, with Undo; nothing marks the page while the controls are hidden.
 - Right-to-left and vertical-text books cannot be measured yet: a bookmark shows there only at nearly the same position, so after a layout change the button may not be filled.
@@ -186,6 +187,8 @@ Routes (`@Serializable`): `Library`, `BookDetails(bookId: Long)`, `Reader(bookId
 On expanded+ windows (840dp and wider, whatever the height), Library + BookDetails and Settings + category render in `ListDetailPaneScaffold`.
 - The library has the whole width until a book is picked; details then open beside it, with a close button. A window made narrower shows them as the Book details screen. There is no shared-element transition into the pane.
 - Settings lists its four categories beside the chosen one's settings. Watched folders and License stay full screens.
+- Settings has a small top app bar. In About, Author opens the author's GitHub page, and seven taps on Version show a greeting.
+- "Show all" on Continue reading sorts by Recently read and scrolls the carousel away.
 
 ### Accessibility
 - While a screen reader explores by touch, the reader keeps its controls and system bars shown, lays the page out between them, adds Previous/Next page buttons (Previous/Next chapter when scrolling), ignores tap zones, and saves the places the screen reader scrolls to.

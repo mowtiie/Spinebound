@@ -12,11 +12,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -54,10 +58,12 @@ internal fun BookGrid(
     onClick: (Long) -> Unit,
     onLongClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    header: @Composable () -> Unit = {}
+    header: @Composable () -> Unit = {},
+    state: LazyGridState = rememberLazyGridState()
 ) {
     val selectLabel = stringResource(R.string.library_select_book)
     LazyVerticalGrid(
+        state = state,
         columns = GridCells.Adaptive(minSize = 104.dp),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -126,9 +132,11 @@ internal fun BookList(
     onClick: (Long) -> Unit,
     onLongClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    header: @Composable () -> Unit = {}
+    header: @Composable () -> Unit = {},
+    state: LazyListState = rememberLazyListState()
 ) {
     LazyColumn(
+        state = state,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = horizontalMargin,

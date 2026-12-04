@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A launcher icon, with a themed version for Android 13 and later.
 - Android backup of your library, places, bookmarks and settings.
 - Licenses of the included libraries and fonts, on the License screen.
+- Illustrations and maps keep their own colors on night pages.
 - Add EPUB files or whole folders. Books are read where they are, and watched folders are checked for changes
   when you open the app.
 - Grid and list views, sorting, and search by title or author.

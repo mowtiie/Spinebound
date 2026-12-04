@@ -50,6 +50,7 @@ import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import com.mowtiie.spinebound.ui.components.message
+import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
 private const val LIST_SHARE = 0.35f
@@ -158,11 +159,12 @@ private fun CategorySettings(
 @Composable
 private fun ScanProgress(progress: ImportProgress?, modifier: Modifier = Modifier) {
     if (progress == null) {
-        LinearProgressIndicator(modifier)
+        LinearProgressIndicator(modifier, trackColor = LocalProgressTrack.current)
     } else {
         LinearProgressIndicator(
             progress = { progress.done.toFloat() / progress.total.coerceAtLeast(1) },
-            modifier = modifier
+            modifier = modifier,
+            trackColor = LocalProgressTrack.current
         )
     }
 }

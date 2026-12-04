@@ -25,6 +25,10 @@ class FolderScanWorker @AssistedInject constructor(
                 tracker.onProgress(it)
             }
             tracker.onFinished(summary)
+            // Reading covers again is not part of the import being shown.
+            if (showedProgress) tracker.onProgress(null)
+            // After the scan, which is what finds restored books readable again.
+            refresher.restoreCovers()
         } finally {
             // Leave the progress of a file import running alongside alone.
             if (showedProgress) tracker.onProgress(null)

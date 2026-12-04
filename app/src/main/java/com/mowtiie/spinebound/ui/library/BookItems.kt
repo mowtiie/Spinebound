@@ -39,6 +39,7 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.sharedCover
+import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import kotlin.math.roundToInt
 
 // Room under the last item so the floating button or toolbar never covers it.
@@ -111,7 +112,9 @@ private fun BookGridItem(book: Book, isSelected: Boolean, isSelecting: Boolean, 
             )
         }
         book.statusLabel()?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = book.statusColor()) }
-        LinearProgressIndicator(progress = { book.progression }, modifier = Modifier.fillMaxWidth())
+        LinearProgressIndicator(progress = {
+            book.progression
+        }, modifier = Modifier.fillMaxWidth(), trackColor = LocalProgressTrack.current)
     }
 }
 

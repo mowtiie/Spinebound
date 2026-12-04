@@ -15,6 +15,7 @@ Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · 
 | Reading engine | Readium Kotlin Toolkit (shared, streamer, navigator) |
 | Navigation | Navigation Compose with type-safe `@Serializable` routes |
 | Images | Coil (covers) |
+| Theme | Spinebound's own scheme (primary #415F91) with standard, medium and high contrast; dynamic color on Android 12+ is optional and off by default |
 | Background work | WorkManager (folder scanning) |
 | Formats in v1.0 | EPUB only |
 | Importing | Both: pick files, and watched folders that are rescanned |
@@ -137,6 +138,14 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 - "Missing books: hide" leaves books with missing files out of the library until the files return; nothing is deleted.
 - Watched folders (including subfolders) are rescanned when the app comes to the foreground and after one is added. There is no periodic background scan.
 - Android caps persisted URI permissions, so stop adding single files before the cap and suggest adding a folder.
+- A cover whose file has gone, as after a restore from backup, is read from its book again after the next scan.
+
+### Backup and release
+
+- Android backup holds the database and preferences only. A restored library shows its books as missing until the folder or files are added again, which brings back places and bookmarks.
+- Debug builds use the application ID suffix `.debug`, so they install beside a release.
+- Release builds are shrunk with R8 and signed from `keystore.properties` when it exists. CI builds them unsigned.
+- Medium and high contrast darken the secondary container, so progress bars and sliders use a lighter track there.
 
 ### Reading rules
 
@@ -166,7 +175,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 
 Defaults:
 
-- App: theme System, dynamic color on, contrast Standard, sort Recently read, layout Grid, keep screen on, volume keys off, tap zones on, missing books Keep (shown as missing).
+- App: theme System, dynamic color off, contrast Standard, sort Recently read, layout Grid, keep screen on, volume keys off, tap zones on, missing books Keep (shown as missing).
 - Reader: theme Auto, font size 1.0×, font Publisher default, line spacing and margins Normal, alignment Start, Paginated, publisher styles on.
 
 Key names are `const val`s in the repository companion objects.

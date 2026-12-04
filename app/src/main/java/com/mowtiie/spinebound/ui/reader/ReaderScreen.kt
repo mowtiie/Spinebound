@@ -41,6 +41,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -82,6 +83,7 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.ui.components.AppBarTitle
+import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -401,6 +403,10 @@ private fun ColumnScope.PositionSlider(uiState: ReaderUiState, actions: ReaderAc
     // Follows the page, except while the finger is moving it.
     LaunchedEffect(shown) { sliderState.value = shown }
     Slider(
+        colors = SliderDefaults.colors(
+            activeTickColor = LocalProgressTrack.current,
+            inactiveTrackColor = LocalProgressTrack.current
+        ),
         state = sliderState,
         onValueChange = {
             sliderState.value = it

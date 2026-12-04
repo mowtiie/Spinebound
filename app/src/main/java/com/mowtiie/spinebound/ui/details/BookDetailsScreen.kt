@@ -61,6 +61,7 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.sharedCover
+import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.text.DateFormat
 import java.util.Date
@@ -206,7 +207,9 @@ private fun Header(book: Book, horizontalMargin: Dp) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        LinearProgressIndicator(progress = { book.progression }, modifier = Modifier.width(160.dp))
+        LinearProgressIndicator(progress = {
+            book.progression
+        }, modifier = Modifier.width(160.dp), trackColor = LocalProgressTrack.current)
     }
 }
 

@@ -27,7 +27,7 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
         val repository = DefaultAppPreferencesRepository(createDataStore())
 
         repository.setThemeMode(ThemeMode.DARK)
-        repository.setDynamicColor(false)
+        repository.setDynamicColor(true)
         repository.setContrastLevel(ContrastLevel.HIGH)
         repository.setLibrarySort(BookSort.AUTHOR)
         repository.setLibraryLayout(LibraryLayout.LIST)
@@ -39,7 +39,7 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
         assertEquals(
             AppSettings(
                 themeMode = ThemeMode.DARK,
-                dynamicColor = false,
+                dynamicColor = true,
                 contrastLevel = ContrastLevel.HIGH,
                 librarySort = BookSort.AUTHOR,
                 libraryLayout = LibraryLayout.LIST,

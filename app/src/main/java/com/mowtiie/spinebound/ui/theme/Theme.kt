@@ -6,18 +6,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 
 @Composable
 fun SpineboundTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     contrast: ContrastLevel = ContrastLevel.STANDARD,
     content: @Composable () -> Unit
 ) {
+    val isDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
@@ -26,10 +29,15 @@ fun SpineboundTheme(
         else -> staticColorScheme(darkTheme, contrast)
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = SpineboundTypography,
-        shapes = SpineboundShapes,
-        content = content
-    )
+    val track = progressTrackColor(colorScheme, if (isDynamic) ContrastLevel.STANDARD else contrast)
+    CompositionLocalProvider(LocalProgressTrack provides track) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = SpineboundTypography,
+            shapes = SpineboundShapes,
+            content = content
+        )
+    }
 }
+
+val LocalProgressTrack = staticCompositionLocalOf { LightColorScheme.secondaryContainer }

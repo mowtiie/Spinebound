@@ -59,4 +59,36 @@ class MetadataRefresherTest : ImporterTest() {
 
         listOf(removed, missing, broken).forEach { assertNull(database.bookDao().getById(it)?.author) }
     }
+
+    @Test
+    fun `reads a lost cover again once its book can be opened`() = runTest {
+        val lost = database.bookDao().insert(book(uri = "picker:lost").copy(coverPath = "covers/gone.jpg"))
+        val kept = database.bookDao().insert(book(uri = "picker:kept").copy(coverPath = "covers/here.jpg"))
+        val missing = database.bookDao().insert(
+            book(uri = "picker:missing").copy(coverPath = "covers/later.jpg", isMissing = true)
+        )
+        covers.lost += listOf("covers/gone.jpg", "covers/later.jpg")
+        listOf("picker:lost", "picker:kept", "picker:missing").forEach { metadata.add(it, cover = byteArrayOf(1)) }
+
+        refresher().restoreCovers()
+
+        assertEquals("covers/0.jpg", database.bookDao().getById(lost)?.coverPath)
+        assertEquals("covers/here.jpg", database.bookDao().getById(kept)?.coverPath)
+        assertEquals("covers/later.jpg", database.bookDao().getById(missing)?.coverPath)
+    }
+
+    @Test
+    fun `keeps a lost cover to try again when it cannot be rebuilt`() = runTest {
+        val full = database.bookDao().insert(book(uri = "picker:full").copy(coverPath = "covers/full.jpg"))
+        val bare = database.bookDao().insert(book(uri = "picker:bare").copy(coverPath = "covers/bare.jpg"))
+        covers.lost += listOf("covers/full.jpg", "covers/bare.jpg")
+        covers.isFull = true
+        metadata.add("picker:full", cover = byteArrayOf(1))
+        metadata.add("picker:bare")
+
+        refresher().restoreCovers()
+
+        assertEquals("covers/full.jpg", database.bookDao().getById(full)?.coverPath)
+        assertEquals("covers/bare.jpg", database.bookDao().getById(bare)?.coverPath)
+    }
 }

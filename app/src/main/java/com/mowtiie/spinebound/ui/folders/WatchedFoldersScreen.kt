@@ -58,6 +58,7 @@ import com.mowtiie.spinebound.domain.model.WatchedFolder
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.message
+import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.text.DateFormat
 import java.util.Date
@@ -122,7 +123,8 @@ fun WatchedFoldersScreen(
             uiState.progress?.let { progress ->
                 LinearProgressIndicator(
                     progress = { progress.done.toFloat() / progress.total.coerceAtLeast(1) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    trackColor = LocalProgressTrack.current
                 )
                 Text(
                     text = stringResource(R.string.library_importing_count, progress.done + 1, progress.total),

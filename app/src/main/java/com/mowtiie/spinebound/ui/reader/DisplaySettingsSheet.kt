@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +49,7 @@ import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
+import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import kotlin.math.roundToInt
 
 private const val LARGE_FONT_SCALE = 1.3f
@@ -198,6 +200,10 @@ private fun FontSize(size: Float, onChanged: (Float) -> Unit) {
         }
         val description = stringResource(R.string.display_font_size)
         Slider(
+            colors = SliderDefaults.colors(
+                activeTickColor = LocalProgressTrack.current,
+                inactiveTrackColor = LocalProgressTrack.current
+            ),
             state = sliderState,
             onValueChange = {
                 sliderState.value = it

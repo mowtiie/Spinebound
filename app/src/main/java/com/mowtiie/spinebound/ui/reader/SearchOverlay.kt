@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.ui.components.searchBottomInset
+import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import kotlinx.coroutines.delay
 
 private const val PROGRESS_DELAY_MILLIS = 200L
@@ -180,7 +181,7 @@ private fun SearchResults(
             delay(PROGRESS_DELAY_MILLIS)
             value = true
         }
-        if (isSlow) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (isSlow) LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = LocalProgressTrack.current)
         val message = when {
             search.hasFailed -> stringResource(R.string.reader_search_failed)
             search.count == 0 -> if (search.isDone) stringResource(R.string.reader_search_no_results) else null

@@ -14,6 +14,8 @@ interface CoverStore {
     // Returns the path of the saved file, or null if it could not be written.
     suspend fun save(cover: ByteArray): String?
 
+    suspend fun exists(path: String): Boolean
+
     suspend fun delete(path: String)
 }
 
@@ -29,6 +31,8 @@ class FileCoverStore @Inject constructor(
             null
         }
     }
+
+    override suspend fun exists(path: String): Boolean = withContext(dispatcher) { File(path).exists() }
 
     override suspend fun delete(path: String) {
         withContext(dispatcher) { File(path).delete() }

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +60,9 @@ internal fun ContinueReading(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 BookCover(book.title, book.coverPath, Modifier.fillMaxWidth())
-                LinearProgressIndicator(progress = { book.progression }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = {
+                    book.progression
+                }, modifier = Modifier.fillMaxWidth(), trackColor = LocalProgressTrack.current)
                 Text(
                     text = book.title,
                     style = MaterialTheme.typography.labelMedium,

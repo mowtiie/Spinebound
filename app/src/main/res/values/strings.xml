@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">Spinebound</string>
+    <!-- Under the icon; debug builds override it to tell the two apart. -->
+    <string name="launcher_name" translatable="false">@string/app_name</string>
 
     <string name="navigate_back">Back</string>
     <string name="placeholder_message">Coming soon</string>

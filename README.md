@@ -2,9 +2,9 @@
 
 An open-source EPUB reader for Android with a Material 3 Expressive interface.
 
-Spinebound is in early development: you can build a library of your EPUB files, read them, adjust the display, keep bookmarks and search inside a book.
+Spinebound is preparing its first release. You can build a library of your EPUB files, read them, adjust the display, keep bookmarks and search inside a book.
 
-## Planned for v1.0
+## Features
 
 - **Library:** add single files or watched folders, grid or list, sorting and search. Books are read where they are, never copied.
 - **Reader:** paginated or scrolling reading, table of contents, and your position saved per book.
@@ -24,8 +24,36 @@ You need JDK 17 or newer and the Android SDK with platform 37.1. The app runs on
 ./gradlew ktlintCheck               # lint; ktlintFormat fixes most findings
 ```
 
+Debug builds are installed as "Spinebound Dev", beside any released copy.
+
+## Release builds
+
+`./gradlew :app:assembleRelease` shrinks the app with R8. To sign it, create a key once:
+
+```sh
+keytool -genkeypair -v -keystore spinebound-release.jks -alias spinebound -keyalg RSA -keysize 4096 -validity 10000
+```
+
+and describe it in `keystore.properties` at the root of the project:
+
+```properties
+storeFile=spinebound-release.jks
+storePassword=your-password
+keyAlias=spinebound
+keyPassword=your-password
+```
+
+The two passwords are the same: the kind of keystore `keytool` creates has only one.
+
+Both files are ignored by git. Keep a copy of them somewhere safe: an installed app can only be updated by a
+build signed with the same key. Use forward slashes if `storeFile` is a full path. Without
+`keystore.properties` the release APK is built unsigned.
+
 ## License
 
 Spinebound is free software, released under the [GNU General Public License v3.0](LICENSE).
 
 Icons are [Material Symbols](https://github.com/google/material-design-icons) by Google, licensed under the Apache License 2.0.
+
+The other libraries and fonts it includes are listed in
+[THIRD_PARTY_NOTICES.txt](app/src/main/assets/THIRD_PARTY_NOTICES.txt).

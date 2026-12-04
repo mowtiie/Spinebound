@@ -29,15 +29,18 @@ import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val LICENSE_ASSET = "LICENSE.txt"
+// Spinebound's own license, then those of what it includes.
+private val LICENSE_ASSETS = listOf("LICENSE.txt", "THIRD_PARTY_NOTICES.txt")
 
-// Only shows a bundled file, so there is no ViewModel.
+// Only shows bundled files, so there is no ViewModel.
 @Composable
 fun LicenseRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier) {
     val assets = LocalContext.current.assets
     val paragraphs by produceState(emptyList<String>()) {
         value = withContext(Dispatchers.IO) {
-            assets.open(LICENSE_ASSET).bufferedReader().use { it.readText() }.toParagraphs()
+            LICENSE_ASSETS.flatMap { name ->
+                assets.open(name).bufferedReader().use { it.readText() }.toParagraphs()
+            }
         }
     }
     LicenseScreen(paragraphs, onBackClick, modifier)

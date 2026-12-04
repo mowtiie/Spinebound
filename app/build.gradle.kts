@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -28,9 +29,32 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing is read from keystore.properties, which is never committed. Without it, as on CI,
+    // the release APK is built unsigned.
+    signingConfigs {
+        val file = rootProject.file("keystore.properties")
+        if (file.exists()) {
+            val properties = Properties().apply { file.inputStream().use(::load) }
+            fun value(key: String): String =
+                requireNotNull(properties.getProperty(key)) { "keystore.properties has no $key" }
+            create("release") {
+                storeFile = rootProject.file(value("storeFile"))
+                storePassword = value("storePassword")
+                keyAlias = value("keyAlias")
+                keyPassword = value("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // So a development copy can sit beside a released one.
+            applicationIdSuffix = ".debug"
+        }
         release {
-            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -42,6 +66,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         // Required by Readium.
         isCoreLibraryDesugaringEnabled = true
+    }
+    androidResources {
+        // Readium's comic player, with the libraries inside it. Spinebound reads only EPUB.
+        ignoreAssetsPatterns += "!<dir>divina"
     }
     buildFeatures {
         compose = true

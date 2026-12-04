@@ -55,6 +55,7 @@ import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.message
+import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
 @Composable
@@ -208,7 +209,8 @@ private fun ImportIndicator(progress: ImportProgress, horizontalMargin: Dp) {
         } else {
             LinearProgressIndicator(
                 progress = { progress.done.toFloat() / progress.total },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                trackColor = LocalProgressTrack.current
             )
             Text(stringResource(R.string.library_importing_count, progress.done, progress.total))
         }

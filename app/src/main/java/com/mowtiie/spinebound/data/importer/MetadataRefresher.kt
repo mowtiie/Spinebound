@@ -33,6 +33,23 @@ class MetadataRefresher @Inject constructor(
         dataStore.edit { it[VERSION] = CURRENT_VERSION }
     }
 
+    // A library restored from a backup comes without its covers, which are not backed up, so they are read from
+    // the books again once those can be opened.
+    suspend fun restoreCovers() {
+        for (book in bookDao.getAll()) {
+            val path = book.coverPath ?: continue
+            if (book.isRemoved || book.isMissing || coverStore.exists(path)) continue
+            val metadata = metadataReader.read(book.uri) ?: continue
+            val cover = metadata.cover ?: continue
+            lock.withLock {
+                val current = bookDao.getById(book.id) ?: return@withLock
+                // If it cannot be written, the old path stays so that the next scan tries again.
+                val saved = coverStore.save(cover) ?: return@withLock
+                bookDao.updateMetadata(current.id, current.author, saved)
+            }
+        }
+    }
+
     companion object {
         // 1: authors follow their declared roles, and undeclared covers are found.
         const val CURRENT_VERSION = 1

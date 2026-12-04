@@ -17,9 +17,16 @@ class FakeMetadataReader : PublicationMetadataReader {
 
 class FakeCoverStore : CoverStore {
     val deleted = mutableListOf<String>()
+
+    // Files that have gone without being deleted by the app, as after a restore.
+    val lost = mutableSetOf<String>()
     private var count = 0
 
-    override suspend fun save(cover: ByteArray): String = "covers/${count++}.jpg"
+    var isFull = false
+
+    override suspend fun save(cover: ByteArray): String? = if (isFull) null else "covers/${count++}.jpg"
+
+    override suspend fun exists(path: String): Boolean = path !in lost && path !in deleted
 
     override suspend fun delete(path: String) {
         deleted += path

@@ -174,7 +174,13 @@ Key names are `const val`s in the repository companion objects.
 ## 5. Navigation
 
 Routes (`@Serializable`): `Library`, `BookDetails(bookId: Long)`, `Reader(bookId: Long, openBookmarks: Boolean = false)`, `Settings`, `License`, `WatchedFolders`.
-On expanded+ windows, Library + BookDetails and Settings + category render in `ListDetailPaneScaffold`.
+On expanded+ windows (840dp and wider, whatever the height), Library + BookDetails and Settings + category render in `ListDetailPaneScaffold`.
+- The library has the whole width until a book is picked; details then open beside it, with a close button. A window made narrower shows them as the Book details screen. There is no shared-element transition into the pane.
+- Settings lists its four categories beside the chosen one's settings. Watched folders and License stay full screens.
+
+### Accessibility
+- While a screen reader explores by touch, the reader keeps its controls and system bars shown, lays the page out between them, adds Previous/Next page buttons (Previous/Next chapter when scrolling), ignores tap zones, and saves the places the screen reader scrolls to.
+- Every control has a name and a 48dp target, titles are headings, text reaches 4.5:1, and layouts work at 200% font size.
 
 ## 6. Milestones
 

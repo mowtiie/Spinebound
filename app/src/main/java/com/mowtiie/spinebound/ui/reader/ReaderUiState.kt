@@ -45,6 +45,8 @@ data class ReaderUiState(
     // Just deleted, and still able to be put back.
     val removedBookmarks: List<Bookmark> = emptyList(),
     val areControlsVisible: Boolean = false,
+    // With a screen reader the controls stay, since the page cannot be tapped to bring them back.
+    val isScreenReaderOn: Boolean = false,
     val canJumpBack: Boolean = false,
     // Counts the jumps, so that each one gets the full time to be undone.
     val jumpCount: Int = 0,
@@ -56,4 +58,6 @@ data class ReaderUiState(
     // Tells the reader that publisher styles were switched off for them.
     val showPublisherStylesNotice: Boolean = false,
     val locateResult: RelocateResult? = null
-)
+) {
+    val showsControls: Boolean get() = areControlsVisible || isScreenReaderOn
+}

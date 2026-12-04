@@ -28,3 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reading EPUB books page by page, with tap zones, a position slider, the table of contents and a way to jump
   back. Your place is saved, and the books you are reading appear at the top of the library.
 - Books whose files have disappeared are marked as missing and can be located again.
+- On large screens, book details open beside the library, and settings show categories beside their options.
+- Screen reader support while reading: the controls stay on screen, with buttons to turn pages. Better
+  headings and labels throughout, a more legible reading percentage, and layouts that hold up at large font sizes.

@@ -45,6 +45,8 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
@@ -129,6 +131,7 @@ private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composab
     BackHandler(enabled = isOpen, onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = isOpen, enter = fadeIn(), exit = fadeOut()) {
+            val close = stringResource(R.string.reader_contents_close)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -136,9 +139,9 @@ private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composab
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClickLabel = stringResource(R.string.reader_contents_close),
                         onClick = onDismiss
                     )
+                    .semantics { contentDescription = close }
             )
         }
         AnimatedVisibility(

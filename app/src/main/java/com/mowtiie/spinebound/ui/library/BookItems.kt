@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +55,7 @@ internal fun BookGrid(
     modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {}
 ) {
+    val selectLabel = stringResource(R.string.library_select_book)
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 104.dp),
         modifier = modifier.fillMaxSize(),
@@ -71,7 +73,9 @@ internal fun BookGrid(
             BookGridItem(
                 book = book,
                 isSelected = book.id in selectedIds,
+                isSelecting = selectedIds.isNotEmpty(),
                 modifier = Modifier.combinedClickable(
+                    onLongClickLabel = selectLabel,
                     onClick = { onClick(book.id) },
                     onLongClick = { onLongClick(book.id) }
                 )
@@ -81,9 +85,10 @@ internal fun BookGrid(
 }
 
 @Composable
-private fun BookGridItem(book: Book, isSelected: Boolean, modifier: Modifier = Modifier) {
+private fun BookGridItem(book: Book, isSelected: Boolean, isSelecting: Boolean, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.semantics { selected = isSelected },
+        // Said only while selecting, or every book would be announced as "not selected".
+        modifier = modifier.semantics { if (isSelecting) selected = isSelected },
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Box {
@@ -132,36 +137,73 @@ internal fun BookList(
     ) {
         item(key = HEADER_KEY) { header() }
         itemsIndexed(books, key = { _, book -> book.id }) { index, book ->
-            ListItem(
-                selected = book.id in selectedIds,
-                onClick = { onClick(book.id) },
-                onLongClick = { onLongClick(book.id) },
-                leadingContent = {
-                    BookCover(book.title, book.coverPath, Modifier.width(48.dp).sharedCover(book.id))
-                },
-                supportingContent = book.author?.let { author ->
-                    { Text(author, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                },
-                trailingContent = {
-                    if (book.id in selectedIds) {
-                        SelectedMark()
-                    } else {
-                        Text(
-                            text = book.statusLabel()
-                                ?: stringResource(R.string.library_progress_percent, book.percent()),
-                            color = book.statusColor()
-                        )
-                    }
-                },
+            BookListItem(
+                book = book,
+                isSelected = book.id in selectedIds,
+                isSelecting = selectedIds.isNotEmpty(),
                 shapes = ListItemDefaults.segmentedShapes(index, books.size),
-                // A tonal container, so the rows and the gaps between them are visible on the surface.
-                colors = ListItemDefaults.segmentedColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            ) {
-                Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+                onClick = { onClick(book.id) },
+                onLongClick = { onLongClick(book.id) }
+            )
         }
+    }
+}
+
+@Composable
+private fun BookListItem(
+    book: Book,
+    isSelected: Boolean,
+    isSelecting: Boolean,
+    shapes: ListItemShapes,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val cover: @Composable () -> Unit = {
+        BookCover(book.title, book.coverPath, Modifier.width(48.dp).sharedCover(book.id))
+    }
+    val author: (@Composable () -> Unit)? = book.author?.let { name ->
+        { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+    val trailing: @Composable () -> Unit = {
+        if (isSelected) {
+            SelectedMark()
+        } else {
+            Text(
+                text = book.statusLabel() ?: stringResource(R.string.library_progress_percent, book.percent()),
+                color = book.statusColor()
+            )
+        }
+    }
+    val title: @Composable () -> Unit = { Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    // A tonal container, so the rows and the gaps between them are visible on the surface.
+    val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    val selectLabel = stringResource(R.string.library_select_book)
+    // A selectable row announces "not selected", so rows are only that while books are being selected.
+    if (isSelecting) {
+        ListItem(
+            selected = isSelected,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onLongClickLabel = selectLabel,
+            leadingContent = cover,
+            supportingContent = author,
+            trailingContent = trailing,
+            shapes = shapes,
+            colors = colors,
+            content = title
+        )
+    } else {
+        ListItem(
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onLongClickLabel = selectLabel,
+            leadingContent = cover,
+            supportingContent = author,
+            trailingContent = trailing,
+            shapes = shapes,
+            colors = colors,
+            content = title
+        )
     }
 }
 

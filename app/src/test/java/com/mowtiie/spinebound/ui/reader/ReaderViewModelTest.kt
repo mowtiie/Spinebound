@@ -657,4 +657,36 @@ class ReaderViewModelTest {
 
         assertEquals(ContentsTab.CONTENTS, state(viewModel).contentsTab)
     }
+
+    @Test
+    fun `a screen reader keeps the controls up, even after a page turn`() = runTest {
+        val viewModel = openViewModel()
+        runCurrent()
+
+        viewModel.onScreenReaderChanged(true)
+        assertTrue(state(viewModel).showsControls)
+
+        viewModel.onPageButtonClick(forward = true)
+        runCurrent()
+        assertTrue(state(viewModel).command is ReaderCommand.NextPage)
+        assertTrue(state(viewModel).showsControls)
+
+        viewModel.onScreenReaderChanged(false)
+        runCurrent()
+        assertFalse(state(viewModel).showsControls)
+    }
+
+    @Test
+    fun `taps on the page do nothing while a screen reader is on`() = runTest {
+        val viewModel = openViewModel()
+        runCurrent()
+        viewModel.onScreenReaderChanged(true)
+
+        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+        viewModel.onPageTapped(0.5f, isRightToLeft = false)
+        runCurrent()
+
+        assertNull(state(viewModel).command)
+        assertFalse(state(viewModel).areControlsVisible)
+    }
 }

@@ -92,6 +92,7 @@ class ReaderHostFragment : Fragment() {
     // Set once the reader drags the page, follows a link or asks to move, and cleared for each new view.
     private var hasUserMoved = false
     private var settleJob: Job? = null
+    private var screenReaderJob: Job? = null
 
     // Kept for a navigator created after they were asked for, as after a rotation.
     private var marks = emptyList<Decoration>()
@@ -132,6 +133,7 @@ class ReaderHostFragment : Fragment() {
     override fun onDestroyView() {
         positionJob?.cancel()
         settleJob?.cancel()
+        screenReaderJob?.cancel()
         reportJob?.cancel()
         jumpJob?.cancel()
         observed = null
@@ -165,6 +167,19 @@ class ReaderHostFragment : Fragment() {
         hasUserMoved = false
         current.submitPreferences(preferences())
         sessions.get(id)?.position?.let { settle(current, it) }
+        followScreenReader()
+    }
+
+    // A screen reader scrolls the page with no drag to notice, so once the page has come to rest every move
+    // is taken to be the reader's. Until then a move is only the book laying itself out.
+    private fun followScreenReader() {
+        screenReaderJob?.cancel()
+        if (!appearance.isScreenReaderOn) return
+        screenReaderJob = viewLifecycleOwner.lifecycleScope.launch {
+            settleJob?.join()
+            delay(SCREEN_READER_REST_MILLIS)
+            hasUserMoved = true
+        }
     }
 
     // Readium keeps the neighbouring files loaded, and moves one again as it comes on screen, so a jump into one
@@ -204,6 +219,7 @@ class ReaderHostFragment : Fragment() {
                 hasUserMoved = false
                 current.go(command.locator, false)
                 settle(current, command.locator)
+                followScreenReader()
             } else {
                 current.go(command.locator, false)
                 repeatJump(current, command.locator)
@@ -246,6 +262,7 @@ class ReaderHostFragment : Fragment() {
         }
         // For every new view, not only a new navigator: rotating recreates the view a second time.
         session.position?.let { settle(current, it) }
+        followScreenReader()
         positionJob?.cancel()
         positionJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -414,6 +431,7 @@ class ReaderHostFragment : Fragment() {
         const val JUMP_INTERVAL_MILLIS = 500L
         const val JUMP_REPEATS = 2
         const val SETTLE_MATCHES = 4
+        const val SCREEN_READER_REST_MILLIS = 1_500L
         const val KEY_SESSION = "reader_session"
         const val NAVIGATOR_TAG = "epub_navigator"
         const val SEARCH_GROUP = "search"

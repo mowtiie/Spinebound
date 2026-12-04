@@ -7,6 +7,7 @@ import com.mowtiie.spinebound.domain.model.TocEntry
 // The screen's events, grouped so previews can omit them.
 data class ReaderActions(
     val onBackClick: () -> Unit = {},
+    val onPageButtonClick: (Boolean) -> Unit = {},
     val onContentsClick: () -> Unit = {},
     val onContentsDismiss: () -> Unit = {},
     val onChapterSelected: (TocEntry) -> Unit = {},

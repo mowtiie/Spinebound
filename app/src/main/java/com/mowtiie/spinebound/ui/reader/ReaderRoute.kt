@@ -42,7 +42,10 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
     val windowSize = LocalWindowInfo.current.containerSize
     val isWideLandscape = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) && windowSize.width > windowSize.height
-    val appearance = readerAppearance(uiState.settings, isAppDark, isWideLandscape, uiState.isFixedLayout)
+    val isScreenReaderOn = rememberTouchExploration()
+    LaunchedEffect(isScreenReaderOn) { viewModel.onScreenReaderChanged(isScreenReaderOn) }
+    val appearance =
+        readerAppearance(uiState.settings, isAppDark, isWideLandscape, uiState.isFixedLayout, isScreenReaderOn)
     var host by remember { mutableStateOf<ReaderHostFragment?>(null) }
     val callbacks = remember(viewModel) {
         object : ReaderHostFragment.Callbacks {
@@ -80,7 +83,7 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
         host?.highlight(uiState.highlight, highlightColor)
     }
     ReaderWindowEffects(
-        isImmersive = uiState.status == ReaderStatus.READING && !uiState.areControlsVisible && !uiState.search.isOpen,
+        isImmersive = uiState.status == ReaderStatus.READING && !uiState.showsControls && !uiState.search.isOpen,
         keepScreenOn = uiState.status == ReaderStatus.READING && uiState.keepScreenOn
     )
     // In scroll mode a "page turn" would skip a whole chapter, so the keys keep changing the volume.
@@ -94,6 +97,7 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
         uiState = uiState,
         actions = ReaderActions(
             onBackClick = onBackClick,
+            onPageButtonClick = viewModel::onPageButtonClick,
             onContentsClick = viewModel::onContentsClick,
             onContentsDismiss = viewModel::onContentsDismissed,
             onChapterSelected = viewModel::onChapterSelected,

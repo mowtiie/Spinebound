@@ -13,7 +13,9 @@ import com.mowtiie.spinebound.fake.FakeDocumentSource
 import com.mowtiie.spinebound.fake.FakeMetadataReader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,7 +24,7 @@ class ImportRepositoryTest : DatabaseTest() {
     private val documents = FakeDocumentSource()
     private val metadata = FakeMetadataReader()
     private val tracker = ImportTracker()
-    private val scheduled = mutableListOf<Boolean>()
+    private val scheduled = MutableStateFlow(emptyList<Boolean>())
 
     private val repository by lazy {
         val importer =
@@ -48,7 +50,7 @@ class ImportRepositoryTest : DatabaseTest() {
             tracker,
             object : ScanScheduler {
                 override fun schedule(afterRunning: Boolean) {
-                    scheduled += afterRunning
+                    scheduled.update { it + afterRunning }
                 }
 
                 override suspend fun scanAndAwait() = Unit
@@ -96,9 +98,10 @@ class ImportRepositoryTest : DatabaseTest() {
     @Test
     fun `adding a folder schedules a scan after any running one`() = runTest {
         repository.addFolder("tree:books")
-        database.watchedFolderDao().observeAll().first { it.isNotEmpty() }
+        // The folder is added on Room's threads, and the scan is asked for only after that.
+        scheduled.first { it.isNotEmpty() }
         repository.rescan()
 
-        assertEquals(listOf(true, false), scheduled.sortedDescending())
+        assertEquals(listOf(true, false), scheduled.value)
     }
 }

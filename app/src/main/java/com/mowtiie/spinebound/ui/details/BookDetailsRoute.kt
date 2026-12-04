@@ -13,18 +13,24 @@ import androidx.lifecycle.withResumed
 
 @Composable
 fun BookDetailsRoute(
+    bookId: Long,
     onBackClick: () -> Unit,
     onReadClick: (Long) -> Unit,
     onBookmarksClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: BookDetailsViewModel = hiltViewModel()
+    // Beside the library, where it is closed rather than gone back from.
+    isInPane: Boolean = false,
+    // One for each book, since the pane shows different ones in the same place.
+    viewModel: BookDetailsViewModel = hiltViewModel<BookDetailsViewModel, BookDetailsViewModel.Factory>(
+        key = "details-$bookId"
+    ) { it.create(bookId) }
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.onFileLocated(it.toString()) }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(uiState.isGone) {
+    LaunchedEffect(uiState.isGone, bookId) {
         // Back navigation is ignored until the screen is resumed, so wait for that.
         if (uiState.isGone) lifecycle.withResumed { onBackClick() }
     }
@@ -38,6 +44,7 @@ fun BookDetailsRoute(
         onRemoveConfirm = viewModel::onRemoveConfirmed,
         onLocateClick = { filePicker.launch(arrayOf("application/epub+zip")) },
         onLocateResultShown = viewModel::onLocateResultShown,
-        modifier = modifier
+        modifier = modifier,
+        isInPane = isInPane
     )
 }

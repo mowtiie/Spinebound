@@ -29,7 +29,9 @@ data class ReaderAppearance(
     val pageMargins: Float = 1f,
     val isScrolling: Boolean = false,
     val publisherStyles: Boolean = true,
-    val isWideLandscape: Boolean = false
+    val isWideLandscape: Boolean = false,
+    // The page is laid out between the controls, and moves made by the screen reader are the reader's.
+    val isScreenReaderOn: Boolean = false
 ) {
     // Only pages come in pairs; a scrolled book is always one column.
     val hasTwoPages: Boolean get() = isWideLandscape && !isScrolling
@@ -39,7 +41,8 @@ fun readerAppearance(
     settings: ReaderSettings,
     isAppDark: Boolean,
     isWideLandscape: Boolean,
-    isFixedLayout: Boolean = false
+    isFixedLayout: Boolean = false,
+    isScreenReaderOn: Boolean = false
 ) = ReaderAppearance(
     theme = when (settings.theme) {
         ReaderTheme.AUTO -> if (isAppDark) PageTheme.NIGHT else PageTheme.DAY
@@ -63,5 +66,6 @@ fun readerAppearance(
     },
     isScrolling = settings.readingMode == ReadingMode.SCROLL && !isFixedLayout,
     publisherStyles = settings.publisherStyles,
-    isWideLandscape = isWideLandscape
+    isWideLandscape = isWideLandscape,
+    isScreenReaderOn = isScreenReaderOn
 )

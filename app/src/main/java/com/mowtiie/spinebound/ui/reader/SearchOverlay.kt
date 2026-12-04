@@ -48,6 +48,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -128,7 +131,13 @@ internal fun SearchOverlay(
     if (isDocked) {
         Box(modifier = modifier.fillMaxSize()) {
             // Tapping outside the docked view dismisses it.
-            Box(Modifier.fillMaxSize().clickable(onClick = actions.onSearchDismiss))
+            val close = stringResource(R.string.reader_search_close)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clickable(onClick = actions.onSearchDismiss)
+                    .semantics { contentDescription = close }
+            )
             DockedSearchBar(
                 inputField = inputField,
                 expanded = true,
@@ -196,7 +205,7 @@ private fun SearchResults(
                     item {
                         Text(
                             text = title,
-                            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary
                         )

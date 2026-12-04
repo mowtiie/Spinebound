@@ -23,6 +23,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,8 +47,12 @@ import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.ui.components.AppBarTitle
+import com.mowtiie.spinebound.ui.components.TwoPanes
+import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
+
+private const val LIST_SHARE = 0.35f
 
 // Which single-choice dialog is open.
 private enum class Choice { NONE, THEME, CONTRAST, PAGE_THEME, FONT, LAYOUT, MISSING_BOOKS }
@@ -61,6 +66,7 @@ fun SettingsScreen(
     isDynamicColorAvailable: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val isWide = hasRoomForTwoPanes()
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val margin: Dp = if (isAtLeastMedium) 24.dp else 16.dp
@@ -89,39 +95,63 @@ fun SettingsScreen(
     ) { innerPadding ->
         // Stored values are not shown until they are read, so no switch is seen to flip.
         if (uiState.isLoading) return@Scaffold
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(start = margin, end = margin, bottom = 24.dp)
-        ) {
-            val full = Modifier.fillMaxWidth()
-            SettingsGroup(
-                stringResource(R.string.settings_appearance),
-                appearanceRows(uiState, actions, isDynamicColorAvailable) { choice = it },
-                full
-            )
-            SettingsGroup(
-                stringResource(R.string.settings_reading),
-                readingRows(uiState, actions) {
-                    choice = it
+        val content: @Composable (SettingsCategory) -> Unit = { category ->
+            CategorySettings(category, uiState, actions, version, isDynamicColorAvailable) { choice = it }
+        }
+        if (isWide) {
+            var selected by rememberSaveable { mutableStateOf(SettingsCategory.APPEARANCE) }
+            TwoPanes(
+                hasDetail = true,
+                listShare = LIST_SHARE,
+                list = { CategoryList(selected, onSelected = { selected = it }) },
+                detail = {
+                    // Each category starts at its own top.
+                    key(selected) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(end = 24.dp, bottom = 24.dp)
+                        ) { content(selected) }
+                    }
                 },
-                full
+                modifier = Modifier.padding(innerPadding)
             )
-            SettingsGroup(
-                stringResource(R.string.settings_library),
-                libraryRows(uiState, actions) {
-                    choice = it
-                },
-                full
-            )
-            if (uiState.isScanning) ScanProgress(uiState.scanProgress, full.padding(top = 8.dp))
-            SettingsGroup(stringResource(R.string.settings_about), aboutRows(actions, version), full)
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = margin, end = margin, bottom = 24.dp)
+            ) {
+                SettingsCategory.entries.forEach { content(it) }
+            }
         }
     }
 
     ChoiceDialogs(choice, uiState, actions) { choice = Choice.NONE }
+}
+
+@Composable
+private fun CategorySettings(
+    category: SettingsCategory,
+    uiState: SettingsUiState,
+    actions: SettingsActions,
+    version: String,
+    isDynamicColorAvailable: Boolean,
+    open: (Choice) -> Unit
+) {
+    val rows = when (category) {
+        SettingsCategory.APPEARANCE -> appearanceRows(uiState, actions, isDynamicColorAvailable, open)
+        SettingsCategory.READING -> readingRows(uiState, actions, open)
+        SettingsCategory.LIBRARY -> libraryRows(uiState, actions, open)
+        SettingsCategory.ABOUT -> aboutRows(actions, version)
+    }
+    SettingsGroup(stringResource(category.title), rows, Modifier.fillMaxWidth())
+    if (category == SettingsCategory.LIBRARY && uiState.isScanning) {
+        ScanProgress(uiState.scanProgress, Modifier.fillMaxWidth().padding(top = 8.dp))
+    }
 }
 
 // How far along is only known while new folders are first read.

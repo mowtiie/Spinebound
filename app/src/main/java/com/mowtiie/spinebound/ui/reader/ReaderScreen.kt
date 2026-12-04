@@ -10,13 +10,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
@@ -25,6 +31,7 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -47,6 +54,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -56,6 +64,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -71,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.data.repository.RelocateResult
+import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlin.math.roundToInt
@@ -84,6 +94,9 @@ private const val LOADING_DELAY_MILLIS = 200L
 private val PAGE_MARGIN = 16.dp
 private val DRAG_HANDLE_HEIGHT = 48.dp
 private const val JUMP_BACK_MILLIS = 10_000L
+
+// As faint as small text can be and still reach 4.5:1 on every page color.
+private const val FAINT_ALPHA = 0.6f
 
 // The page colors of Readium's themes, for the margins around the navigator.
 private val DAY_PAGE = Color(0xFFFFFFFF)
@@ -171,16 +184,35 @@ private fun Reading(
     ) {
         // The scaffold's padding is ignored: the page must not move when the sheet does.
         Box(Modifier.fillMaxSize()) {
+            var topBarHeight by remember { mutableIntStateOf(0) }
+            var bottomBarHeight by remember { mutableIntStateOf(0) }
             // Padded for the cutout only. The system bars lie over the page when shown: making room for them
             // would reflow the text, and Android 10 does not report their size reliably while hidden.
-            Box(
+            // With a screen reader the controls stay, so the page is laid out between them instead.
+            val pagePadding = if (uiState.isScreenReaderOn) {
+                with(LocalDensity.current) {
+                    Modifier
+                        .padding(top = topBarHeight.toDp(), bottom = bottomBarHeight.toDp())
+                        // The bars stay shown too, and in landscape the navigation bar can be at the side.
+                        .windowInsetsPadding(
+                            WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+                                .only(WindowInsetsSides.Horizontal)
+                        )
+                }
+            } else {
                 Modifier
-                    .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.displayCutout)
                     .padding(vertical = PAGE_MARGIN)
-            ) { page() }
-            if (!uiState.areControlsVisible) FaintProgress(uiState.progression, pageTheme)
-            Controls(uiState, actions, pageTheme)
+            }
+            Box(Modifier.fillMaxSize().then(pagePadding)) { page() }
+            if (!uiState.showsControls) FaintProgress(uiState.progression, pageTheme)
+            Controls(
+                uiState = uiState,
+                actions = actions,
+                pageTheme = pageTheme,
+                onTopBarHeight = { topBarHeight = it },
+                onBottomBarHeight = { bottomBarHeight = it }
+            )
             ContentsSheet(uiState, actions, useSidePanel)
             // A new search starts at the top; reopening one returns to where it was.
             val searchListState = rememberSaveable(uiState.search.number, saver = LazyListState.Saver) {
@@ -242,20 +274,27 @@ private fun BoxScope.FaintProgress(progression: Float, pageTheme: PageTheme) {
             .windowInsetsPadding(WindowInsets.displayCutout)
             .padding(horizontal = 16.dp),
         style = MaterialTheme.typography.labelSmall,
-        color = (if (pageTheme == PageTheme.NIGHT) DAY_PAGE else NIGHT_PAGE).copy(alpha = 0.5f)
+        color = (if (pageTheme == PageTheme.NIGHT) DAY_PAGE else NIGHT_PAGE).copy(alpha = FAINT_ALPHA)
     )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BoxScope.Controls(uiState: ReaderUiState, actions: ReaderActions, pageTheme: PageTheme) {
+private fun BoxScope.Controls(
+    uiState: ReaderUiState,
+    actions: ReaderActions,
+    pageTheme: PageTheme,
+    onTopBarHeight: (Int) -> Unit,
+    onBottomBarHeight: (Int) -> Unit
+) {
     AnimatedVisibility(
-        visible = uiState.areControlsVisible,
+        visible = uiState.showsControls,
         modifier = Modifier.align(Alignment.TopCenter),
         enter = slideInVertically { -it },
         exit = slideOutVertically { -it }
     ) {
         TopAppBar(
+            modifier = Modifier.onSizeChanged { onTopBarHeight(it.height) },
             title = { AppBarTitle(uiState.chapterTitle ?: uiState.bookTitle) },
             navigationIcon = {
                 IconButton(onClick = actions.onBackClick) {
@@ -296,11 +335,12 @@ private fun BoxScope.Controls(uiState: ReaderUiState, actions: ReaderActions, pa
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     labelColor = MaterialTheme.colorScheme.onSecondaryContainer
                 ),
-                modifier = Modifier.padding(bottom = if (uiState.areControlsVisible) 8.dp else 48.dp)
+                modifier = Modifier.padding(bottom = if (uiState.showsControls) 8.dp else 48.dp)
             )
         }
         AnimatedVisibility(
-            visible = uiState.areControlsVisible,
+            visible = uiState.showsControls,
+            modifier = Modifier.onSizeChanged { onBottomBarHeight(it.height) },
             enter = slideInVertically { it },
             exit = slideOutVertically { it }
         ) {
@@ -309,9 +349,11 @@ private fun BoxScope.Controls(uiState: ReaderUiState, actions: ReaderActions, pa
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions, pageTheme: PageTheme) {
+    // With a screen reader the page lies above these, and on a short window there would be hardly any of it.
+    val isCompact = uiState.isScreenReaderOn && !currentWindowAdaptiveInfoV2().windowSizeClass
+        .isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -320,64 +362,108 @@ private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions, pageT
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            val shown = uiState.sliderProgression ?: uiState.progression
-            val percent = (shown * 100).roundToInt()
-            val chapter = uiState.chapterTitle
-            Text(
-                text = if (chapter == null) {
-                    stringResource(R.string.library_progress_percent, percent)
-                } else {
-                    stringResource(R.string.details_progress_chapter, percent, chapter)
-                },
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val sliderDescription = stringResource(R.string.reader_position)
-            val sliderState = rememberSliderState(value = shown)
-            // Follows the page, except while the finger is moving it.
-            LaunchedEffect(shown) { sliderState.value = shown }
-            Slider(
-                state = sliderState,
-                onValueChange = {
-                    sliderState.value = it
-                    actions.onSliderMoved(it)
-                },
-                onValueChangeFinished = actions.onSliderReleased,
-                modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .semantics { contentDescription = sliderDescription }
-            )
-            // Standard colors would vanish into the panel behind it.
-            HorizontalFloatingToolbar(
-                expanded = true,
-                colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
-            ) {
-                IconButton(onClick = actions.onContentsClick) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_list),
-                        contentDescription = stringResource(R.string.reader_contents)
-                    )
-                }
-                val settingsDescription = stringResource(R.string.reader_display_settings)
-                IconButton(
-                    onClick = actions.onSettingsClick,
-                    modifier = Modifier.semantics { contentDescription = settingsDescription }
+            if (isCompact) {
+                // One row, without the slider.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(stringResource(R.string.reader_display_settings_symbol))
+                    PageButton(uiState, forward = false, actions.onPageButtonClick)
+                    ReaderToolbar(actions, pageTheme)
+                    PageButton(uiState, forward = true, actions.onPageButtonClick)
                 }
-                IconButton(onClick = actions.onDayNightToggle) {
-                    val isNight = pageTheme == PageTheme.NIGHT
-                    Icon(
-                        painter = painterResource(if (isNight) R.drawable.ic_light_mode else R.drawable.ic_dark_mode),
-                        contentDescription = stringResource(
-                            if (isNight) R.string.reader_switch_to_day else R.string.reader_switch_to_night
-                        )
-                    )
-                }
+            } else {
+                PositionSlider(uiState, actions)
+                if (uiState.isScreenReaderOn) PageButtons(uiState, actions.onPageButtonClick)
+                ReaderToolbar(actions, pageTheme)
             }
         }
     }
+}
+
+@Composable
+private fun ColumnScope.PositionSlider(uiState: ReaderUiState, actions: ReaderActions) {
+    val shown = uiState.sliderProgression ?: uiState.progression
+    val percent = (shown * 100).roundToInt()
+    val chapter = uiState.chapterTitle
+    Text(
+        text = if (chapter == null) {
+            stringResource(R.string.library_progress_percent, percent)
+        } else {
+            stringResource(R.string.details_progress_chapter, percent, chapter)
+        },
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+    val sliderDescription = stringResource(R.string.reader_position)
+    val sliderState = rememberSliderState(value = shown)
+    // Follows the page, except while the finger is moving it.
+    LaunchedEffect(shown) { sliderState.value = shown }
+    Slider(
+        state = sliderState,
+        onValueChange = {
+            sliderState.value = it
+            actions.onSliderMoved(it)
+        },
+        onValueChangeFinished = actions.onSliderReleased,
+        modifier = Modifier
+            .widthIn(max = 600.dp)
+            .semantics { contentDescription = sliderDescription }
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ReaderToolbar(actions: ReaderActions, pageTheme: PageTheme) {
+    // Standard colors would vanish into the panel behind it.
+    HorizontalFloatingToolbar(
+        expanded = true,
+        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
+    ) {
+        IconButton(onClick = actions.onContentsClick) {
+            Icon(
+                painter = painterResource(R.drawable.ic_list),
+                contentDescription = stringResource(R.string.reader_contents)
+            )
+        }
+        val settingsDescription = stringResource(R.string.reader_display_settings)
+        IconButton(
+            onClick = actions.onSettingsClick,
+            modifier = Modifier.semantics { contentDescription = settingsDescription }
+        ) {
+            Text(stringResource(R.string.reader_display_settings_symbol))
+        }
+        IconButton(onClick = actions.onDayNightToggle) {
+            val isNight = pageTheme == PageTheme.NIGHT
+            Icon(
+                painter = painterResource(if (isNight) R.drawable.ic_light_mode else R.drawable.ic_dark_mode),
+                contentDescription = stringResource(
+                    if (isNight) R.string.reader_switch_to_day else R.string.reader_switch_to_night
+                )
+            )
+        }
+    }
+}
+
+// A screen reader cannot use the tap zones or swipe the page reliably, so turning gets its own buttons.
+@Composable
+private fun PageButtons(uiState: ReaderUiState, onClick: (Boolean) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        PageButton(uiState, forward = false, onClick)
+        PageButton(uiState, forward = true, onClick)
+    }
+}
+
+@Composable
+private fun PageButton(uiState: ReaderUiState, forward: Boolean, onClick: (Boolean) -> Unit) {
+    // A scrolled book moves a whole chapter at a time.
+    val isScrolling = uiState.settings.readingMode == ReadingMode.SCROLL && !uiState.isFixedLayout
+    val label = when {
+        isScrolling -> if (forward) R.string.reader_next_chapter else R.string.reader_previous_chapter
+        else -> if (forward) R.string.reader_next_page else R.string.reader_previous_page
+    }
+    FilledTonalButton(onClick = { onClick(forward) }) { Text(stringResource(label)) }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -423,6 +509,25 @@ private fun LocateResultSnackbar(result: RelocateResult?, hostState: SnackbarHos
         }
         hostState.showSnackbar(resources.getString(message))
         currentOnShown()
+    }
+}
+
+@Preview(name = "Screen reader")
+@Preview(name = "Screen reader, short", widthDp = 800, heightDp = 360)
+@Composable
+private fun ReaderScreenReaderPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        ReaderScreen(
+            uiState = ReaderUiState(
+                status = ReaderStatus.READING,
+                chapterTitle = "Chapter 7",
+                progression = 0.42f,
+                isScreenReaderOn = true
+            ),
+            actions = ReaderActions(),
+            page = {},
+            pageTheme = PageTheme.DAY
+        )
     }
 }
 

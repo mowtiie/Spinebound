@@ -16,7 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,7 +38,11 @@ internal fun ContinueReading(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(stringResource(R.string.library_continue_reading), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(R.string.library_continue_reading),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium
+            )
             // Carousels on a scrolling page need another way to reach every item.
             TextButton(onClick = onShowAllClick) { Text(stringResource(R.string.library_show_all)) }
         }
@@ -50,9 +54,8 @@ internal fun ContinueReading(
             // The list can shrink before the carousel's item count catches up.
             val book = books.getOrNull(index) ?: return@HorizontalUncontainedCarousel
             Column(
-                modifier = Modifier
-                    .clickable { onClick(book.id) }
-                    .semantics(mergeDescendants = true) { contentDescription = book.title },
+                // Read as one: the cover says nothing itself, so the title is heard once.
+                modifier = Modifier.clickable { onClick(book.id) },
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 BookCover(book.title, book.coverPath, Modifier.fillMaxWidth())

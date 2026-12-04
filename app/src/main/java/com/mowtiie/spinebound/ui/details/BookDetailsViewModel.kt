@@ -1,13 +1,14 @@
 package com.mowtiie.spinebound.ui.details
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.RelocateResult
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,13 +16,17 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-@HiltViewModel
-class BookDetailsViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+// The book is passed in rather than read from the route, so the same screen can be a pane beside the library.
+@HiltViewModel(assistedFactory = BookDetailsViewModel.Factory::class)
+class BookDetailsViewModel @AssistedInject constructor(
+    @Assisted private val bookId: Long,
     private val bookRepository: BookRepository
 ) : ViewModel() {
-    // Read by key rather than toRoute(), which needs an Android Bundle and so cannot run in JVM tests.
-    private val bookId: Long = checkNotNull(savedStateHandle[KEY_BOOK_ID])
+    @AssistedFactory
+    interface Factory {
+        fun create(bookId: Long): BookDetailsViewModel
+    }
+
     private val locateResult = MutableStateFlow<RelocateResult?>(null)
 
     val uiState: StateFlow<BookDetailsUiState> = combine(
@@ -34,7 +39,12 @@ class BookDetailsViewModel @Inject constructor(
             location = book?.let { bookRepository.displayLocation(it.uri) }.orEmpty(),
             locateResult = result
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), BookDetailsUiState())
+    }.stateIn(
+        viewModelScope,
+        // Forgotten once nobody is looking: the model outlives its pane, and a removed book can come back.
+        SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS, replayExpirationMillis = 0),
+        BookDetailsUiState()
+    )
 
     fun onFinishedToggled() {
         val book = uiState.value.book ?: return
@@ -55,10 +65,5 @@ class BookDetailsViewModel @Inject constructor(
 
     fun onLocateResultShown() {
         locateResult.value = null
-    }
-
-    companion object {
-        // Must match the property name in the BookDetails route.
-        const val KEY_BOOK_ID = "bookId"
     }
 }

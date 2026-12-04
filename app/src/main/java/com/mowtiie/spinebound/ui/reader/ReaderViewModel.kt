@@ -194,6 +194,8 @@ class ReaderViewModel @Inject constructor(
         // Scrolled pages have nothing to turn, so any tap is for the controls.
         val isScrolling = readerSettings.readingMode == ReadingMode.SCROLL && !state.value.isFixedLayout
         val zones = settings.tapZonesEnabled && !isScrolling
+        // A screen reader taps wherever the text it is reading happens to be, which must not turn the page.
+        if (state.value.isScreenReaderOn) return
         when (tapAction(x, isRightToLeft, zones)) {
             TapAction.NEXT_PAGE -> turnPage(forward = true)
             TapAction.PREVIOUS_PAGE -> turnPage(forward = false)
@@ -202,6 +204,10 @@ class ReaderViewModel @Inject constructor(
     }
 
     fun onVolumeKey(forward: Boolean) = turnPage(forward)
+
+    fun onPageButtonClick(forward: Boolean) = turnPage(forward)
+
+    fun onScreenReaderChanged(isOn: Boolean) = state.update { it.copy(isScreenReaderOn = isOn) }
 
     private fun turnPage(forward: Boolean) {
         val id = ++commandCount

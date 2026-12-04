@@ -14,6 +14,8 @@ fun LibraryRoute(
     onContinueReadingClick: (Long) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // Books open next to the library rather than over it.
+    opensBeside: Boolean = false,
     viewModel: LibraryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -43,6 +45,7 @@ fun LibraryRoute(
             onMarkSelectedFinished = viewModel::onMarkSelectedFinished,
             onImportSummaryShown = viewModel::onImportSummaryShown
         ),
-        modifier = modifier
+        modifier = modifier,
+        opensBeside = opensBeside
     )
 }

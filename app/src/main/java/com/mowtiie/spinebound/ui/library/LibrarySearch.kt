@@ -37,6 +37,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
@@ -98,7 +100,8 @@ internal fun LibrarySearch(
     if (isDocked) {
         Box(modifier = modifier.fillMaxSize()) {
             // Tapping outside the docked view dismisses it.
-            Box(Modifier.fillMaxSize().clickable(onClick = onClose))
+            val close = stringResource(R.string.library_search_close)
+            Box(Modifier.fillMaxSize().clickable(onClick = onClose).semantics { contentDescription = close })
             DockedSearchBar(
                 inputField = inputField,
                 expanded = true,

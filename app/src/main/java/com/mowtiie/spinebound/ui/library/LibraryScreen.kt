@@ -58,7 +58,12 @@ import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
 @Composable
-fun LibraryScreen(uiState: LibraryUiState, actions: LibraryActions, modifier: Modifier = Modifier) {
+fun LibraryScreen(
+    uiState: LibraryUiState,
+    actions: LibraryActions,
+    modifier: Modifier = Modifier,
+    opensBeside: Boolean = false
+) {
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val horizontalMargin = if (isAtLeastMedium) 24.dp else 16.dp
@@ -120,7 +125,11 @@ fun LibraryScreen(uiState: LibraryUiState, actions: LibraryActions, modifier: Mo
                 results = uiState.searchResults,
                 isDocked = isAtLeastMedium,
                 horizontalMargin = horizontalMargin,
-                onResultClick = actions.onBookClick,
+                onResultClick = {
+                    // The book opens beside the search, which would otherwise stay on top of it.
+                    if (opensBeside) isSearchOpen = false
+                    actions.onBookClick(it)
+                },
                 onClose = { isSearchOpen = false }
             )
         }

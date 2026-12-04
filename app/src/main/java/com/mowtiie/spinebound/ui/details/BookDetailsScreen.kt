@@ -47,6 +47,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -75,7 +77,8 @@ fun BookDetailsScreen(
     onRemoveConfirm: () -> Unit,
     onLocateClick: () -> Unit,
     onLocateResultShown: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isInPane: Boolean = false
 ) {
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
@@ -93,8 +96,10 @@ fun BookDetailsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.navigate_back)
+                            painter = painterResource(if (isInPane) R.drawable.ic_close else R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(
+                                if (isInPane) R.string.details_close else R.string.navigate_back
+                            )
                         )
                     }
                 },
@@ -181,7 +186,12 @@ private fun Header(book: Book, horizontalMargin: Dp) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         BookCover(book.title, book.coverPath, Modifier.width(160.dp).sharedCover(book.id))
-        Text(book.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(
+            text = book.title,
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center
+        )
         book.author?.let {
             Text(it, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         }

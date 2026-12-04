@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -29,12 +30,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.ReaderFont
@@ -44,6 +49,8 @@ import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import kotlin.math.roundToInt
+
+private const val LARGE_FONT_SCALE = 1.3f
 
 private val FONT_SIZE_STEPS = ((MAX_FONT_SIZE - MIN_FONT_SIZE) / FONT_SIZE_STEP).roundToInt() - 1
 
@@ -108,7 +115,7 @@ internal fun DisplaySettings(settings: ReaderSettings, actions: DisplayActions, 
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(stringResource(R.string.display_publisher_styles))
+            Text(stringResource(R.string.display_publisher_styles), Modifier.weight(1f).padding(end = 16.dp))
             Switch(checked = settings.publisherStyles, onCheckedChange = null)
         }
 
@@ -118,9 +125,19 @@ internal fun DisplaySettings(settings: ReaderSettings, actions: DisplayActions, 
     }
 }
 
+// Two characters that must stay on one line, even where they outgrow the button.
+@Composable
+private fun Symbol(@StringRes text: Int, style: TextStyle) {
+    Text(stringResource(text), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
+}
+
 @Composable
 private fun SectionTitle(@StringRes title: Int) {
-    Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+    Text(
+        text = stringResource(title),
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleSmall
+    )
 }
 
 // Connected button group: segmented buttons are deprecated in Expressive.
@@ -131,11 +148,15 @@ private fun <T> ConnectedButtons(
     onSelected: (T) -> Unit,
     label: @Composable (T) -> Unit
 ) {
-    Row(
+    // With a large font the words no longer fit side by side, and would break apart.
+    val isLargeFont = LocalDensity.current.fontScale > LARGE_FONT_SCALE
+    FlowRow(
+        maxItemsInEachRow = if (isLargeFont) 2 else Int.MAX_VALUE,
         modifier = Modifier
             .fillMaxWidth()
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
     ) {
         options.forEachIndexed { index, option ->
             ToggleButton(
@@ -144,6 +165,7 @@ private fun <T> ConnectedButtons(
                 modifier = Modifier
                     .weight(1f)
                     .semantics { role = Role.RadioButton },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 shapes = when (index) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
@@ -172,7 +194,7 @@ private fun FontSize(size: Float, onChanged: (Float) -> Unit) {
             enabled = size > MIN_FONT_SIZE,
             modifier = Modifier.semantics { contentDescription = smaller }
         ) {
-            Text(stringResource(R.string.display_font_smaller_symbol), style = MaterialTheme.typography.titleSmall)
+            Symbol(R.string.display_font_smaller_symbol, MaterialTheme.typography.titleSmall)
         }
         val description = stringResource(R.string.display_font_size)
         Slider(
@@ -191,7 +213,7 @@ private fun FontSize(size: Float, onChanged: (Float) -> Unit) {
             enabled = size < MAX_FONT_SIZE,
             modifier = Modifier.semantics { contentDescription = larger }
         ) {
-            Text(stringResource(R.string.display_font_larger_symbol), style = MaterialTheme.typography.titleLarge)
+            Symbol(R.string.display_font_larger_symbol, MaterialTheme.typography.titleLarge)
         }
     }
 }

@@ -12,11 +12,11 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.mowtiie.spinebound.ui.components.LocalAnimatedVisibilityScope
 import com.mowtiie.spinebound.ui.components.LocalSharedTransitionScope
 import com.mowtiie.spinebound.ui.details.BookDetailsRoute
 import com.mowtiie.spinebound.ui.folders.WatchedFoldersRoute
-import com.mowtiie.spinebound.ui.library.LibraryRoute
 import com.mowtiie.spinebound.ui.reader.ReaderRoute
 import com.mowtiie.spinebound.ui.settings.LicenseRoute
 import com.mowtiie.spinebound.ui.settings.SettingsRoute
@@ -29,9 +29,10 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
             NavHost(navController = navController, startDestination = Library) {
                 composable<Library> { entry ->
                     CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
-                        LibraryRoute(
-                            onBookClick = { navController.navigateFrom(entry, BookDetails(it)) },
-                            onContinueReadingClick = { navController.navigateFrom(entry, Reader(it)) },
+                        LibraryPanes(
+                            onOpenDetails = { navController.navigateFrom(entry, BookDetails(it)) },
+                            onRead = { navController.navigateFrom(entry, Reader(it)) },
+                            onBookmarks = { navController.navigateFrom(entry, Reader(it, openBookmarks = true)) },
                             onSettingsClick = dropUnlessResumed { navController.navigate(Settings) }
                         )
                     }
@@ -39,6 +40,7 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                 composable<BookDetails> { entry ->
                     CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
                         BookDetailsRoute(
+                            bookId = entry.toRoute<BookDetails>().bookId,
                             onBackClick = dropUnlessResumed { navController.popBackStack() },
                             onReadClick = { navController.navigateFrom(entry, Reader(it)) },
                             onBookmarksClick = {

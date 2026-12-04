@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Update
 import com.mowtiie.spinebound.data.db.entity.BookEntity
 import kotlinx.coroutines.flow.Flow
+import org.readium.r2.shared.publication.Locator
 
 @Dao
 interface BookDao {
@@ -39,6 +40,19 @@ interface BookDao {
 
     @Delete
     suspend fun delete(book: BookEntity)
+
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_LOCATOR_JSON} = :locator, " +
+            "${BookEntity.COLUMN_PROGRESSION} = :progression, ${BookEntity.COLUMN_LAST_OPENED_AT} = :openedAt " +
+            "WHERE ${BookEntity.COLUMN_ID} = :id"
+    )
+    suspend fun updatePosition(id: Long, locator: Locator?, progression: Float, openedAt: Long)
+
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_LAST_OPENED_AT} = :openedAt " +
+            "WHERE ${BookEntity.COLUMN_ID} = :id"
+    )
+    suspend fun markOpened(id: Long, openedAt: Long)
 
     // Only these columns, so a change made meanwhile to the rest of the row survives.
     @Query(

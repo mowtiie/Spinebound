@@ -1,0 +1,276 @@
+package com.mowtiie.spinebound.ui.reader
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentContainerView
+import androidx.fragment.app.commitNow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.data.readium.ReaderSession
+import com.mowtiie.spinebound.data.readium.ReaderSessionStore
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlin.math.abs
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.readium.r2.navigator.HyperlinkNavigator
+import org.readium.r2.navigator.epub.EpubNavigatorFactory
+import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.input.InputListener
+import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.navigator.preferences.ReadingProgression
+import org.readium.r2.navigator.preferences.Theme
+import org.readium.r2.shared.ExperimentalReadiumApi
+import org.readium.r2.shared.publication.Layout
+import org.readium.r2.shared.publication.Link
+import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.util.AbsoluteUrl
+
+// Hosts Readium's navigator, which can only be created through a FragmentFactory set on its parent. A
+// navigator restored after rotation could come back blank or at the wrong page, so it is discarded and a new
+// one is opened at the saved position instead.
+@OptIn(ExperimentalReadiumApi::class)
+@AndroidEntryPoint
+class ReaderHostFragment : Fragment() {
+    interface Callbacks {
+        // byUser is false for what the navigator reports on its own while laying out.
+        fun onPositionChanged(locator: Locator, byUser: Boolean)
+
+        fun onPageTapped(x: Float, isRightToLeft: Boolean)
+
+        // atEnd is true while the last page of the book is showing.
+        fun onEndChanged(atEnd: Boolean)
+    }
+
+    @Inject
+    lateinit var sessions: ReaderSessionStore
+
+    var callbacks: Callbacks? = null
+    private var sessionId: String? = null
+    private var isDark = false
+
+    // The navigator is not created until show() has said which theme to create it with.
+    private var isShown = false
+    private var positionJob: Job? = null
+
+    private val navigator: EpubNavigatorFragment?
+        get() = if (isAdded) childFragmentManager.findFragmentByTag(NAVIGATOR_TAG) as? EpubNavigatorFragment else null
+
+    // The navigator being followed by this view; cleared with the view, which can be recreated on its own.
+    private var observed: EpubNavigatorFragment? = null
+
+    // The navigator that has the tap listener, which stays for as long as the navigator does.
+    private var listened: EpubNavigatorFragment? = null
+
+    // Set once the reader drags the page, follows a link or asks to move, and cleared for each new view.
+    private var hasUserMoved = false
+    private var settleJob: Job? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Lets a navigator in the saved state be recreated just long enough to be removed, as it must be
+        // before it resumes. attach() then opens a new one.
+        childFragmentManager.fragmentFactory = EpubNavigatorFragment.createDummyFactory()
+        super.onCreate(savedInstanceState)
+        childFragmentManager.findFragmentByTag(NAVIGATOR_TAG)?.let { restored ->
+            childFragmentManager.commitNow { remove(restored) }
+        }
+        // Gone if the process died, taking the open book with it; show() then supplies a new one.
+        sessionId = savedInstanceState?.getString(KEY_SESSION)?.takeIf { sessions.get(it) != null }
+    }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        DragWatchingLayout(inflater.context) { hasUserMoved = true }.apply {
+            addView(FragmentContainerView(inflater.context).apply { id = R.id.reader_navigator_container })
+        }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        attach()
+    }
+
+    // Retries an attach that found the fragment state already saved.
+    override fun onStart() {
+        super.onStart()
+        attach()
+    }
+
+    override fun onDestroyView() {
+        positionJob?.cancel()
+        settleJob?.cancel()
+        observed = null
+        super.onDestroyView()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_SESSION, sessionId)
+    }
+
+    fun show(id: String, dark: Boolean) {
+        val themeChanged = isShown && dark != isDark
+        isDark = dark
+        isShown = true
+        if (id != sessionId) {
+            sessionId = id
+            navigator?.let { stale -> childFragmentManager.commitNow { remove(stale) } }
+        }
+        attach()
+        if (themeChanged) navigator?.submitPreferences(preferences())
+    }
+
+    fun execute(command: ReaderCommand): Boolean {
+        val current = navigator ?: return false
+        hasUserMoved = true
+        when (command) {
+            is ReaderCommand.GoTo -> current.go(command.locator, false)
+            is ReaderCommand.NextPage -> current.goForward(true)
+            is ReaderCommand.PreviousPage -> current.goBackward(true)
+        }
+        return true
+    }
+
+    // Safe to call repeatedly: creates the navigator once the view exists, then listens to it once.
+    private fun attach() {
+        val id = sessionId ?: return
+        if (!isShown || view == null || childFragmentManager.isStateSaved) return
+        val session = sessions.get(id) ?: return
+        if (navigator == null) {
+            childFragmentManager.fragmentFactory = factory(session)
+            childFragmentManager.commitNow {
+                add(R.id.reader_navigator_container, EpubNavigatorFragment::class.java, Bundle(), NAVIGATOR_TAG)
+            }
+        }
+        val current = navigator ?: return
+        if (current === observed) return
+        observed = current
+        hasUserMoved = false
+        if (current !== listened) {
+            listened = current
+            current.addInputListener(object : InputListener {
+                override fun onTap(event: TapEvent): Boolean {
+                    val width = current.publicationView.width
+                    if (width <= 0) return false
+                    val isRightToLeft = current.overflow.value.readingProgression == ReadingProgression.RTL
+                    callbacks?.onPageTapped(event.point.x / width, isRightToLeft)
+                    return true
+                }
+            })
+        }
+        // For every new view, not only a new navigator: rotating recreates the view a second time.
+        session.position?.let { settle(current, it) }
+        positionJob?.cancel()
+        positionJob = viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                current.currentLocator.collect { locator ->
+                    callbacks?.onPositionChanged(locator, hasUserMoved)
+                    // Fixed-layout books report no pagination; each of their files is one page.
+                    val session = sessions.get(id)
+                    if (hasUserMoved && session?.publication?.metadata?.layout == Layout.FIXED) {
+                        callbacks?.onEndChanged(isInLastFile(session, locator))
+                    }
+                }
+            }
+        }
+    }
+
+    // Readium works out the starting page once, and if the columns are not laid out yet, as often just after a
+    // rotation, it lands pages away. This checks what is really shown and asks again until it matches.
+    private fun settle(created: EpubNavigatorFragment, target: Locator) {
+        val progression = target.locations.progression ?: return
+        // Right-to-left and scrolled layouts measure differently; they keep Readium's own result.
+        if (created.overflow.value.readingProgression == ReadingProgression.RTL) return
+        settleJob?.cancel()
+        settleJob = viewLifecycleOwner.lifecycleScope.launch {
+            var matches = 0
+            repeat(SETTLE_CHECKS) {
+                delay(SETTLE_INTERVAL_MILLIS)
+                if (hasUserMoved || matches >= SETTLE_MATCHES) return@launch
+                // The call waits for the current page, cannot be cancelled and may never return, so it runs apart
+                // and only its result is waited for.
+                val request = viewLifecycleOwner.lifecycleScope.async { created.evaluateJavascript(PageMetrics.SCRIPT) }
+                val answer = withTimeoutOrNull(SETTLE_INTERVAL_MILLIS) { request.await() }
+                val metrics = PageMetrics.parse(answer) ?: return@repeat
+                if (metrics.shows(progression)) {
+                    matches++
+                } else {
+                    // The reader may have turned the page while the answer was on its way.
+                    if (hasUserMoved) return@launch
+                    matches = 0
+                    created.go(target, false)
+                }
+            }
+        }
+    }
+
+    private fun isInLastFile(session: ReaderSession, locator: Locator): Boolean =
+        locator.href == session.publication.readingOrder.lastOrNull()?.url()
+
+    private fun preferences() = EpubPreferences(theme = if (isDark) Theme.DARK else Theme.LIGHT)
+
+    private fun factory(session: ReaderSession) = EpubNavigatorFactory(session.publication).createFragmentFactory(
+        initialLocator = session.position,
+        initialPreferences = preferences(),
+        listener = object : EpubNavigatorFragment.Listener {
+            override fun shouldFollowInternalLink(link: Link, context: HyperlinkNavigator.LinkContext?): Boolean {
+                hasUserMoved = true
+                return true
+            }
+
+            override fun onExternalLinkActivated(url: AbsoluteUrl) {
+                // No app able to open the link is not worth a crash.
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString()))) }
+            }
+        },
+        paginationListener = object : EpubNavigatorFragment.PaginationListener {
+            override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
+                // While a chapter is laying out it can look one page long, so only a reader who moved counts.
+                if (!hasUserMoved) return
+                callbacks?.onEndChanged(isInLastFile(session, locator) && pageIndex >= totalPages - 1)
+            }
+        },
+        // The reader does its own padding, so the text does not move when the system bars come and go.
+        configuration = EpubNavigatorFragment.Configuration { shouldApplyInsetsPadding = false }
+    )
+
+    private companion object {
+        const val SETTLE_INTERVAL_MILLIS = 250L
+        const val SETTLE_CHECKS = 24
+        const val SETTLE_MATCHES = 4
+        const val KEY_SESSION = "reader_session"
+        const val NAVIGATOR_TAG = "epub_navigator"
+    }
+}
+
+// Notices a drag on the page without taking it away from the navigator. A tap alone moves nothing; the taps
+// that turn pages arrive as commands.
+private class DragWatchingLayout(context: Context, private val onDrag: () -> Unit) : FrameLayout(context) {
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+            }
+
+            MotionEvent.ACTION_MOVE -> if (abs(event.x - downX) > slop || abs(event.y - downY) > slop) onDrag()
+        }
+        return super.dispatchTouchEvent(event)
+    }
+}

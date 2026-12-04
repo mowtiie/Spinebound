@@ -2,6 +2,7 @@ package com.mowtiie.spinebound
 
 import android.graphics.Color
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,13 +18,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.ui.MainViewModel
 import com.mowtiie.spinebound.ui.navigation.SpineboundNavHost
+import com.mowtiie.spinebound.ui.reader.VolumeKeyHost
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 // FragmentActivity because Readium's EPUB navigator is a Fragment.
 @AndroidEntryPoint
-class MainActivity : FragmentActivity() {
+class MainActivity :
+    FragmentActivity(),
+    VolumeKeyHost {
     private val viewModel: MainViewModel by viewModels()
+
+    override var volumeKeyHandler: ((forward: Boolean) -> Unit)? = null
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val handler = volumeKeyHandler
+        val isVolumeKey = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
+        if (handler == null || !isVolumeKey) return super.dispatchKeyEvent(event)
+        // The release is swallowed too, so the volume panel never appears.
+        if (event.action == KeyEvent.ACTION_DOWN) handler(event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        return true
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

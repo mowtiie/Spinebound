@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,8 +25,6 @@ import androidx.compose.ui.unit.dp
 fun EmptyState(
     @DrawableRes illustration: Int,
     @StringRes title: Int,
-    @StringRes actionLabel: Int,
-    onActionClick: () -> Unit,
     horizontalMargin: Dp,
     modifier: Modifier = Modifier
 ) {
@@ -51,8 +48,5 @@ fun EmptyState(
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center
         )
-        Button(onClick = onActionClick) {
-            Text(stringResource(actionLabel))
-        }
     }
 }

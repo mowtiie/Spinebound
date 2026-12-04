@@ -1,0 +1,104 @@
+package com.mowtiie.spinebound.data.repository
+
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import com.mowtiie.spinebound.core.Clock
+import com.mowtiie.spinebound.data.db.DatabaseTest
+import com.mowtiie.spinebound.data.readium.PublicationProvider
+import com.mowtiie.spinebound.data.readium.ReaderSessionStore
+import com.mowtiie.spinebound.fake.FakeDocumentSource
+import com.mowtiie.spinebound.fake.writeTestEpub
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.readium.r2.shared.util.asset.AssetRetriever
+import org.readium.r2.shared.util.http.DefaultHttpClient
+import org.readium.r2.streamer.PublicationOpener
+import org.readium.r2.streamer.parser.DefaultPublicationParser
+
+class ReadingRepositoryTest : DatabaseTest() {
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
+    private val documents = FakeDocumentSource()
+    private val sessions = ReaderSessionStore()
+
+    private val repository by lazy {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val httpClient = DefaultHttpClient()
+        val assetRetriever = AssetRetriever(context.contentResolver, httpClient)
+        val opener = PublicationOpener(DefaultPublicationParser(context, httpClient, assetRetriever, pdfFactory = null))
+        DefaultReadingRepository(
+            database.bookDao(),
+            documents,
+            PublicationProvider(assetRetriever, opener, Dispatchers.Unconfined),
+            sessions,
+            Clock(),
+            Dispatchers.Unconfined,
+            CoroutineScope(Dispatchers.Unconfined)
+        )
+    }
+
+    private suspend fun addBook(readable: Boolean = true, valid: Boolean = true): Long {
+        val file = temporaryFolder.newFile()
+        if (valid) writeTestEpub(file) else file.writeText("not a zip")
+        val uri = Uri.fromFile(file).toString()
+        if (readable) documents.file(uri)
+        return database.bookDao().insert(book(uri = uri))
+    }
+
+    @Test
+    fun `opens a book with its contents and marks it opened`() = runTest {
+        val id = addBook()
+
+        val result = repository.open(id) as OpenResult.Opened
+
+        assertEquals(listOf("One", "Two"), result.contents.map { it.title })
+        assertNull(result.position)
+        assertNotNull(sessions.get(result.sessionId))
+        assertNotNull(database.bookDao().getById(id)?.lastOpenedAt)
+
+        val middle = checkNotNull(repository.locate(result.sessionId, 0.75f))
+        assertTrue(middle.href.toString().endsWith("c1.xhtml"))
+
+        repository.close(result.sessionId)
+        assertNull(sessions.get(result.sessionId))
+    }
+
+    @Test
+    fun `saves the position and returns it on reopening`() = runTest {
+        val id = addBook()
+        val first = repository.open(id) as OpenResult.Opened
+        val position = checkNotNull(repository.locate(first.sessionId, 0.75f))
+
+        repository.savePosition(id, first.sessionId, position)
+        assertEquals(position, sessions.get(first.sessionId)?.position)
+        database.bookDao().observeById(id).first { it?.locator != null }
+
+        val second = repository.open(id) as OpenResult.Opened
+        assertEquals(position, second.position)
+        assertTrue(database.bookDao().getById(id)!!.progression > 0.5f)
+    }
+
+    @Test
+    fun `tells missing, broken and removed books apart`() = runTest {
+        val missing = addBook(readable = false)
+        val broken = addBook(valid = false)
+        val removed = addBook()
+        database.bookDao().setRemoved(listOf(removed), true)
+
+        assertEquals(OpenResult.Missing, repository.open(missing))
+        assertEquals(true, database.bookDao().getById(missing)?.isMissing)
+        assertEquals(OpenResult.Unreadable, repository.open(broken))
+        assertEquals(OpenResult.Gone, repository.open(removed))
+        assertEquals(OpenResult.Gone, repository.open(999))
+    }
+}

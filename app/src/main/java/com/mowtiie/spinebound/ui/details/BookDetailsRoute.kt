@@ -14,6 +14,7 @@ import androidx.lifecycle.withResumed
 @Composable
 fun BookDetailsRoute(
     onBackClick: () -> Unit,
+    onReadClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BookDetailsViewModel = hiltViewModel()
 ) {
@@ -30,6 +31,7 @@ fun BookDetailsRoute(
     BookDetailsScreen(
         uiState = uiState,
         onBackClick = onBackClick,
+        onReadClick = { uiState.book?.let { onReadClick(it.id) } },
         onFinishedToggle = viewModel::onFinishedToggled,
         onRemoveConfirm = viewModel::onRemoveConfirmed,
         onLocateClick = { filePicker.launch(arrayOf("application/epub+zip")) },

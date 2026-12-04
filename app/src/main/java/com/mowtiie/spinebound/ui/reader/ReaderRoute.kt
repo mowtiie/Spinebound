@@ -1,0 +1,137 @@
+package com.mowtiie.spinebound.ui.reader
+
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.fragment.compose.AndroidFragment
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
+import kotlinx.coroutines.delay
+import org.readium.r2.shared.publication.Locator
+
+private const val SETTLE_MILLIS = 300L
+
+@Composable
+fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewModel: ReaderViewModel = hiltViewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    var host by remember { mutableStateOf<ReaderHostFragment?>(null) }
+    val callbacks = remember(viewModel) {
+        object : ReaderHostFragment.Callbacks {
+            override fun onPositionChanged(locator: Locator, byUser: Boolean) =
+                viewModel.onPositionChanged(locator, byUser)
+
+            override fun onPageTapped(x: Float, isRightToLeft: Boolean) = viewModel.onPageTapped(x, isRightToLeft)
+
+            override fun onEndChanged(atEnd: Boolean) = viewModel.onEndChanged(atEnd)
+        }
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.onFileLocated(it.toString()) }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onStop() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(uiState.status) {
+        if (uiState.status == ReaderStatus.GONE) lifecycle.withResumed { onBackClick() }
+    }
+    // AndroidFragment's update block runs only once, so later session or theme changes are passed on here.
+    LaunchedEffect(host, uiState.sessionId, isDark) {
+        val sessionId = uiState.sessionId ?: return@LaunchedEffect
+        host?.show(sessionId, isDark)
+    }
+    LaunchedEffect(host, uiState.command) {
+        val command = uiState.command ?: return@LaunchedEffect
+        if (host?.execute(command) == true) viewModel.onCommandHandled(command.id)
+    }
+    ReaderWindowEffects(
+        isImmersive = uiState.status == ReaderStatus.READING && !uiState.areControlsVisible,
+        keepScreenOn = uiState.status == ReaderStatus.READING && uiState.keepScreenOn
+    )
+    VolumeKeys(uiState.status == ReaderStatus.READING && uiState.volumeKeysTurnPages, viewModel::onVolumeKey)
+
+    ReaderScreen(
+        uiState = uiState,
+        actions = ReaderActions(
+            onBackClick = onBackClick,
+            onContentsClick = viewModel::onContentsClick,
+            onContentsDismiss = viewModel::onContentsDismissed,
+            onChapterSelected = viewModel::onChapterSelected,
+            onSliderMoved = viewModel::onSliderMoved,
+            onSliderReleased = viewModel::onSliderReleased,
+            onJumpBack = viewModel::onJumpBack,
+            onLocateClick = { filePicker.launch(arrayOf("application/epub+zip")) },
+            onLocateResultShown = viewModel::onLocateResultShown
+        ),
+        page = {
+            if (uiState.sessionId != null) {
+                AndroidFragment<ReaderHostFragment>(modifier = Modifier.fillMaxSize()) { fragment ->
+                    fragment.callbacks = callbacks
+                    host = fragment
+                }
+            }
+        },
+        isDarkPage = isDark,
+        modifier = modifier
+    )
+}
+
+// Hides the system bars with the reader controls, and puts everything back on leaving.
+@Composable
+private fun ReaderWindowEffects(isImmersive: Boolean, keepScreenOn: Boolean) {
+    val view = LocalView.current
+    val window = LocalActivity.current?.window ?: return
+    val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
+
+    // A request made while the window is still settling, as just after a rotation, is lost, so it is repeated.
+    // Older Android versions do not reliably report whether the bars are showing, so it cannot be conditional.
+    val isFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(isImmersive, isFocused) {
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (isImmersive) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            delay(SETTLE_MILLIS)
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    DisposableEffect(controller) {
+        onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+    DisposableEffect(view, keepScreenOn) {
+        view.keepScreenOn = keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+@Composable
+private fun VolumeKeys(isEnabled: Boolean, onVolumeKey: (Boolean) -> Unit) {
+    val host = LocalActivity.current as? VolumeKeyHost ?: return
+    val currentOnVolumeKey by rememberUpdatedState(onVolumeKey)
+    DisposableEffect(host, isEnabled) {
+        if (isEnabled) host.volumeKeyHandler = { currentOnVolumeKey(it) }
+        onDispose { host.volumeKeyHandler = null }
+    }
+}

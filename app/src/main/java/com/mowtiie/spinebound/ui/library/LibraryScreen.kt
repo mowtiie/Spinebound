@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.LibraryLayout
@@ -110,8 +111,7 @@ fun LibraryScreen(uiState: LibraryUiState, actions: LibraryActions, modifier: Mo
                 LibraryContent(
                     uiState = uiState,
                     actions = actions,
-                    horizontalMargin = horizontalMargin,
-                    onAddBooksClick = { isAddMenuOpen = true }
+                    horizontalMargin = horizontalMargin
                 )
                 if (uiState.isSelecting) {
                     SelectionToolbar(actions, Modifier.align(Alignment.BottomCenter).padding(16.dp))
@@ -133,30 +133,34 @@ fun LibraryScreen(uiState: LibraryUiState, actions: LibraryActions, modifier: Mo
 }
 
 @Composable
-private fun LibraryContent(
-    uiState: LibraryUiState,
-    actions: LibraryActions,
-    horizontalMargin: Dp,
-    onAddBooksClick: () -> Unit
-) {
+private fun LibraryContent(uiState: LibraryUiState, actions: LibraryActions, horizontalMargin: Dp) {
     Column(Modifier.fillMaxSize()) {
         uiState.importState.progress?.let { ImportIndicator(it, horizontalMargin) }
         if (uiState.isEmpty) {
             EmptyState(
                 illustration = R.drawable.ic_empty_shelf,
                 title = R.string.library_empty_title,
-                actionLabel = R.string.library_empty_add_books,
-                onActionClick = onAddBooksClick,
                 horizontalMargin = horizontalMargin
             )
         } else if (!uiState.isLoading) {
-            LibraryControls(
-                sort = uiState.sort,
-                layout = uiState.layout,
-                onSortSelected = actions.onSortSelected,
-                onLayoutSelected = actions.onLayoutSelected,
-                horizontalMargin = horizontalMargin
-            )
+            val header: @Composable () -> Unit = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (uiState.continueReading.isNotEmpty()) {
+                        ContinueReading(
+                            books = uiState.continueReading,
+                            // Selecting books must not be interrupted by opening one.
+                            onClick = { if (!uiState.isSelecting) actions.onContinueReadingClick(it) },
+                            onShowAllClick = { actions.onSortSelected(BookSort.RECENTLY_READ) }
+                        )
+                    }
+                    LibraryControls(
+                        sort = uiState.sort,
+                        layout = uiState.layout,
+                        onSortSelected = actions.onSortSelected,
+                        onLayoutSelected = actions.onLayoutSelected
+                    )
+                }
+            }
             val onClick: (Long) -> Unit = { id ->
                 if (uiState.isSelecting) actions.onSelectionToggled(id) else actions.onBookClick(id)
             }
@@ -166,7 +170,8 @@ private fun LibraryContent(
                     selectedIds = uiState.selectedIds,
                     horizontalMargin = horizontalMargin,
                     onClick = onClick,
-                    onLongClick = actions.onSelectionToggled
+                    onLongClick = actions.onSelectionToggled,
+                    header = header
                 )
 
                 LibraryLayout.LIST -> BookList(
@@ -174,7 +179,8 @@ private fun LibraryContent(
                     selectedIds = uiState.selectedIds,
                     horizontalMargin = horizontalMargin,
                     onClick = onClick,
-                    onLongClick = actions.onSelectionToggled
+                    onLongClick = actions.onSelectionToggled,
+                    header = header
                 )
             }
         }

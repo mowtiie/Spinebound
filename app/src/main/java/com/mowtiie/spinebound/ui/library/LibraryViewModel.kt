@@ -42,6 +42,7 @@ class LibraryViewModel @Inject constructor(
         LibraryUiState(
             isLoading = false,
             books = sorted,
+            continueReading = books.continueReading(),
             sort = settings.librarySort,
             layout = settings.libraryLayout,
             searchResults = sorted.matching(interaction.query),

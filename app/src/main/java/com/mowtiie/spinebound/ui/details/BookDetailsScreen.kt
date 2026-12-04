@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,6 +68,7 @@ import kotlin.math.roundToInt
 fun BookDetailsScreen(
     uiState: BookDetailsUiState,
     onBackClick: () -> Unit,
+    onReadClick: () -> Unit,
     onFinishedToggle: () -> Unit,
     onRemoveConfirm: () -> Unit,
     onLocateClick: () -> Unit,
@@ -115,6 +118,28 @@ fun BookDetailsScreen(
         ) {
             Header(book, horizontalMargin)
             if (book.isMissing) MissingRow(onLocateClick, horizontalMargin)
+            // A missing file has to be located before it can be read.
+            if (!book.isMissing) {
+                Button(
+                    onClick = onReadClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalMargin)
+                        .heightIn(min = 56.dp)
+                ) {
+                    Text(
+                        stringResource(
+                            if (book.lastOpenedAt ==
+                                null
+                            ) {
+                                R.string.details_start_reading
+                            } else {
+                                R.string.details_continue_reading
+                            }
+                        )
+                    )
+                }
+            }
             FilledTonalButton(onClick = onFinishedToggle) {
                 Text(
                     stringResource(
@@ -277,6 +302,7 @@ private fun BookDetailsScreenPreview() {
         BookDetailsScreen(
             uiState = BookDetailsUiState(isLoading = false, book = PREVIEW_BOOK, location = "Books/middlemarch.epub"),
             onBackClick = {},
+            onReadClick = {},
             onFinishedToggle = {},
             onRemoveConfirm = {},
             onLocateClick = {},

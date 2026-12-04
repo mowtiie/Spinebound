@@ -72,6 +72,23 @@ class BookDaoTest : DatabaseTest() {
     }
 
     @Test
+    fun `updating the position changes nothing else`() = runTest {
+        val id = dao.insert(book())
+        dao.setFinished(listOf(id), true)
+
+        dao.updatePosition(id, locator(0.7f), 0.7f, openedAt = 9)
+
+        val book = checkNotNull(dao.getById(id))
+        assertEquals(locator(0.7f), book.locator)
+        assertEquals(0.7f, book.progression)
+        assertEquals(9L, book.lastOpenedAt)
+        assertEquals(true, book.isFinished)
+
+        dao.markOpened(id, 12)
+        assertEquals(12L, dao.getById(id)?.lastOpenedAt)
+    }
+
+    @Test
     fun `delete removes the book`() = runTest {
         val id = dao.insert(book())
 

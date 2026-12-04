@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -19,6 +20,7 @@ import com.mowtiie.spinebound.ui.components.LocalSharedTransitionScope
 import com.mowtiie.spinebound.ui.components.PlaceholderScreen
 import com.mowtiie.spinebound.ui.details.BookDetailsRoute
 import com.mowtiie.spinebound.ui.library.LibraryRoute
+import com.mowtiie.spinebound.ui.reader.ReaderRoute
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -29,27 +31,33 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                 composable<Library> { entry ->
                     CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
                         LibraryRoute(
-                            onBookClick = { bookId ->
-                                // A second tap during the transition must not open the screen twice.
-                                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                                    navController.navigate(BookDetails(bookId))
-                                }
-                            },
+                            onBookClick = { navController.navigateFrom(entry, BookDetails(it)) },
+                            onContinueReadingClick = { navController.navigateFrom(entry, Reader(it)) },
                             onSettingsClick = dropUnlessResumed { navController.navigate(Settings) }
                         )
                     }
                 }
-                composable<BookDetails> {
+                composable<BookDetails> { entry ->
                     CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
-                        BookDetailsRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })
+                        BookDetailsRoute(
+                            onBackClick = dropUnlessResumed { navController.popBackStack() },
+                            onReadClick = { navController.navigateFrom(entry, Reader(it)) }
+                        )
                     }
                 }
-                placeholder<Reader>(R.string.reader_title, navController)
+                composable<Reader> {
+                    ReaderRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })
+                }
                 placeholder<Settings>(R.string.settings_title, navController)
                 placeholder<WatchedFolders>(R.string.watched_folders_title, navController)
             }
         }
     }
+}
+
+// A second tap during a transition must not open a screen twice.
+private fun NavHostController.navigateFrom(entry: NavBackStackEntry, route: Any) {
+    if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) navigate(route)
 }
 
 private inline fun <reified T : Any> NavGraphBuilder.placeholder(

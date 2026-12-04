@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun LibraryRoute(
     onBookClick: (Long) -> Unit,
+    onContinueReadingClick: (Long) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel()
@@ -27,6 +28,7 @@ fun LibraryRoute(
         uiState = uiState,
         actions = LibraryActions(
             onBookClick = onBookClick,
+            onContinueReadingClick = onContinueReadingClick,
             onSettingsClick = onSettingsClick,
             onAddFilesClick = { filePicker.launch(arrayOf("application/epub+zip")) },
             onAddFolderClick = { folderPicker.launch(null) },

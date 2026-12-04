@@ -15,7 +15,9 @@ import com.mowtiie.spinebound.data.readium.ReadiumMetadataReader
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.DefaultBookRepository
 import com.mowtiie.spinebound.data.repository.DefaultImportRepository
+import com.mowtiie.spinebound.data.repository.DefaultReadingRepository
 import com.mowtiie.spinebound.data.repository.ImportRepository
+import com.mowtiie.spinebound.data.repository.ReadingRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -36,6 +38,9 @@ interface RepositoryModule {
     @Binds
     @Singleton
     fun bindReaderPreferencesRepository(repository: DefaultReaderPreferencesRepository): ReaderPreferencesRepository
+
+    @Binds
+    fun bindReadingRepository(repository: DefaultReadingRepository): ReadingRepository
 
     @Binds
     fun bindImportRepository(repository: DefaultImportRepository): ImportRepository

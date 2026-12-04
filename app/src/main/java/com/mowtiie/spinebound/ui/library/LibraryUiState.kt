@@ -8,6 +8,7 @@ import com.mowtiie.spinebound.domain.model.LibraryLayout
 data class LibraryUiState(
     val isLoading: Boolean = true,
     val books: List<Book> = emptyList(),
+    val continueReading: List<Book> = emptyList(),
     val sort: BookSort = BookSort.RECENTLY_READ,
     val layout: LibraryLayout = LibraryLayout.GRID,
     val searchResults: List<Book> = emptyList(),

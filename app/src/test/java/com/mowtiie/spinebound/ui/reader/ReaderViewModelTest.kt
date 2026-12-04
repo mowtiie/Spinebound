@@ -1,0 +1,272 @@
+package com.mowtiie.spinebound.ui.reader
+
+import androidx.lifecycle.SavedStateHandle
+import com.mowtiie.spinebound.MainDispatcherRule
+import com.mowtiie.spinebound.data.repository.OpenResult
+import com.mowtiie.spinebound.data.repository.RelocateResult
+import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.TocEntry
+import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
+import com.mowtiie.spinebound.fake.FakeBookRepository
+import com.mowtiie.spinebound.fake.FakeReadingRepository
+import com.mowtiie.spinebound.fake.testLocator
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.readium.r2.shared.util.Url
+import org.robolectric.RobolectricTestRunner
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class ReaderViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(dispatcher)
+
+    private val reading = FakeReadingRepository()
+    private val books = FakeBookRepository()
+    private val preferences = FakeAppPreferencesRepository()
+
+    private val contents = listOf(
+        TocEntry("One", 0, testLocator("c0.xhtml")),
+        TocEntry("Two", 0, testLocator("c1.xhtml", 0.5))
+    )
+
+    private fun TestScope.viewModel(settings: AppSettings = AppSettings()): ReaderViewModel {
+        val handle = SavedStateHandle(mapOf(ReaderViewModel.KEY_BOOK_ID to 7L))
+        val viewModel = ReaderViewModel(handle, reading, books, preferences)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        backgroundScope.launch { preferences.emit(settings) }
+        runCurrent()
+        return viewModel
+    }
+
+    private fun TestScope.openViewModel(settings: AppSettings = AppSettings()): ReaderViewModel {
+        reading.result = OpenResult.Opened("session", "Middlemarch", contents, testLocator(progression = 0.2))
+        return viewModel(settings)
+    }
+
+    private fun TestScope.state(viewModel: ReaderViewModel): ReaderUiState {
+        runCurrent()
+        return viewModel.uiState.value
+    }
+
+    @Test
+    fun `opens at the saved position`() = runTest(dispatcher) {
+        val state = state(openViewModel())
+
+        assertEquals(ReaderStatus.READING, state.status)
+        assertEquals("session", state.sessionId)
+        assertEquals(0.2f, state.progression)
+        assertTrue(state.keepScreenOn)
+        assertFalse(state.areControlsVisible)
+    }
+
+    @Test
+    fun `reports missing, unreadable and removed books`() = runTest(dispatcher) {
+        val expected = mapOf(
+            OpenResult.Missing to ReaderStatus.MISSING,
+            OpenResult.Unreadable to ReaderStatus.UNREADABLE,
+            OpenResult.Gone to ReaderStatus.GONE
+        )
+        expected.forEach { (result, status) ->
+            reading.result = result
+            assertEquals(status, state(viewModel()).status)
+        }
+    }
+
+    @Test
+    fun `saves at most once an interval, with the newest position`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onPositionChanged(testLocator(progression = 0.3), byUser = true)
+        advanceTimeBy(600)
+        viewModel.onPositionChanged(testLocator(progression = 0.4), byUser = true)
+        assertTrue(reading.saved.isEmpty())
+        advanceTimeBy(600)
+
+        assertEquals(listOf(testLocator(progression = 0.4)), reading.saved)
+    }
+
+    @Test
+    fun `what the navigator reports by itself is shown but not saved`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onPositionChanged(testLocator(progression = 0.19), byUser = false)
+        advanceTimeBy(2_000)
+        viewModel.onStop()
+
+        assertEquals(0.19f, state(viewModel).progression)
+        assertTrue(reading.saved.isEmpty())
+    }
+
+    @Test
+    fun `saves at once on stop, and closes the book when cleared`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onPositionChanged(testLocator(progression = 0.3), byUser = true)
+
+        viewModel.onStop()
+        assertEquals(1, reading.saved.size)
+        advanceTimeBy(2_000)
+        viewModel.onCleared()
+
+        assertEquals(1, reading.saved.size)
+        assertEquals(listOf("session"), reading.closed)
+    }
+
+    @Test
+    fun `follows the chapter as the position moves`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onPositionChanged(testLocator("c1.xhtml", 0.6, title = "Two"), byUser = true)
+
+        val state = state(viewModel)
+        assertEquals("Two", state.chapterTitle)
+        assertEquals(1, state.currentChapter)
+        assertEquals(0.6f, state.progression)
+    }
+
+    @Test
+    fun `side taps turn pages and the middle toggles controls`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+        val command = state(viewModel).command
+        assertTrue(command is ReaderCommand.NextPage)
+        viewModel.onCommandHandled(checkNotNull(command).id)
+        assertNull(state(viewModel).command)
+
+        viewModel.onPageTapped(0.5f, isRightToLeft = false)
+        assertTrue(state(viewModel).areControlsVisible)
+    }
+
+    @Test
+    fun `tap zones can be turned off, and volume keys still turn`() = runTest(dispatcher) {
+        val viewModel = openViewModel(AppSettings(tapZonesEnabled = false, volumeKeysTurnPages = true))
+
+        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+        assertNull(state(viewModel).command)
+        assertTrue(state(viewModel).areControlsVisible)
+
+        viewModel.onVolumeKey(forward = false)
+        assertTrue(state(viewModel).command is ReaderCommand.PreviousPage)
+        assertTrue(state(viewModel).volumeKeysTurnPages)
+    }
+
+    @Test
+    fun `choosing a chapter goes there and offers the way back`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onContentsClick()
+
+        viewModel.onChapterSelected(contents[1])
+
+        var state = state(viewModel)
+        assertFalse(state.isContentsOpen)
+        assertTrue(state.canJumpBack)
+        assertEquals(contents[1].locator, (state.command as ReaderCommand.GoTo).locator)
+
+        viewModel.onJumpBack()
+        state = state(viewModel)
+        assertFalse(state.canJumpBack)
+        assertEquals(testLocator(progression = 0.2), (state.command as ReaderCommand.GoTo).locator)
+    }
+
+    @Test
+    fun `dragging the slider moves the page and remembers where the drag began`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onSliderMoved(0.6f)
+        runCurrent()
+        viewModel.onPositionChanged(testLocator(progression = 0.6), byUser = true)
+        viewModel.onSliderMoved(0.8f)
+
+        var state = state(viewModel)
+        assertEquals(0.8f, state.sliderProgression)
+        assertEquals(0.8, (state.command as ReaderCommand.GoTo).locator.locations.totalProgression!!, 0.001)
+
+        viewModel.onSliderReleased()
+        viewModel.onJumpBack()
+        state = state(viewModel)
+        assertNull(state.sliderProgression)
+        assertEquals(testLocator(progression = 0.2), (state.command as ReaderCommand.GoTo).locator)
+    }
+
+    @Test
+    fun `marks the book finished once the end has stayed on screen`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onEndChanged(true)
+        advanceTimeBy(500)
+        viewModel.onEndChanged(false)
+        advanceTimeBy(2_000)
+        assertTrue(reading.finished.isEmpty())
+
+        viewModel.onEndChanged(true)
+        advanceTimeBy(1_500)
+        viewModel.onEndChanged(true)
+        advanceTimeBy(1_500)
+        assertEquals(listOf(7L), reading.finished)
+    }
+
+    @Test
+    fun `dragging past the end does not finish the book until released there`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onSliderMoved(1f)
+        viewModel.onEndChanged(true)
+        advanceTimeBy(3_000)
+        assertTrue(reading.finished.isEmpty())
+
+        viewModel.onSliderReleased()
+        advanceTimeBy(1_500)
+        assertEquals(listOf(7L), reading.finished)
+    }
+
+    @Test
+    fun `a jump in a book not read before can still be undone`() = runTest(dispatcher) {
+        reading.result = OpenResult.Opened("session", "Middlemarch", contents, null)
+        val viewModel = viewModel()
+        viewModel.onPositionChanged(testLocator("c0.xhtml"), byUser = false)
+
+        viewModel.onChapterSelected(contents[1])
+
+        assertTrue(state(viewModel).canJumpBack)
+    }
+
+    @Test
+    fun `a file without a contents entry belongs to the chapter before it`() {
+        val order = listOf("c0.xhtml", "c0b.xhtml", "c1.xhtml").map { checkNotNull(Url(it)) }
+
+        assertEquals(0, contents.indexOfChapter(testLocator("c0b.xhtml"), order))
+        assertEquals(1, contents.indexOfChapter(testLocator("c1.xhtml"), order))
+        assertNull(contents.indexOfChapter(testLocator("elsewhere.xhtml"), order))
+    }
+
+    @Test
+    fun `locating a missing file opens it`() = runTest(dispatcher) {
+        reading.result = OpenResult.Missing
+        val viewModel = viewModel()
+
+        books.relocateResult = RelocateResult.FAILED
+        viewModel.onFileLocated("content://wrong")
+        assertEquals(RelocateResult.FAILED, state(viewModel).locateResult)
+        assertEquals(ReaderStatus.MISSING, state(viewModel).status)
+
+        books.relocateResult = RelocateResult.RELOCATED
+        reading.result = OpenResult.Opened("session", "Middlemarch", contents, null)
+        viewModel.onFileLocated("content://right")
+        assertEquals(ReaderStatus.READING, state(viewModel).status)
+    }
+}

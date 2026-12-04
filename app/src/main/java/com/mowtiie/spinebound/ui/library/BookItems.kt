@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -42,6 +43,7 @@ import kotlin.math.roundToInt
 
 // Room under the last item so the floating button or toolbar never covers it.
 private val BOTTOM_CLEARANCE = 96.dp
+private const val HEADER_KEY = "header"
 
 @Composable
 internal fun BookGrid(
@@ -50,7 +52,8 @@ internal fun BookGrid(
     horizontalMargin: Dp,
     onClick: (Long) -> Unit,
     onLongClick: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {}
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 104.dp),
@@ -64,6 +67,7 @@ internal fun BookGrid(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item(key = HEADER_KEY, span = { GridItemSpan(maxLineSpan) }) { header() }
         items(books, key = { it.id }) { book ->
             BookGridItem(
                 book = book,
@@ -114,7 +118,8 @@ internal fun BookList(
     horizontalMargin: Dp,
     onClick: (Long) -> Unit,
     onLongClick: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {}
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -126,6 +131,7 @@ internal fun BookList(
         ),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
     ) {
+        item(key = HEADER_KEY) { header() }
         itemsIndexed(books, key = { _, book -> book.id }) { index, book ->
             ListItem(
                 selected = book.id in selectedIds,

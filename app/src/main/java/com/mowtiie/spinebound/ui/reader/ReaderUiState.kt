@@ -26,6 +26,10 @@ data class ReaderUiState(
     val status: ReaderStatus = ReaderStatus.LOADING,
     val sessionId: String? = null,
     val isFixedLayout: Boolean = false,
+    val isSearchable: Boolean = false,
+    val search: SearchState = SearchState(),
+    // The match just gone to, which is marked on the page for a moment.
+    val highlight: Locator? = null,
     val bookTitle: String = "",
     val chapterTitle: String? = null,
     val progression: Float = 0f,

@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.reader
 
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.domain.model.TocEntry
 
 // The screen's events, grouped so previews can omit them.
@@ -19,6 +20,11 @@ data class ReaderActions(
     val onSettingsDismiss: () -> Unit = {},
     val onDayNightToggle: () -> Unit = {},
     val onNoticeShown: () -> Unit = {},
+    val onSearchClick: () -> Unit = {},
+    val onSearchDismiss: () -> Unit = {},
+    val onSearchQueryChange: (String) -> Unit = {},
+    val onSearchSubmit: () -> Unit = {},
+    val onSearchResultSelect: (SearchHit) -> Unit = {},
     val onBookmarkToggle: () -> Unit = {},
     val onContentsTabSelect: (ContentsTab) -> Unit = {},
     val onBookmarkSelect: (Bookmark) -> Unit = {},

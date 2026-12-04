@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.view.WindowCompat
@@ -73,13 +74,19 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
         val command = uiState.command ?: return@LaunchedEffect
         if (host?.execute(command) == true) viewModel.onCommandHandled(command.id)
     }
+    // Also after a rotation, which brings a new navigator.
+    val highlightColor = MaterialTheme.colorScheme.tertiary.toArgb()
+    LaunchedEffect(host, uiState.highlight, appearance, highlightColor) {
+        host?.highlight(uiState.highlight, highlightColor)
+    }
     ReaderWindowEffects(
-        isImmersive = uiState.status == ReaderStatus.READING && !uiState.areControlsVisible,
+        isImmersive = uiState.status == ReaderStatus.READING && !uiState.areControlsVisible && !uiState.search.isOpen,
         keepScreenOn = uiState.status == ReaderStatus.READING && uiState.keepScreenOn
     )
     // In scroll mode a "page turn" would skip a whole chapter, so the keys keep changing the volume.
     VolumeKeys(
-        isEnabled = uiState.status == ReaderStatus.READING && uiState.volumeKeysTurnPages && !appearance.isScrolling,
+        isEnabled = uiState.status == ReaderStatus.READING && uiState.volumeKeysTurnPages && !appearance.isScrolling &&
+            !uiState.search.isOpen,
         onVolumeKey = viewModel::onVolumeKey
     )
 
@@ -100,6 +107,11 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
             onSettingsDismiss = viewModel::onSettingsDismissed,
             onDayNightToggle = { viewModel.onDayNightToggled(appearance.theme == PageTheme.NIGHT) },
             onNoticeShown = viewModel::onNoticeShown,
+            onSearchClick = viewModel::onSearchClick,
+            onSearchDismiss = viewModel::onSearchDismissed,
+            onSearchQueryChange = viewModel::onSearchQueryChanged,
+            onSearchSubmit = viewModel::onSearchSubmitted,
+            onSearchResultSelect = viewModel::onSearchResultSelected,
             onBookmarkToggle = viewModel::onBookmarkToggled,
             onContentsTabSelect = viewModel::onContentsTabSelected,
             onBookmarkSelect = viewModel::onBookmarkSelected,

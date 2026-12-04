@@ -9,6 +9,7 @@ import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
@@ -18,7 +19,11 @@ import com.mowtiie.spinebound.fake.FakeBookmarkRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReadingRepository
 import com.mowtiie.spinebound.fake.testLocator
+import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -500,6 +505,133 @@ class ReaderViewModelTest {
         val command = state.command
         viewModel.onJumpBack()
         assertEquals(command, state(viewModel).command)
+    }
+
+    private fun hit(file: String, title: String?, progression: Double = 0.0) =
+        SearchHit(testLocator(file, progression, title), "before ", "word", " after")
+
+    @Test
+    fun `search waits for typing to pause and needs two characters unless submitted`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onSearchClick()
+
+        viewModel.onSearchQueryChanged("w")
+        advanceTimeBy(1_000)
+        assertTrue(reading.searches.isEmpty())
+        viewModel.onSearchQueryChanged("wo")
+        advanceTimeBy(300)
+        viewModel.onSearchQueryChanged("wor ")
+        advanceTimeBy(600)
+        assertEquals(listOf("wor"), reading.searches)
+
+        viewModel.onSearchQueryChanged("x")
+        viewModel.onSearchSubmitted()
+        viewModel.onSearchSubmitted()
+        runCurrent()
+        assertEquals(listOf("wor", "x"), reading.searches)
+        assertTrue(state(viewModel).search.isDone)
+    }
+
+    @Test
+    fun `results are grouped by chapter as they arrive, and kept while search is closed`() = runTest(dispatcher) {
+        reading.matches = {
+            flowOf(listOf(hit("c0.xhtml", "One")), listOf(hit("c1.xhtml", null), hit("c1.xhtml", "Two")))
+        }
+        val viewModel = openViewModel()
+        viewModel.onSearchClick()
+        viewModel.onSearchQueryChanged("word")
+        advanceTimeBy(600)
+
+        viewModel.onSearchDismissed()
+        viewModel.onSearchClick()
+
+        val search = state(viewModel).search
+        assertEquals("word", search.query)
+        assertEquals(listOf("One", "Two"), search.groups.map { it.title })
+        assertEquals(3, search.count)
+        assertFalse(search.isSearching)
+    }
+
+    @Test
+    fun `search stops at the limit and stops reading the book`() = runTest(dispatcher) {
+        var batches = 0
+        reading.matches = {
+            flow {
+                repeat(10) {
+                    batches++
+                    emit(List(200) { hit("c0.xhtml", "One") })
+                }
+            }
+        }
+        val viewModel = openViewModel()
+        viewModel.onSearchQueryChanged("word")
+        advanceTimeBy(600)
+
+        val search = state(viewModel).search
+        assertEquals(SEARCH_RESULT_LIMIT, search.count)
+        assertTrue(search.isCapped)
+        assertEquals(3, batches)
+    }
+
+    @Test
+    fun `a new query drops the old results, and a failure can be tried again`() = runTest(dispatcher) {
+        reading.matches = { flow { throw IOException("unreadable") } }
+        val viewModel = openViewModel()
+        viewModel.onSearchQueryChanged("word")
+        advanceTimeBy(600)
+        assertTrue(state(viewModel).search.hasFailed)
+
+        reading.matches = { flowOf(listOf(hit("c0.xhtml", "One"))) }
+        viewModel.onSearchSubmitted()
+        assertEquals(1, state(viewModel).search.count)
+        assertFalse(state(viewModel).search.hasFailed)
+
+        viewModel.onSearchQueryChanged("")
+        assertEquals(0, state(viewModel).search.count)
+        assertFalse(state(viewModel).search.isDone)
+    }
+
+    @Test
+    fun `results of a query that was replaced mid search never appear`() = runTest(dispatcher) {
+        reading.matches = { query ->
+            flow {
+                emit(listOf(hit("c0.xhtml", query)))
+                delay(5_000)
+                emit(listOf(hit("c1.xhtml", query)))
+            }
+        }
+        val viewModel = openViewModel()
+        viewModel.onSearchQueryChanged("old")
+        advanceTimeBy(600)
+
+        viewModel.onSearchQueryChanged("new")
+        advanceTimeBy(10_000)
+
+        assertEquals(listOf("new"), state(viewModel).search.groups.map { it.title })
+        assertEquals(2, state(viewModel).search.count)
+    }
+
+    @Test
+    fun `opening a result goes to it, offers the way back and marks it for a while`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onSearchClick()
+        val found = hit("c1.xhtml", "Two", 0.6)
+
+        viewModel.onSearchResultSelected(found)
+
+        var state = state(viewModel)
+        val command = state.command as ReaderCommand.GoTo
+        assertEquals(found.locator, command.locator)
+        assertFalse(command.toContainingPage)
+        assertEquals(found.locator.href, reading.saved.last().href)
+        assertNull(reading.saved.last().text.highlight)
+        assertFalse(state.search.isOpen)
+        assertTrue(state.canJumpBack)
+        assertEquals(found.locator, state.highlight)
+
+        advanceTimeBy(5_000)
+        state = state(viewModel)
+        assertNull(state.highlight)
     }
 
     @Test

@@ -29,6 +29,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.HyperlinkNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -91,7 +92,11 @@ class ReaderHostFragment : Fragment() {
     // Set once the reader drags the page, follows a link or asks to move, and cleared for each new view.
     private var hasUserMoved = false
     private var settleJob: Job? = null
+
+    // Kept for a navigator created after they were asked for, as after a rotation.
+    private var marks = emptyList<Decoration>()
     private var reportJob: Job? = null
+    private var jumpJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Lets a navigator in the saved state be recreated just long enough to be removed, as it must be
@@ -106,7 +111,11 @@ class ReaderHostFragment : Fragment() {
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
-        DragWatchingLayout(inflater.context) { hasUserMoved = true }.apply {
+        DragWatchingLayout(inflater.context) {
+            hasUserMoved = true
+            // The reader has taken over; a repeated jump must not pull the page back.
+            jumpJob?.cancel()
+        }.apply {
             addView(FragmentContainerView(inflater.context).apply { id = R.id.reader_navigator_container })
         }
 
@@ -124,6 +133,7 @@ class ReaderHostFragment : Fragment() {
         positionJob?.cancel()
         settleJob?.cancel()
         reportJob?.cancel()
+        jumpJob?.cancel()
         observed = null
         super.onDestroyView()
     }
@@ -157,9 +167,36 @@ class ReaderHostFragment : Fragment() {
         sessions.get(id)?.position?.let { settle(current, it) }
     }
 
+    // Readium keeps the neighbouring files loaded, and moves one again as it comes on screen, so a jump into one
+    // lands in the wrong place. Asking again once it is showing puts it right. The position is then reported,
+    // since a jump to something already on screen moves nothing and would leave an estimate saved.
+    private fun repeatJump(current: EpubNavigatorFragment, target: Locator) {
+        jumpJob?.cancel()
+        jumpJob = viewLifecycleOwner.lifecycleScope.launch {
+            repeat(JUMP_REPEATS) {
+                delay(JUMP_INTERVAL_MILLIS)
+                current.go(target, false)
+            }
+            delay(JUMP_INTERVAL_MILLIS)
+            callbacks?.onPositionChanged(current.currentLocator.value, true)
+        }
+    }
+
+    // Marks a found match on the page, or clears the mark when there is none.
+    fun highlight(locator: Locator?, tint: Int) {
+        marks = listOfNotNull(locator?.let { Decoration(SEARCH_GROUP, it, Decoration.Style.Highlight(tint)) })
+        navigator?.let { applyMarks(it) }
+    }
+
+    private fun applyMarks(current: EpubNavigatorFragment) {
+        val wanted = marks
+        lifecycleScope.launch { current.applyDecorations(wanted, SEARCH_GROUP) }
+    }
+
     fun execute(command: ReaderCommand): Boolean {
         val current = navigator ?: return false
         hasUserMoved = true
+        jumpJob?.cancel()
         when (command) {
             is ReaderCommand.GoTo -> if (command.toContainingPage) {
                 // Checked like a restored position. Its saved place is already set, so nothing is lost by not
@@ -169,6 +206,7 @@ class ReaderHostFragment : Fragment() {
                 settle(current, command.locator)
             } else {
                 current.go(command.locator, false)
+                repeatJump(current, command.locator)
             }
 
             is ReaderCommand.NextPage -> current.goForward(true)
@@ -192,6 +230,7 @@ class ReaderHostFragment : Fragment() {
         val current = navigator ?: return
         if (current === observed) return
         observed = current
+        applyMarks(current)
         hasUserMoved = false
         if (current !== listened) {
             listened = current
@@ -372,9 +411,12 @@ class ReaderHostFragment : Fragment() {
         const val SETTLE_INTERVAL_MILLIS = 250L
         const val SETTLE_CHECKS = 24
         const val REPORT_DELAY_MILLIS = 200L
+        const val JUMP_INTERVAL_MILLIS = 500L
+        const val JUMP_REPEATS = 2
         const val SETTLE_MATCHES = 4
         const val KEY_SESSION = "reader_session"
         const val NAVIGATOR_TAG = "epub_navigator"
+        const val SEARCH_GROUP = "search"
 
         // Readium's stylesheet honors a requested column count only from 960dp, or at 576 to 752dp in
         // landscape, which leaves out many phones. These defaults apply at any width.

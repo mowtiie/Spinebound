@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.fake.writeTestEpub
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -86,6 +87,29 @@ class ReadingRepositoryTest : DatabaseTest() {
         val second = repository.open(id) as OpenResult.Opened
         assertEquals(position, second.position)
         assertTrue(database.bookDao().getById(id)!!.progression > 0.5f)
+    }
+
+    @Test
+    fun `finds text a file at a time, with the words around it`() = runTest {
+        val opened = repository.open(addBook()) as OpenResult.Opened
+        assertTrue(opened.isSearchable)
+
+        val batches = repository.search(opened.sessionId, "WORDS TO").toList()
+
+        assertEquals(2, batches.size)
+        assertEquals(200, batches[0].size)
+        val hit = batches[1].first()
+        assertTrue(hit.locator.href.toString().endsWith("c1.xhtml"))
+        assertEquals("words to", hit.match)
+        assertEquals("Some ", hit.before)
+        assertTrue(hit.after.startsWith(" read."))
+        // Longer context is cut between words. The test paragraphs have no space between them.
+        val words = setOf("Some", "words", "to", "read.Some", "read.")
+        val later = batches[1][100]
+        assertTrue(later.before, later.before.trim().split(' ').first() in words)
+        assertTrue(later.after, later.after.trim().split(' ').last() in words)
+        assertEquals(emptyList<Any>(), repository.search(opened.sessionId, "zebra").toList())
+        assertEquals(emptyList<Any>(), repository.search("closed", "words").toList())
     }
 
     @Test

@@ -1,0 +1,243 @@
+package com.mowtiie.spinebound.ui.reader
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.DockedSearchBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.SearchHit
+import kotlinx.coroutines.delay
+
+private const val PROGRESS_DELAY_MILLIS = 200L
+
+// Full screen on compact windows, docked under the app bar on wider ones, like the library's search.
+@Suppress("DEPRECATION")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SearchOverlay(
+    search: SearchState,
+    listState: LazyListState,
+    isDocked: Boolean,
+    actions: ReaderActions,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(onBack = actions.onSearchDismiss)
+    val textFieldState = rememberTextFieldState(search.query)
+    val currentActions by rememberUpdatedState(actions)
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { currentActions.onSearchQueryChange(it) }
+    }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Coming back to earlier results, the keyboard would only cover them.
+    LaunchedEffect(Unit) { if (search.query.isEmpty()) focusRequester.requestFocus() }
+
+    val inputField: @Composable () -> Unit = {
+        SearchBarDefaults.InputField(
+            state = textFieldState,
+            onSearch = {
+                keyboard?.hide()
+                actions.onSearchSubmit()
+            },
+            expanded = true,
+            onExpandedChange = { if (!it) actions.onSearchDismiss() },
+            modifier = Modifier.focusRequester(focusRequester),
+            placeholder = { Text(stringResource(R.string.reader_search)) },
+            leadingIcon = {
+                IconButton(onClick = actions.onSearchDismiss) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.reader_search_close)
+                    )
+                }
+            },
+            trailingIcon = if (textFieldState.text.isEmpty()) {
+                null
+            } else {
+                {
+                    IconButton(onClick = {
+                        textFieldState.clearText()
+                        focusRequester.requestFocus()
+                    }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.reader_search_clear)
+                        )
+                    }
+                }
+            }
+        )
+    }
+    // Full screen, the list reaches the bottom of the window, under the navigation bar or the keyboard.
+    val bottomInset = if (isDocked) {
+        0.dp
+    } else {
+        WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
+    }
+    val content: @Composable () -> Unit = {
+        SearchResults(search, listState, bottomInset, actions.onSearchResultSelect)
+    }
+
+    if (isDocked) {
+        Box(modifier = modifier.fillMaxSize()) {
+            // Tapping outside the docked view dismisses it.
+            Box(Modifier.fillMaxSize().clickable(onClick = actions.onSearchDismiss))
+            DockedSearchBar(
+                inputField = inputField,
+                expanded = true,
+                onExpandedChange = { if (!it) actions.onSearchDismiss() },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    // In landscape the navigation bar can sit beside the content.
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                    )
+                    .padding(horizontal = 24.dp, vertical = 8.dp)
+                    .width(400.dp)
+            ) { content() }
+        }
+    } else {
+        SearchBar(
+            inputField = inputField,
+            expanded = true,
+            onExpandedChange = { if (!it) actions.onSearchDismiss() },
+            modifier = modifier.fillMaxWidth()
+        ) { content() }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SearchResults(
+    search: SearchState,
+    listState: LazyListState,
+    bottomInset: Dp,
+    onSelected: (SearchHit) -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        // A quick search shows nothing, rather than a bar that only flashes.
+        val isSlow by produceState(false, search.isSearching, search.number) {
+            value = false
+            if (!search.isSearching) return@produceState
+            delay(PROGRESS_DELAY_MILLIS)
+            value = true
+        }
+        if (isSlow) LinearProgressIndicator(Modifier.fillMaxWidth())
+        val message = when {
+            search.hasFailed -> stringResource(R.string.reader_search_failed)
+            search.count == 0 -> if (search.isDone) stringResource(R.string.reader_search_no_results) else null
+            search.isCapped -> stringResource(R.string.reader_search_capped, search.count)
+            else -> pluralStringResource(R.plurals.reader_search_count, search.count, search.count)
+        }
+        message?.let {
+            Text(
+                text = it,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
+        ) {
+            search.groups.forEach { group ->
+                group.title?.let { title ->
+                    item {
+                        Text(
+                            text = title,
+                            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                itemsIndexed(group.hits) { index, hit ->
+                    ListItem(
+                        onClick = { onSelected(hit) },
+                        shapes = ListItemDefaults.segmentedShapes(index, group.hits.size),
+                        colors = ListItemDefaults.segmentedColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                    ) {
+                        Snippet(hit)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Snippet(hit: SearchHit) {
+    val marked = SpanStyle(
+        fontWeight = FontWeight.Bold,
+        background = MaterialTheme.colorScheme.tertiaryContainer,
+        color = MaterialTheme.colorScheme.onTertiaryContainer
+    )
+    Text(
+        text = buildAnnotatedString {
+            append(hit.before.trimStart())
+            withStyle(marked) { append(hit.match) }
+            append(hit.after.trimEnd())
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis
+    )
+}

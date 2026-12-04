@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rounded, outlined Material Symbols icons throughout, filled only where something is selected.
 - Bookmarks: mark a page while reading, list them beside the contents, swipe to delete with Undo, and open
   them from Book details.
+- Search inside a book: results by chapter as they are found, with the match marked in the list and on the page.
 - Reading EPUB books page by page, with tap zones, a position slider, the table of contents and a way to jump
   back. Your place is saved, and the books you are reading appear at the top of the library.
 - Books whose files have disappeared are marked as missing and can be located again.

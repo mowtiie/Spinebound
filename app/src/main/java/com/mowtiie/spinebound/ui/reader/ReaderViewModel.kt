@@ -17,10 +17,12 @@ import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.readium.r2.shared.publication.Locator
@@ -38,6 +41,11 @@ private const val SAVE_INTERVAL_MILLIS = 1_000L
 
 // The end has to stay on screen this long, so passing it or a half laid out chapter does not finish the book.
 private const val FINISH_DELAY_MILLIS = 1_000L
+
+// Typing has to pause this long, and a shorter query waits for the keyboard's search button.
+private const val SEARCH_DELAY_MILLIS = 500L
+private const val SEARCH_MIN_LENGTH = 2
+private const val HIGHLIGHT_MILLIS = 4_000L
 
 @HiltViewModel
 class ReaderViewModel @Inject constructor(
@@ -52,6 +60,9 @@ class ReaderViewModel @Inject constructor(
     private val savedState = savedStateHandle
     private var page: ShownPage? = null
     private var bookmarkJob: Job? = null
+    private var searchJob: Job? = null
+    private var searched = ""
+    private var highlightJob: Job? = null
     private val state = MutableStateFlow(ReaderUiState())
     private var settings = AppSettings()
     private var readerSettings = ReaderSettings()
@@ -104,6 +115,7 @@ class ReaderViewModel @Inject constructor(
                             status = ReaderStatus.READING,
                             sessionId = result.sessionId,
                             isFixedLayout = result.isFixedLayout,
+                            isSearchable = result.isSearchable,
                             bookTitle = result.title,
                             contents = result.contents,
                             chapterTitle = result.position?.title ?: chapter?.let { i -> result.contents[i].title },
@@ -323,6 +335,90 @@ class ReaderViewModel @Inject constructor(
     }
 
     fun onContentsDismissed() = state.update { it.copy(isContentsOpen = false) }
+
+    fun onSearchClick() = updateSearch { it.copy(isOpen = true) }
+
+    fun onSearchDismissed() = updateSearch { it.copy(isOpen = false) }
+
+    private fun updateSearch(change: (SearchState) -> SearchState) =
+        state.update { it.copy(search = change(it.search)) }
+
+    fun onSearchQueryChanged(query: String) {
+        if (query == state.value.search.query) return
+        updateSearch { it.copy(query = query) }
+        val wanted = query.trim()
+        if (wanted == searched) return
+        clearResults()
+        if (wanted.length < SEARCH_MIN_LENGTH) return
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DELAY_MILLIS)
+            search(wanted)
+        }
+    }
+
+    fun onSearchSubmitted() {
+        val wanted = state.value.search.query.trim()
+        if (wanted.isEmpty() || wanted == searched) return
+        clearResults()
+        searchJob = viewModelScope.launch { search(wanted) }
+    }
+
+    // Results of another query must not stay on show.
+    private fun clearResults() {
+        searchJob?.cancel()
+        searched = ""
+        updateSearch { SearchState(isOpen = it.isOpen, query = it.query, number = it.number) }
+    }
+
+    private suspend fun search(query: String) {
+        val sessionId = state.value.sessionId ?: return
+        searched = query
+        updateSearch { it.copy(isSearching = true, number = it.number + 1) }
+        val contents = state.value.contents
+        val titleOf = { hit: SearchHit ->
+            hit.locator.title ?: contents.indexOfChapter(hit.locator, readingOrder)?.let { contents[it].title }
+        }
+        try {
+            // Stops reading the book once there are more matches than will be shown.
+            readingRepository.search(sessionId, query)
+                .transformWhile { hits ->
+                    emit(hits)
+                    state.value.search.count < SEARCH_RESULT_LIMIT
+                }
+                .collect { hits ->
+                    updateSearch { current ->
+                        val room = SEARCH_RESULT_LIMIT - current.count
+                        current.copy(
+                            groups = current.groups.adding(hits.take(room), titleOf),
+                            isCapped = current.isCapped || hits.size >= room
+                        )
+                    }
+                }
+            updateSearch { it.copy(isSearching = false, isDone = true) }
+        } catch (_: IOException) {
+            searched = ""
+            updateSearch { it.copy(isSearching = false, hasFailed = true) }
+        }
+    }
+
+    // A plain jump: the navigator finds the matched text itself, so no page check may move it elsewhere.
+    fun onSearchResultSelected(hit: SearchHit) {
+        seekJob?.cancel()
+        rememberJumpOrigin()
+        // Saved at once, so a rotation before the page reports itself does not return to the old place. The
+        // matched text is left out, for the saved position to be an ordinary one.
+        unsaved = hit.locator.copy(text = Locator.Text())
+        save()
+        goTo(hit.locator)
+        highlightJob?.cancel()
+        state.update {
+            it.copy(search = it.search.copy(isOpen = false), highlight = hit.locator, areControlsVisible = false)
+        }
+        highlightJob = viewModelScope.launch {
+            delay(HIGHLIGHT_MILLIS)
+            state.update { it.copy(highlight = null) }
+        }
+    }
 
     fun onChapterSelected(entry: TocEntry) {
         // A seek still pending from the slider must not override this jump.

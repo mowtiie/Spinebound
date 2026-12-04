@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.BottomSheetScaffold
@@ -49,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -180,6 +182,11 @@ private fun Reading(
             if (!uiState.areControlsVisible) FaintProgress(uiState.progression, pageTheme)
             Controls(uiState, actions, pageTheme)
             ContentsSheet(uiState, actions, useSidePanel)
+            // A new search starts at the top; reopening one returns to where it was.
+            val searchListState = rememberSaveable(uiState.search.number, saver = LazyListState.Saver) {
+                LazyListState()
+            }
+            if (uiState.search.isOpen) SearchOverlay(uiState.search, searchListState, useSidePanel, actions)
         }
     }
 }
@@ -258,7 +265,17 @@ private fun BoxScope.Controls(uiState: ReaderUiState, actions: ReaderActions, pa
                     )
                 }
             },
-            actions = { BookmarkToggle(uiState.pageBookmarks.isNotEmpty(), actions.onBookmarkToggle) }
+            actions = {
+                BookmarkToggle(uiState.pageBookmarks.isNotEmpty(), actions.onBookmarkToggle)
+                if (uiState.isSearchable) {
+                    IconButton(onClick = actions.onSearchClick) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_search),
+                            contentDescription = stringResource(R.string.reader_search)
+                        )
+                    }
+                }
+            }
         )
     }
 

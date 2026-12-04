@@ -2,6 +2,9 @@ package com.mowtiie.spinebound.fake
 
 import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.ReadingRepository
+import com.mowtiie.spinebound.domain.model.SearchHit
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
 
@@ -26,6 +29,15 @@ class FakeReadingRepository : ReadingRepository {
 
     override suspend fun locate(sessionId: String, progression: Float): Locator =
         testLocator(progression = progression.toDouble())
+
+    // What each search emits. Replace to fail or to hold results back.
+    var matches: (String) -> Flow<List<SearchHit>> = { flowOf() }
+    val searches = mutableListOf<String>()
+
+    override fun search(sessionId: String, query: String): Flow<List<SearchHit>> {
+        searches += query
+        return matches(query)
+    }
 
     override fun savePosition(bookId: Long, sessionId: String, position: Locator) {
         saved += position

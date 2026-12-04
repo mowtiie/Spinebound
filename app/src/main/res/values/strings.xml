@@ -80,6 +80,16 @@
     <string name="reader_contents">Contents</string>
     <string name="reader_contents_empty">This book has no table of contents</string>
     <string name="reader_contents_close">Close contents</string>
+    <string name="reader_search">Search in book</string>
+    <string name="reader_search_close">Close search</string>
+    <string name="reader_search_clear">Clear search</string>
+    <string name="reader_search_no_results">No results</string>
+    <string name="reader_search_failed">Couldn\'t search this book</string>
+    <string name="reader_search_capped">Showing the first %d results</string>
+    <plurals name="reader_search_count">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
     <string name="reader_bookmarks">Bookmarks</string>
     <string name="reader_bookmark_add">Add bookmark</string>
     <string name="reader_bookmark_remove">Remove bookmark</string>

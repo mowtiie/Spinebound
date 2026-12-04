@@ -148,6 +148,9 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 - Right-to-left and vertical-text books cannot be measured yet: a bookmark shows there only at nearly the same position, so after a layout change the button may not be filled.
 - Bookmarks are listed in reading order with chapter, the first words at the top of the screen, percentage and date. Going to one shows the page that contains it and offers "Jump back".
 - The toolbar opens the sheet on Contents; "Bookmarks" in Book details opens the reader on the Bookmarks tab, and is hidden while the file is missing.
+- Search ignores case and accents. It runs as you type from two characters, or on the keyboard's search button for one; results keep arriving chapter by chapter and stop at 500. The query, results and list place are kept until the reader is left; if Android ends the app in the background, search starts empty.
+- Results are headed by the first contents entry of their file, so a file holding several chapters shows them all under the first.
+- Opening a result goes to the matched text, marks it for a few seconds and offers "Jump back". Fixed-layout books have no search.
 - "Jump back" is offered after a jump for about 10 seconds, longer if Android's accessibility timeout says so.
 - In scroll mode any tap shows or hides the controls, sideways swipes change chapter, and volume keys are left to the system. Fixed-layout books are never scrolled.
 - After rotation the navigator is reopened at the saved position rather than restored, and the shown page is checked against it. Only positions the reader moved to are saved, so rotating cannot creep the position.

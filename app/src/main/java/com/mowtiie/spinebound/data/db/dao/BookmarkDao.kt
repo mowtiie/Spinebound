@@ -18,6 +18,12 @@ interface BookmarkDao {
     @Insert
     suspend fun insert(bookmark: BookmarkEntity): Long
 
+    @Insert
+    suspend fun insertAll(bookmarks: List<BookmarkEntity>)
+
     @Delete
     suspend fun delete(bookmark: BookmarkEntity)
+
+    @Query("DELETE FROM ${BookmarkEntity.TABLE_NAME} WHERE ${BookmarkEntity.COLUMN_ID} IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
 }

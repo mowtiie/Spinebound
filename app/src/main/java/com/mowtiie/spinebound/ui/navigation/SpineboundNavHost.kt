@@ -41,7 +41,10 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                     CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
                         BookDetailsRoute(
                             onBackClick = dropUnlessResumed { navController.popBackStack() },
-                            onReadClick = { navController.navigateFrom(entry, Reader(it)) }
+                            onReadClick = { navController.navigateFrom(entry, Reader(it)) },
+                            onBookmarksClick = {
+                                navController.navigateFrom(entry, Reader(it, openBookmarks = true))
+                            }
                         )
                     }
                 }

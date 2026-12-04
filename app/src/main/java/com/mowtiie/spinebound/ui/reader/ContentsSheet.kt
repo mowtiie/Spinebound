@@ -10,9 +10,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -24,40 +28,104 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.TocEntry
+import kotlin.math.roundToInt
 
-// A bottom sheet that opens at half height on compact windows; a side panel on wider ones.
+// Contents and bookmarks: a bottom sheet that opens at half height on compact windows, a side panel on
+// wider ones.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ContentsSheet(
-    isOpen: Boolean,
-    useSidePanel: Boolean,
-    contents: List<TocEntry>,
-    currentChapter: Int?,
-    onChapterSelected: (TocEntry) -> Unit,
-    onDismiss: () -> Unit
-) {
+internal fun ContentsSheet(uiState: ReaderUiState, actions: ReaderActions, useSidePanel: Boolean) {
     if (useSidePanel) {
-        SidePanel(isOpen, onDismiss) { ContentsList(contents, currentChapter, onChapterSelected) }
-    } else if (isOpen) {
-        ModalBottomSheet(onDismissRequest = onDismiss) {
-            ContentsList(contents, currentChapter, onChapterSelected)
+        SidePanel(uiState.isContentsOpen, actions.onContentsDismiss) {
+            Tabs(uiState, actions)
+            if (uiState.isContentsOpen) {
+                RemovalSnackbar(uiState.removedBookmarks, actions, Modifier.align(Alignment.BottomCenter))
+            }
+        }
+    } else if (uiState.isContentsOpen) {
+        ModalBottomSheet(onDismissRequest = actions.onContentsDismiss) {
+            // How far the sheet's content reaches below what can be seen, as it does while only half open.
+            var hidden by remember { mutableIntStateOf(0) }
+            val navigationBar = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+            val visibleHeight = LocalWindowInfo.current.containerSize.height - navigationBar
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned {
+                        hidden =
+                            (it.positionInWindow().y.roundToInt() + it.size.height - visibleHeight).coerceAtLeast(0)
+                    }
+            ) {
+                Tabs(uiState, actions)
+                RemovalSnackbar(
+                    uiState.removedBookmarks,
+                    actions,
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset { IntOffset(0, -hidden) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Tabs(uiState: ReaderUiState, actions: ReaderActions) {
+    Column(Modifier.fillMaxSize()) {
+        PrimaryTabRow(selectedTabIndex = uiState.contentsTab.ordinal, containerColor = Color.Transparent) {
+            ContentsTab.entries.forEach { tab ->
+                Tab(
+                    selected = tab == uiState.contentsTab,
+                    onClick = { actions.onContentsTabSelect(tab) },
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = {
+                        Text(
+                            stringResource(
+                                when (tab) {
+                                    ContentsTab.CONTENTS -> R.string.reader_contents
+                                    ContentsTab.BOOKMARKS -> R.string.reader_bookmarks
+                                }
+                            )
+                        )
+                    }
+                )
+            }
+        }
+        when (uiState.contentsTab) {
+            ContentsTab.CONTENTS ->
+                ContentsList(uiState.contents, uiState.currentChapter, actions.onChapterSelected)
+
+            ContentsTab.BOOKMARKS ->
+                BookmarksList(uiState.bookmarks, actions.onBookmarkSelect, actions.onBookmarkDelete)
         }
     }
 }
 
 // Material 3 for Compose has no side sheet, so this builds one.
 @Composable
-private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     BackHandler(enabled = isOpen, onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = isOpen, enter = fadeIn(), exit = fadeOut()) {
@@ -86,7 +154,7 @@ private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composab
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = MaterialTheme.shapes.large
             ) {
-                Box(Modifier.safeDrawingPadding()) { content() }
+                Box(Modifier.safeDrawingPadding(), content = content)
             }
         }
     }
@@ -95,11 +163,6 @@ private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composab
 @Composable
 private fun ContentsList(contents: List<TocEntry>, currentChapter: Int?, onChapterSelected: (TocEntry) -> Unit) {
     Column {
-        Text(
-            text = stringResource(R.string.reader_contents),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
-        )
         if (contents.isEmpty()) {
             Text(stringResource(R.string.reader_contents_empty), Modifier.padding(24.dp))
             return@Column

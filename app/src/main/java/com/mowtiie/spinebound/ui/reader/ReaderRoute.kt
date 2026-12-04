@@ -51,6 +51,8 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
             override fun onPageTapped(x: Float, isRightToLeft: Boolean) = viewModel.onPageTapped(x, isRightToLeft)
 
             override fun onEndChanged(atEnd: Boolean) = viewModel.onEndChanged(atEnd)
+
+            override fun onPageShown(page: ShownPage) = viewModel.onPageShown(page)
         }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -97,6 +99,12 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
             onSettingsDismiss = viewModel::onSettingsDismissed,
             onDayNightToggle = { viewModel.onDayNightToggled(appearance.theme == PageTheme.NIGHT) },
             onNoticeShown = viewModel::onNoticeShown,
+            onBookmarkToggle = viewModel::onBookmarkToggled,
+            onContentsTabSelect = viewModel::onContentsTabSelected,
+            onBookmarkSelect = viewModel::onBookmarkSelected,
+            onBookmarkDelete = viewModel::onBookmarkDeleted,
+            onRemovalUndo = viewModel::onRemovalUndone,
+            onRemovalNoticeDismiss = viewModel::onRemovalNoticeDismissed,
             display = DisplayActions(
                 onThemeSelected = viewModel::onThemeSelected,
                 onFontSizeChanged = viewModel::onFontSizeChanged,

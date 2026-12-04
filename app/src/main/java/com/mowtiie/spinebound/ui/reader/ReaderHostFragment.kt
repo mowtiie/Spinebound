@@ -48,6 +48,7 @@ import org.readium.r2.shared.publication.Layout
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.util.AbsoluteUrl
+import org.readium.r2.shared.util.Url
 
 // Hosts Readium's navigator, which can only be created through a FragmentFactory set on its parent. A
 // navigator restored after rotation could come back blank or at the wrong page, so it is discarded and a new
@@ -63,6 +64,8 @@ class ReaderHostFragment : Fragment() {
 
         // atEnd is true while the last page of the book is showing.
         fun onEndChanged(atEnd: Boolean)
+
+        fun onPageShown(page: ShownPage)
     }
 
     @Inject
@@ -88,6 +91,7 @@ class ReaderHostFragment : Fragment() {
     // Set once the reader drags the page, follows a link or asks to move, and cleared for each new view.
     private var hasUserMoved = false
     private var settleJob: Job? = null
+    private var reportJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Lets a navigator in the saved state be recreated just long enough to be removed, as it must be
@@ -119,6 +123,7 @@ class ReaderHostFragment : Fragment() {
     override fun onDestroyView() {
         positionJob?.cancel()
         settleJob?.cancel()
+        reportJob?.cancel()
         observed = null
         super.onDestroyView()
     }
@@ -156,8 +161,18 @@ class ReaderHostFragment : Fragment() {
         val current = navigator ?: return false
         hasUserMoved = true
         when (command) {
-            is ReaderCommand.GoTo -> current.go(command.locator, false)
+            is ReaderCommand.GoTo -> if (command.toContainingPage) {
+                // Checked like a restored position. Its saved place is already set, so nothing is lost by not
+                // counting this as the reader moving.
+                hasUserMoved = false
+                current.go(command.locator, false)
+                settle(current, command.locator)
+            } else {
+                current.go(command.locator, false)
+            }
+
             is ReaderCommand.NextPage -> current.goForward(true)
+
             is ReaderCommand.PreviousPage -> current.goBackward(true)
         }
         return true
@@ -197,6 +212,7 @@ class ReaderHostFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 current.currentLocator.collect { locator ->
                     callbacks?.onPositionChanged(locator, hasUserMoved)
+                    report(current)
                     // Fixed-layout books report no pagination; each of their files is one page.
                     val session = sessions.get(id) ?: return@collect
                     if (!hasUserMoved) return@collect
@@ -225,7 +241,14 @@ class ReaderHostFragment : Fragment() {
             var matches = 0
             repeat(SETTLE_CHECKS) {
                 delay(SETTLE_INTERVAL_MILLIS)
-                if (hasUserMoved || matches >= SETTLE_MATCHES) return@launch
+                if (hasUserMoved) return@launch
+                if (matches >= SETTLE_MATCHES) {
+                    // A reflow can leave the position as it was, so nothing else would report the new page.
+                    report(created)
+                    return@launch
+                }
+                // Until a jump to another file arrives, the measurements are of the file being left.
+                if (created.currentLocator.value.href != target.href) return@repeat
                 val metrics = measure(created) ?: return@repeat
                 if (metrics.shows(progression)) {
                     matches++
@@ -240,17 +263,51 @@ class ReaderHostFragment : Fragment() {
         }
     }
 
+    // Says what is on screen, for the bookmark button. It waits for a page turn to finish moving.
+    private fun report(current: EpubNavigatorFragment) {
+        reportJob?.cancel()
+        reportJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(REPORT_DELAY_MILLIS)
+            val id = sessionId ?: return@launch
+            val session = sessions.get(id) ?: return@launch
+            val href = current.currentLocator.value.href
+            val isFixed = session.publication.metadata.layout == Layout.FIXED
+            val isMeasurable = !isFixed && !isVerticalText(current) &&
+                current.overflow.value.readingProgression != ReadingProgression.RTL
+            val metrics = if (isMeasurable) measure(current) else null
+            val snippet = if (isFixed) null else parseSnippet(evaluate(current, SNIPPET_SCRIPT)) ?: firstText(current)
+            val facing = if (isFixed && appearance.hasTwoPages) facingPage(current, session, href) else null
+            callbacks?.onPageShown(ShownPage(href, metrics, snippet, facing))
+        }
+    }
+
+    private fun facingPage(current: EpubNavigatorFragment, session: ReaderSession, href: Url): Url? {
+        val files = session.publication.readingOrder.map { it.url() }
+        val isRightToLeft = current.overflow.value.readingProgression == ReadingProgression.RTL
+        return facingFixedPage(files.indexOf(href), files.size, isRightToLeft)?.let { files[it] }
+    }
+
+    // Readium's own answer starts at the beginning of the paragraph, which may be pages back.
+    private suspend fun firstText(current: EpubNavigatorFragment): String? {
+        val request = viewLifecycleOwner.lifecycleScope.async { current.firstVisibleElementLocator() }
+        return withTimeoutOrNull(SETTLE_INTERVAL_MILLIS) { request.await() }?.text?.highlight?.let(::tidySnippet)
+    }
+
     // Vertical text scrolls sideways, which the vertical measurements here would read as already at the end.
     private fun isVerticalText(current: EpubNavigatorFragment): Boolean = current.settings.value.verticalText
 
     private suspend fun measure(current: EpubNavigatorFragment): ViewMetrics? {
         val isScrolling = appearance.isScrolling
         val script = if (isScrolling) ScrollMetrics.SCRIPT else PageMetrics.SCRIPT
-        // The call waits for the current page, cannot be cancelled and may never return, so it runs apart
-        // and only its result is waited for.
-        val request = viewLifecycleOwner.lifecycleScope.async { current.evaluateJavascript(script) }
-        val answer = withTimeoutOrNull(SETTLE_INTERVAL_MILLIS) { request.await() }
+        val answer = evaluate(current, script)
         return if (isScrolling) ScrollMetrics.parse(answer) else PageMetrics.parse(answer)
+    }
+
+    // The call waits for the current page, cannot be cancelled and may never return, so it runs apart and
+    // only its result is waited for.
+    private suspend fun evaluate(current: EpubNavigatorFragment, script: String): String? {
+        val request = viewLifecycleOwner.lifecycleScope.async { current.evaluateJavascript(script) }
+        return withTimeoutOrNull(SETTLE_INTERVAL_MILLIS) { request.await() }
     }
 
     private fun isInLastFile(session: ReaderSession, locator: Locator): Boolean =
@@ -314,6 +371,7 @@ class ReaderHostFragment : Fragment() {
     private companion object {
         const val SETTLE_INTERVAL_MILLIS = 250L
         const val SETTLE_CHECKS = 24
+        const val REPORT_DELAY_MILLIS = 200L
         const val SETTLE_MATCHES = 4
         const val KEY_SESSION = "reader_session"
         const val NAVIGATOR_TAG = "epub_navigator"

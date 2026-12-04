@@ -7,10 +7,12 @@ import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.data.repository.BookRepository
+import com.mowtiie.spinebound.data.repository.BookmarkRepository
 import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.ReadingRepository
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -43,9 +45,13 @@ class ReaderViewModel @Inject constructor(
     private val readingRepository: ReadingRepository,
     private val bookRepository: BookRepository,
     appPreferencesRepository: AppPreferencesRepository,
-    private val readerPreferencesRepository: ReaderPreferencesRepository
+    private val readerPreferencesRepository: ReaderPreferencesRepository,
+    private val bookmarkRepository: BookmarkRepository
 ) : ViewModel() {
     private val bookId: Long = checkNotNull(savedStateHandle[KEY_BOOK_ID])
+    private val savedState = savedStateHandle
+    private var page: ShownPage? = null
+    private var bookmarkJob: Job? = null
     private val state = MutableStateFlow(ReaderUiState())
     private var settings = AppSettings()
     private var readerSettings = ReaderSettings()
@@ -78,6 +84,12 @@ class ReaderViewModel @Inject constructor(
 
     init {
         open()
+        viewModelScope.launch {
+            bookmarkRepository.observe(bookId).collect { bookmarks ->
+                state.update { it.copy(bookmarks = bookmarks) }
+                markPage()
+            }
+        }
     }
 
     private fun open() {
@@ -99,6 +111,8 @@ class ReaderViewModel @Inject constructor(
                             currentChapter = chapter
                         )
                     }
+                    markPage()
+                    showRequestedBookmarks()
                 }
 
                 OpenResult.Missing -> state.update { it.copy(status = ReaderStatus.MISSING) }
@@ -113,12 +127,15 @@ class ReaderViewModel @Inject constructor(
     // A navigator re-laying out reports a slightly different spot. Saving that would creep backwards with
     // every rotation, so only places the reader moved to are kept.
     fun onPositionChanged(locator: Locator, byUser: Boolean) {
+        // What was measured was the page before; the report for this one follows.
+        if (locator.href != shown?.href || locator.locations.progression != shown?.locations?.progression) page = null
         shown = locator
         val contents = state.value.contents
         val chapter = contents.indexOfChapter(locator, readingOrder)
         // A file with no contents entry, such as a lone illustration, has no title of its own.
         val title = locator.title ?: chapter?.let { contents[it].title }
         state.update { it.copy(chapterTitle = title, progression = locator.progression(), currentChapter = chapter) }
+        markPage()
         if (!byUser) return
         // Saved with the title, which Book details shows beside the progress.
         unsaved = locator.copy(title = title)
@@ -186,7 +203,73 @@ class ReaderViewModel @Inject constructor(
 
     fun onCommandHandled(id: Long) = state.update { if (it.command?.id == id) it.copy(command = null) else it }
 
-    fun onContentsClick() = state.update { it.copy(isContentsOpen = true) }
+    fun onContentsClick() = state.update { it.copy(isContentsOpen = true, contentsTab = ContentsTab.CONTENTS) }
+
+    fun onContentsTabSelected(tab: ContentsTab) = state.update { it.copy(contentsTab = tab) }
+
+    // Opened from Book details to see the bookmarks, which happens once, not again when the screen comes back.
+    private fun showRequestedBookmarks() {
+        if (savedState.get<Boolean>(KEY_OPEN_BOOKMARKS) != true) return
+        savedState[KEY_OPEN_BOOKMARKS] = false
+        state.update { it.copy(isContentsOpen = true, contentsTab = ContentsTab.BOOKMARKS) }
+    }
+
+    fun onPageShown(shownPage: ShownPage) {
+        page = shownPage
+        markPage()
+    }
+
+    private fun markPage() {
+        val position = shown
+        state.update { current ->
+            val onPage = if (position == null) emptyList() else current.bookmarks.filter { it.isOn(position, page) }
+            current.copy(pageBookmarks = onPage)
+        }
+    }
+
+    fun onBookmarkToggled() {
+        // A second tap before the first is stored must not add the page twice.
+        if (bookmarkJob?.isActive == true) return
+        val marked = state.value.pageBookmarks
+        if (marked.isNotEmpty()) {
+            remove(marked)
+            return
+        }
+        val position = shown ?: return
+        val chapter = state.value.chapterTitle
+        val snippet = page?.takeIf { it.href == position.href }?.snippet
+        bookmarkJob = viewModelScope.launch {
+            bookmarkRepository.add(bookId, position.copy(title = chapter), chapter, snippet)
+        }
+    }
+
+    fun onBookmarkDeleted(bookmark: Bookmark) = remove(listOf(bookmark))
+
+    private fun remove(bookmarks: List<Bookmark>) {
+        // As in the library, a newer removal ends the previous one's chance to be undone.
+        state.update { it.copy(removedBookmarks = bookmarks) }
+        bookmarkJob = viewModelScope.launch { bookmarkRepository.delete(bookmarks) }
+    }
+
+    fun onRemovalUndone() {
+        val removed = state.value.removedBookmarks
+        if (removed.isEmpty()) return
+        state.update { it.copy(removedBookmarks = emptyList()) }
+        viewModelScope.launch { bookmarkRepository.restore(removed) }
+    }
+
+    fun onRemovalNoticeDismissed() = state.update { it.copy(removedBookmarks = emptyList()) }
+
+    // The saved position becomes the bookmark at once, so the page that holds it is what gets restored and
+    // checked, however the book is laid out now.
+    fun onBookmarkSelected(bookmark: Bookmark) {
+        seekJob?.cancel()
+        rememberJumpOrigin()
+        unsaved = bookmark.locator
+        save()
+        goTo(bookmark.locator, toContainingPage = true)
+        state.update { it.copy(isContentsOpen = false) }
+    }
 
     // The controls make way, so the page is visible while it changes.
     fun onSettingsClick() = state.update { it.copy(isSettingsOpen = true, areControlsVisible = false) }
@@ -279,9 +362,9 @@ class ReaderViewModel @Inject constructor(
         state.update { it.copy(canJumpBack = jumpOrigin != null) }
     }
 
-    private fun goTo(locator: Locator) {
+    private fun goTo(locator: Locator, toContainingPage: Boolean = false) {
         val id = ++commandCount
-        state.update { it.copy(command = ReaderCommand.GoTo(id, locator)) }
+        state.update { it.copy(command = ReaderCommand.GoTo(id, locator, toContainingPage)) }
     }
 
     fun onFileLocated(uri: String) {
@@ -308,6 +391,7 @@ class ReaderViewModel @Inject constructor(
     companion object {
         // Must match the property name in the Reader route.
         const val KEY_BOOK_ID = "bookId"
+        const val KEY_OPEN_BOOKMARKS = "openBookmarks"
     }
 }
 

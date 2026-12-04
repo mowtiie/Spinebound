@@ -14,6 +14,7 @@ import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
+import com.mowtiie.spinebound.fake.FakeBookmarkRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReadingRepository
 import com.mowtiie.spinebound.fake.testLocator
@@ -46,15 +47,18 @@ class ReaderViewModelTest {
     private val books = FakeBookRepository()
     private val preferences = FakeAppPreferencesRepository()
     private val readerPreferences = FakeReaderPreferencesRepository()
+    private val bookmarks = FakeBookmarkRepository()
 
     private val contents = listOf(
         TocEntry("One", 0, testLocator("c0.xhtml")),
         TocEntry("Two", 0, testLocator("c1.xhtml", 0.5))
     )
 
-    private fun TestScope.viewModel(settings: AppSettings = AppSettings()): ReaderViewModel {
-        val handle = SavedStateHandle(mapOf(ReaderViewModel.KEY_BOOK_ID to 7L))
-        val viewModel = ReaderViewModel(handle, reading, books, preferences, readerPreferences)
+    private fun TestScope.viewModel(
+        settings: AppSettings = AppSettings(),
+        handle: SavedStateHandle = SavedStateHandle(mapOf(ReaderViewModel.KEY_BOOK_ID to 7L))
+    ): ReaderViewModel {
+        val viewModel = ReaderViewModel(handle, reading, books, preferences, readerPreferences, bookmarks)
         backgroundScope.launch { viewModel.uiState.collect {} }
         backgroundScope.launch { preferences.emit(settings) }
         runCurrent()
@@ -409,5 +413,100 @@ class ReaderViewModelTest {
         reading.result = OpenResult.Opened("session", "Middlemarch", contents, null)
         viewModel.onFileLocated("content://right")
         assertEquals(ReaderStatus.READING, state(viewModel).status)
+    }
+
+    @Test
+    fun `the button adds the page with its chapter and words, then takes it away again`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        val position = testLocator("c1.xhtml", 0.6, "Two")
+        viewModel.onPositionChanged(position, byUser = true)
+        viewModel.onPageShown(ShownPage(position.href, null, "Some words"))
+
+        viewModel.onBookmarkToggled()
+        var state = state(viewModel)
+        val added = state.bookmarks.single()
+        assertEquals("Two", added.chapterTitle)
+        assertEquals("Some words", added.snippet)
+        assertEquals(listOf(added), state.pageBookmarks)
+
+        viewModel.onBookmarkToggled()
+        state = state(viewModel)
+        assertTrue(state.bookmarks.isEmpty())
+        assertTrue(state.pageBookmarks.isEmpty())
+        assertEquals(listOf(added), state.removedBookmarks)
+
+        viewModel.onRemovalUndone()
+        state = state(viewModel)
+        assertEquals(listOf(added), state.pageBookmarks)
+        assertTrue(state.removedBookmarks.isEmpty())
+    }
+
+    @Test
+    fun `two quick taps add one bookmark, and turning the page unmarks the button`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onPositionChanged(testLocator("c0.xhtml", 0.2), byUser = true)
+
+        viewModel.onBookmarkToggled()
+        viewModel.onBookmarkToggled()
+        assertEquals(1, state(viewModel).bookmarks.size)
+
+        viewModel.onPositionChanged(testLocator("c1.xhtml", 0.6), byUser = true)
+        assertTrue(state(viewModel).pageBookmarks.isEmpty())
+    }
+
+    @Test
+    fun `measurements of the page just left do not mark the new one`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        fun at(progression: Double) = testLocator("c0.xhtml").copyWithLocations(progression = progression)
+        viewModel.onPositionChanged(at(0.0), byUser = true)
+        viewModel.onPageShown(ShownPage(at(0.0).href, PageMetrics(page = 0, pageCount = 4), "First page"))
+        viewModel.onBookmarkToggled()
+        assertEquals(1, state(viewModel).pageBookmarks.size)
+
+        viewModel.onPositionChanged(at(0.5), byUser = true)
+
+        assertTrue(state(viewModel).pageBookmarks.isEmpty())
+    }
+
+    @Test
+    fun `going to a bookmark saves it, asks for its page and offers the way back`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        bookmarks.add(7, testLocator("c1.xhtml", 0.6), "Two", null)
+        val bookmark = state(viewModel).bookmarks.single()
+        viewModel.onContentsClick()
+
+        viewModel.onBookmarkSelected(bookmark)
+
+        val state = state(viewModel)
+        val command = state.command as ReaderCommand.GoTo
+        assertEquals(bookmark.locator, command.locator)
+        assertTrue(command.toContainingPage)
+        assertEquals(bookmark.locator, reading.saved.last())
+        assertTrue(state.canJumpBack)
+        assertFalse(state.isContentsOpen)
+    }
+
+    @Test
+    fun `coming from Book details opens the bookmarks once`() = runTest(dispatcher) {
+        val handle = SavedStateHandle(
+            mapOf(ReaderViewModel.KEY_BOOK_ID to 7L, ReaderViewModel.KEY_OPEN_BOOKMARKS to true)
+        )
+        val first = state(viewModel(handle = handle))
+        assertTrue(first.isContentsOpen)
+        assertEquals(ContentsTab.BOOKMARKS, first.contentsTab)
+
+        assertFalse(state(viewModel(handle = handle)).isContentsOpen)
+    }
+
+    @Test
+    fun `the contents button always opens on contents`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onContentsClick()
+        viewModel.onContentsTabSelected(ContentsTab.BOOKMARKS)
+        viewModel.onContentsDismissed()
+
+        viewModel.onContentsClick()
+
+        assertEquals(ContentsTab.CONTENTS, state(viewModel).contentsTab)
     }
 }

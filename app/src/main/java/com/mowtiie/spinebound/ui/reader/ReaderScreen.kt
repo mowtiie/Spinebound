@@ -28,6 +28,7 @@ import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
@@ -175,15 +176,20 @@ private fun Reading(
             ) { page() }
             if (!uiState.areControlsVisible) FaintProgress(uiState.progression, pageTheme)
             Controls(uiState, actions, pageTheme)
-            ContentsSheet(
-                isOpen = uiState.isContentsOpen,
-                useSidePanel = useSidePanel,
-                contents = uiState.contents,
-                currentChapter = uiState.currentChapter,
-                onChapterSelected = actions.onChapterSelected,
-                onDismiss = actions.onContentsDismiss
-            )
+            ContentsSheet(uiState, actions, useSidePanel)
         }
+    }
+}
+
+@Composable
+private fun BookmarkToggle(isMarked: Boolean, onToggle: () -> Unit) {
+    IconToggleButton(checked = isMarked, onCheckedChange = { onToggle() }) {
+        Icon(
+            painter = painterResource(if (isMarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark),
+            contentDescription = stringResource(
+                if (isMarked) R.string.reader_bookmark_remove else R.string.reader_bookmark_add
+            )
+        )
     }
 }
 
@@ -229,7 +235,8 @@ private fun BoxScope.Controls(uiState: ReaderUiState, actions: ReaderActions, pa
                         contentDescription = stringResource(R.string.navigate_back)
                     )
                 }
-            }
+            },
+            actions = { BookmarkToggle(uiState.pageBookmarks.isNotEmpty(), actions.onBookmarkToggle) }
         )
     }
 
@@ -239,6 +246,8 @@ private fun BoxScope.Controls(uiState: ReaderUiState, actions: ReaderActions, pa
             .fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // While the list is open it shows its own.
+        if (!uiState.isContentsOpen) RemovalSnackbar(uiState.removedBookmarks, actions)
         if (uiState.canJumpBack) {
             AssistChip(
                 onClick = actions.onJumpBack,

@@ -11,6 +11,9 @@ sealed interface ViewMetrics {
 
     // What to ask Readium for so that it goes there.
     fun request(progression: Double): Double = progression
+
+    // Whether the spot at this progression is on screen.
+    fun contains(progression: Double): Boolean = shows(progression)
 }
 
 // A paginated resource, scrolled sideways.
@@ -54,6 +57,11 @@ data class ScrollMetrics(val top: Double, val height: Double, val viewport: Doub
         return abs(top - target) <= viewport * POSITION_SLACK
     }
 
+    override fun contains(progression: Double): Boolean {
+        val spot = progression * height
+        return spot >= top - viewport * POSITION_SLACK && spot < top + viewport * (1 - POSITION_SLACK)
+    }
+
     companion object {
         private const val END_SLACK = 2.0
         private const val POSITION_SLACK = 0.05
@@ -78,3 +86,12 @@ private fun numbers(result: String?): List<Double>? =
 // alone and the rest pair up, reported by the left one, so an odd count ends on the second to last.
 fun isLastFixedPage(index: Int, count: Int, hasTwoPages: Boolean): Boolean =
     index >= 0 && (index == count - 1 || (hasTwoPages && count >= 3 && count % 2 == 1 && index == count - 2))
+
+// The file beside the reported one in a fixed-layout spread, or null where it stands alone. Readium reports
+// the left page, which is the earlier one except in right-to-left books.
+fun facingFixedPage(index: Int, count: Int, isRightToLeft: Boolean): Int? {
+    // The first page stands alone, then pages pair up as (1, 2), (3, 4) and so on.
+    val other = if (isRightToLeft) index - 1 else index + 1
+    val first = minOf(index, other)
+    return other.takeIf { index >= 0 && first >= 1 && first % 2 == 1 && maxOf(index, other) < count }
+}

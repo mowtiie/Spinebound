@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Display settings while reading: Auto, Day, Sepia and Night pages, font and size, spacing, margins,
   alignment, scrolling, and two pages in wide landscape. A toolbar button switches between day and night.
 - Rounded, outlined Material Symbols icons throughout, filled only where something is selected.
+- Bookmarks: mark a page while reading, list them beside the contents, swipe to delete with Undo, and open
+  them from Book details.
 - Reading EPUB books page by page, with tap zones, a position slider, the table of contents and a way to jump
   back. Your place is saved, and the books you are reading appear at the top of the library.
 - Books whose files have disappeared are marked as missing and can be located again.

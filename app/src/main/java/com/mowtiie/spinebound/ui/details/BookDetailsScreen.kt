@@ -14,6 +14,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +71,7 @@ fun BookDetailsScreen(
     onBackClick: () -> Unit,
     onReadClick: () -> Unit,
     onFinishedToggle: () -> Unit,
+    onBookmarksClick: () -> Unit,
     onRemoveConfirm: () -> Unit,
     onLocateClick: () -> Unit,
     onLocateResultShown: () -> Unit,
@@ -140,13 +145,7 @@ fun BookDetailsScreen(
                     )
                 }
             }
-            FilledTonalButton(onClick = onFinishedToggle) {
-                Text(
-                    stringResource(
-                        if (book.isFinished) R.string.details_mark_unfinished else R.string.details_mark_finished
-                    )
-                )
-            }
+            SecondaryActions(book, onFinishedToggle, onBookmarksClick)
             book.description?.let { Description(it, horizontalMargin) }
             Details(book, uiState.location)
         }
@@ -293,6 +292,37 @@ private val PREVIEW_BOOK = Book(
     folderId = null
 )
 
+// A standard button group; a button that does not fit moves into its menu.
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SecondaryActions(book: Book, onFinishedToggle: () -> Unit, onBookmarksClick: () -> Unit) {
+    val finishedLabel = stringResource(
+        if (book.isFinished) R.string.details_mark_unfinished else R.string.details_mark_finished
+    )
+    val bookmarksLabel = stringResource(R.string.details_bookmarks)
+    // A missing file has to be located before its bookmarks can be gone to.
+    val actions = listOfNotNull(
+        finishedLabel to onFinishedToggle,
+        (bookmarksLabel to onBookmarksClick).takeUnless { book.isMissing }
+    )
+    ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
+        actions.forEach { (label, onClick) ->
+            customItem(
+                buttonGroupContent = { FilledTonalButton(onClick = onClick) { Text(label) } },
+                menuContent = { menu ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            menu.dismiss()
+                            onClick()
+                        }
+                    )
+                }
+            )
+        }
+    }
+}
+
 @Preview(name = "Light")
 @Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Wide", widthDp = 900, heightDp = 600)
@@ -304,6 +334,7 @@ private fun BookDetailsScreenPreview() {
             onBackClick = {},
             onReadClick = {},
             onFinishedToggle = {},
+            onBookmarksClick = {},
             onRemoveConfirm = {},
             onLocateClick = {},
             onLocateResultShown = {}

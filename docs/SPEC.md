@@ -144,6 +144,10 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 - Changing line spacing or alignment turns publisher styles off, with a notice, because Readium ignores both while they are on.
 - The Day/Night button switches to the opposite of what is showing; Auto and Sepia are chosen in the settings sheet.
 - Two pages are shown in landscape windows at least 600dp wide, phones included.
+- A page is bookmarked when a bookmark's spot is on screen, whatever layout it was made in. The button removes every bookmark on the screen, with Undo; nothing marks the page while the controls are hidden.
+- Right-to-left and vertical-text books cannot be measured yet: a bookmark shows there only at nearly the same position, so after a layout change the button may not be filled.
+- Bookmarks are listed in reading order with chapter, the first words at the top of the screen, percentage and date. Going to one shows the page that contains it and offers "Jump back".
+- The toolbar opens the sheet on Contents; "Bookmarks" in Book details opens the reader on the Bookmarks tab, and is hidden while the file is missing.
 - In scroll mode any tap shows or hides the controls, sideways swipes change chapter, and volume keys are left to the system. Fixed-layout books are never scrolled.
 - After rotation the navigator is reopened at the saved position rather than restored, and the shown page is checked against it. Only positions the reader moved to are saved, so rotating cannot creep the position.
 - The page is padded for the display cutout only; system bars and controls lie over it, so showing them never reflows the text.

@@ -15,6 +15,7 @@ import androidx.lifecycle.withResumed
 fun BookDetailsRoute(
     onBackClick: () -> Unit,
     onReadClick: (Long) -> Unit,
+    onBookmarksClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BookDetailsViewModel = hiltViewModel()
 ) {
@@ -33,6 +34,7 @@ fun BookDetailsRoute(
         onBackClick = onBackClick,
         onReadClick = { uiState.book?.let { onReadClick(it.id) } },
         onFinishedToggle = viewModel::onFinishedToggled,
+        onBookmarksClick = { uiState.book?.let { onBookmarksClick(it.id) } },
         onRemoveConfirm = viewModel::onRemoveConfirmed,
         onLocateClick = { filePicker.launch(arrayOf("application/epub+zip")) },
         onLocateResultShown = viewModel::onLocateResultShown,

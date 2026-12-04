@@ -63,6 +63,7 @@
     <string name="details_progress_chapter">%1$d%% · %2$s</string>
     <string name="details_mark_finished">Mark as finished</string>
     <string name="details_mark_unfinished">Mark as not finished</string>
+    <string name="details_bookmarks">Bookmarks</string>
     <string name="details_more">More</string>
     <string name="details_less">Less</string>
     <string name="details_publisher">Publisher</string>
@@ -79,6 +80,18 @@
     <string name="reader_contents">Contents</string>
     <string name="reader_contents_empty">This book has no table of contents</string>
     <string name="reader_contents_close">Close contents</string>
+    <string name="reader_bookmarks">Bookmarks</string>
+    <string name="reader_bookmark_add">Add bookmark</string>
+    <string name="reader_bookmark_remove">Remove bookmark</string>
+    <string name="reader_bookmark_delete">Delete bookmark</string>
+    <string name="reader_bookmark_untitled">Bookmark</string>
+    <string name="reader_bookmark_details">%1$d%% · %2$s</string>
+    <string name="reader_bookmarks_empty">No bookmarks yet</string>
+    <string name="reader_bookmarks_empty_hint">Tap the bookmark button while reading to add one.</string>
+    <plurals name="reader_bookmarks_removed">
+        <item quantity="one">Bookmark removed</item>
+        <item quantity="other">%d bookmarks removed</item>
+    </plurals>
     <string name="reader_jump_back">Jump back</string>
     <string name="reader_position">Position in book</string>
     <string name="reader_loading">Opening book</string>

@@ -1,17 +1,21 @@
 package com.mowtiie.spinebound.ui.reader
 
 import com.mowtiie.spinebound.data.repository.RelocateResult
+import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.TocEntry
 import org.readium.r2.shared.publication.Locator
 
 enum class ReaderStatus { LOADING, READING, MISSING, UNREADABLE, GONE }
 
+enum class ContentsTab { CONTENTS, BOOKMARKS }
+
 // Something the navigator has to do once. id tells two identical requests apart.
 sealed interface ReaderCommand {
     val id: Long
 
-    data class GoTo(override val id: Long, val locator: Locator) : ReaderCommand
+    // toContainingPage goes to the page holding the spot, which may not be the nearest page start.
+    data class GoTo(override val id: Long, val locator: Locator, val toContainingPage: Boolean = false) : ReaderCommand
 
     data class NextPage(override val id: Long) : ReaderCommand
 
@@ -30,6 +34,12 @@ data class ReaderUiState(
     val contents: List<TocEntry> = emptyList(),
     val currentChapter: Int? = null,
     val isContentsOpen: Boolean = false,
+    val contentsTab: ContentsTab = ContentsTab.CONTENTS,
+    val bookmarks: List<Bookmark> = emptyList(),
+    // The bookmarks on the screen being shown.
+    val pageBookmarks: List<Bookmark> = emptyList(),
+    // Just deleted, and still able to be put back.
+    val removedBookmarks: List<Bookmark> = emptyList(),
     val areControlsVisible: Boolean = false,
     val canJumpBack: Boolean = false,
     val command: ReaderCommand? = null,

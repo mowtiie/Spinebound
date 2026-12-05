@@ -2,9 +2,13 @@ package com.mowtiie.spinebound.ui.details
 
 import android.content.res.Configuration
 import android.text.format.Formatter
-import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,22 +18,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
@@ -42,6 +48,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -49,7 +57,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -60,6 +67,9 @@ import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.CoverBackdrop
+import com.mowtiie.spinebound.ui.components.SettingRow
+import com.mowtiie.spinebound.ui.components.SettingsGroup
 import com.mowtiie.spinebound.ui.components.sharedCover
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -68,6 +78,11 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
+// Wider than this, the cover gets a column of its own. Goes by the screen's width, not the window's, since in a
+// pane beside the library it is much narrower than the window.
+private val TWO_COLUMN_WIDTH = 600.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookDetailsScreen(
     uiState: BookDetailsUiState,
@@ -79,12 +94,15 @@ fun BookDetailsScreen(
     onLocateClick: () -> Unit,
     onLocateResultShown: () -> Unit,
     modifier: Modifier = Modifier,
-    isInPane: Boolean = false
+    isInPane: Boolean = false,
+    // Opened over the book being read, which must not be removed from under the reader. Its bookmarks are
+    // already there too.
+    isOpenedFromReader: Boolean = false
 ) {
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val horizontalMargin = if (isAtLeastMedium) 24.dp else 16.dp
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val margin = if (isAtLeastMedium) 24.dp else 16.dp
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     var isConfirmingRemoval by rememberSaveable { mutableStateOf(false) }
     LocateResultSnackbar(uiState.locateResult, snackbarHostState, onLocateResultShown)
@@ -92,7 +110,7 @@ fun BookDetailsScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
+            TopAppBar(
                 title = { AppBarTitle(stringResource(R.string.details_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
@@ -105,11 +123,13 @@ fun BookDetailsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { isConfirmingRemoval = true }, enabled = uiState.book != null) {
-                        Icon(
-                            painterResource(R.drawable.ic_delete),
-                            contentDescription = stringResource(R.string.details_remove)
-                        )
+                    if (!isOpenedFromReader) {
+                        IconButton(onClick = { isConfirmingRemoval = true }, enabled = uiState.book != null) {
+                            Icon(
+                                painterResource(R.drawable.ic_delete),
+                                contentDescription = stringResource(R.string.details_remove)
+                            )
+                        }
                     }
                 },
                 scrollBehavior = scrollBehavior
@@ -118,42 +138,49 @@ fun BookDetailsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         val book = uiState.book ?: return@Scaffold
-        Column(
-            modifier = Modifier
+        val actions: @Composable () -> Unit = {
+            Actions(book, isOpenedFromReader, onReadClick, onFinishedToggle, onBookmarksClick, onLocateClick)
+        }
+        val about: @Composable () -> Unit = {
+            book.description?.let { Description(it) }
+            Details(book, uiState.location)
+        }
+        BoxWithConstraints(
+            Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Header(book, horizontalMargin)
-            if (book.isMissing) MissingRow(onLocateClick, horizontalMargin)
-            // A missing file has to be located before it can be read.
-            if (!book.isMissing) {
-                Button(
-                    onClick = onReadClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = horizontalMargin)
-                        .heightIn(min = 56.dp)
+            val isTwoColumns = maxWidth >= TWO_COLUMN_WIDTH
+            val scrolling = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+            if (isTwoColumns) {
+                Row(
+                    modifier = scrolling.padding(margin),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    Text(
-                        stringResource(
-                            if (book.lastOpenedAt ==
-                                null
-                            ) {
-                                R.string.details_start_reading
-                            } else {
-                                R.string.details_continue_reading
-                            }
-                        )
-                    )
+                    CoverPanel(book, Modifier.width(240.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Summary(book)
+                        actions()
+                        about()
+                    }
+                }
+            } else {
+                Column(
+                    modifier = scrolling.padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Header(book, margin)
+                    Column(
+                        modifier = Modifier.padding(horizontal = margin),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        actions()
+                        about()
+                    }
                 }
             }
-            SecondaryActions(book, onFinishedToggle, onBookmarksClick)
-            book.description?.let { Description(it, horizontalMargin) }
-            Details(book, uiState.location)
         }
     }
 
@@ -177,25 +204,47 @@ fun BookDetailsScreen(
     }
 }
 
+// The cover beside what it is, over a blurred copy of itself.
 @Composable
-private fun Header(book: Book, horizontalMargin: Dp) {
-    Column(
-        modifier = Modifier
+private fun Header(book: Book, margin: Dp) {
+    Box(
+        Modifier
             .fillMaxWidth()
-            .padding(horizontal = horizontalMargin),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .clipToBounds()
     ) {
-        BookCover(book.title, book.coverPath, Modifier.width(160.dp).sharedCover(book.id))
+        CoverBackdrop(book.coverPath, Modifier.matchParentSize())
+        Row(
+            modifier = Modifier.padding(horizontal = margin, vertical = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BookCover(book.title, book.coverPath, Modifier.width(120.dp).sharedCover(book.id))
+            Summary(book, Modifier.weight(1f))
+        }
+    }
+}
+
+// The wide layout's left column.
+@Composable
+private fun CoverPanel(book: Book, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.clip(MaterialTheme.shapes.extraLarge),
+        contentAlignment = Alignment.Center
+    ) {
+        CoverBackdrop(book.coverPath, Modifier.matchParentSize())
+        BookCover(book.title, book.coverPath, Modifier.padding(24.dp).fillMaxWidth().sharedCover(book.id))
+    }
+}
+
+@Composable
+private fun Summary(book: Book, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = book.title,
             modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center
+            style = MaterialTheme.typography.headlineSmall
         )
-        book.author?.let {
-            Text(it, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        }
+        book.author?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         val percent = (book.progression * 100).roundToInt()
         val chapter = book.locator?.title
         Text(
@@ -207,35 +256,81 @@ private fun Header(book: Book, horizontalMargin: Dp) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        LinearProgressIndicator(progress = {
-            book.progression
-        }, modifier = Modifier.width(160.dp), trackColor = LocalProgressTrack.current)
+        LinearProgressIndicator(
+            progress = { book.progression },
+            modifier = Modifier.fillMaxWidth(),
+            trackColor = LocalProgressTrack.current
+        )
     }
 }
 
 @Composable
-private fun MissingRow(onLocateClick: () -> Unit, horizontalMargin: Dp) {
-    Column(
+private fun ColumnScope.ReadButton(book: Book, onReadClick: () -> Unit) {
+    Button(
+        onClick = onReadClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = horizontalMargin),
+            .heightIn(min = 56.dp)
+    ) {
+        val label = if (book.lastOpenedAt == null) R.string.details_start_reading else R.string.details_continue_reading
+        Text(stringResource(label))
+    }
+}
+
+@Composable
+private fun Actions(
+    book: Book,
+    isOpenedFromReader: Boolean,
+    onReadClick: () -> Unit,
+    onFinishedToggle: () -> Unit,
+    onBookmarksClick: () -> Unit,
+    onLocateClick: () -> Unit
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = MaterialTheme.colorScheme.error)
-        Text(stringResource(R.string.details_missing), color = MaterialTheme.colorScheme.error)
-        TextButton(onClick = onLocateClick) { Text(stringResource(R.string.details_locate)) }
+        // A missing file has to be located before it can be read.
+        if (book.isMissing) MissingCard(onLocateClick) else ReadButton(book, onReadClick)
+        SecondaryActions(book, !isOpenedFromReader, onFinishedToggle, onBookmarksClick)
     }
 }
 
 @Composable
-private fun Description(description: String, horizontalMargin: Dp) {
+private fun MissingCard(onLocateClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.errorContainer,
+        shape = MaterialTheme.shapes.large
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(painterResource(R.drawable.ic_warning), contentDescription = null)
+            Text(stringResource(R.string.details_missing), Modifier.weight(1f))
+            TextButton(
+                onClick = onLocateClick,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
+            ) { Text(stringResource(R.string.details_locate)) }
+        }
+    }
+}
+
+@Composable
+private fun Description(description: String) {
     var isExpanded by rememberSaveable { mutableStateOf(false) }
     var overflows by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalMargin)
-    ) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.details_about),
+            modifier = Modifier.padding(bottom = 8.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary
+        )
         Text(
             text = description,
             maxLines = if (isExpanded) Int.MAX_VALUE else 4,
@@ -250,23 +345,27 @@ private fun Description(description: String, horizontalMargin: Dp) {
     }
 }
 
+// Grouped like the settings, so that each fact reads as one.
 @Composable
 private fun Details(book: Book, location: String) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth()) {
-        book.publisher?.let { DetailRow(R.string.details_publisher, it) }
+    val rows = listOfNotNull(
+        book.publisher?.let { SettingRow.Entry(stringResource(R.string.details_publisher), it) },
         book.language?.let {
-            DetailRow(R.string.details_language, Locale.forLanguageTag(it).displayName.ifEmpty { it })
-        }
-        DetailRow(R.string.details_file_size, Formatter.formatShortFileSize(context, book.fileSize))
-        DetailRow(R.string.details_date_added, DateFormat.getDateInstance().format(Date(book.addedAt)))
-        DetailRow(R.string.details_location, location)
-    }
-}
-
-@Composable
-private fun DetailRow(@StringRes label: Int, value: String) {
-    ListItem(overlineContent = { Text(stringResource(label)) }) { Text(value) }
+            val language = Locale.forLanguageTag(it).displayName.ifEmpty { it }
+            SettingRow.Entry(stringResource(R.string.details_language), language)
+        },
+        SettingRow.Entry(
+            stringResource(R.string.details_file_size),
+            Formatter.formatShortFileSize(context, book.fileSize)
+        ),
+        SettingRow.Entry(
+            stringResource(R.string.details_date_added),
+            DateFormat.getDateInstance().format(Date(book.addedAt))
+        ),
+        SettingRow.Entry(stringResource(R.string.details_location), location)
+    )
+    SettingsGroup(stringResource(R.string.details_section), rows, Modifier.fillMaxWidth())
 }
 
 @Composable
@@ -301,14 +400,19 @@ private val PREVIEW_BOOK = Book(
     progression = 0.42f,
     locator = null,
     isFinished = false,
-    isMissing = true,
+    isMissing = false,
     folderId = null
 )
 
 // A standard button group; a button that does not fit moves into its menu.
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SecondaryActions(book: Book, onFinishedToggle: () -> Unit, onBookmarksClick: () -> Unit) {
+private fun SecondaryActions(
+    book: Book,
+    showsBookmarks: Boolean,
+    onFinishedToggle: () -> Unit,
+    onBookmarksClick: () -> Unit
+) {
     val finishedLabel = stringResource(
         if (book.isFinished) R.string.details_mark_unfinished else R.string.details_mark_finished
     )
@@ -316,7 +420,7 @@ private fun SecondaryActions(book: Book, onFinishedToggle: () -> Unit, onBookmar
     // A missing file has to be located before its bookmarks can be gone to.
     val actions = listOfNotNull(
         finishedLabel to onFinishedToggle,
-        (bookmarksLabel to onBookmarksClick).takeUnless { book.isMissing }
+        (bookmarksLabel to onBookmarksClick).takeIf { showsBookmarks && !book.isMissing }
     )
     ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
         actions.forEach { (label, onClick) ->
@@ -353,4 +457,35 @@ private fun BookDetailsScreenPreview() {
             onLocateResultShown = {}
         )
     }
+}
+
+@Preview(name = "Missing")
+@Composable
+private fun BookDetailsMissingPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        PreviewDetails(PREVIEW_BOOK.copy(isMissing = true))
+    }
+}
+
+@Preview(name = "From the reader")
+@Composable
+private fun BookDetailsFromReaderPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        PreviewDetails(PREVIEW_BOOK.copy(lastOpenedAt = 1), isOpenedFromReader = true)
+    }
+}
+
+@Composable
+private fun PreviewDetails(book: Book, isOpenedFromReader: Boolean = false) {
+    BookDetailsScreen(
+        uiState = BookDetailsUiState(isLoading = false, book = book, location = "Books/middlemarch.epub"),
+        onBackClick = {},
+        onReadClick = {},
+        onFinishedToggle = {},
+        onBookmarksClick = {},
+        onRemoveConfirm = {},
+        onLocateClick = {},
+        onLocateResultShown = {},
+        isOpenedFromReader = isOpenedFromReader
+    )
 }

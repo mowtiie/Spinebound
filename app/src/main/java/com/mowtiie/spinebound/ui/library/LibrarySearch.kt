@@ -2,8 +2,12 @@ package com.mowtiie.spinebound.ui.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,15 +15,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.DockedSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -44,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.searchBottomInset
 
@@ -55,6 +63,9 @@ import com.mowtiie.spinebound.ui.components.searchBottomInset
 internal fun LibrarySearch(
     textFieldState: TextFieldState,
     results: List<Book>,
+    filters: Set<BookStatus>,
+    availableFilters: List<BookStatus>,
+    onFilterToggle: (BookStatus) -> Unit,
     isDocked: Boolean,
     horizontalMargin: Dp,
     onResultClick: (Long) -> Unit,
@@ -96,7 +107,12 @@ internal fun LibrarySearch(
         )
     }
     val bottomInset = searchBottomInset(isDocked)
-    val content: @Composable () -> Unit = { SearchResults(results, bottomInset, onResultClick) }
+    val content: @Composable () -> Unit = {
+        Column {
+            FilterChips(availableFilters, filters, onFilterToggle)
+            SearchResults(results, bottomInset, onResultClick)
+        }
+    }
 
     if (isDocked) {
         Box(modifier = modifier.fillMaxSize()) {
@@ -128,6 +144,39 @@ internal fun LibrarySearch(
             modifier = modifier.fillMaxWidth()
         ) { content() }
     }
+}
+
+@Composable
+private fun FilterChips(available: List<BookStatus>, selected: Set<BookStatus>, onToggle: (BookStatus) -> Unit) {
+    // Scrolls sideways when a large font leaves no room for them all.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        available.forEach { status ->
+            val isSelected = status in selected
+            FilterChip(
+                selected = isSelected,
+                onClick = { onToggle(status) },
+                label = { Text(stringResource(status.label())) },
+                leadingIcon = if (isSelected) {
+                    { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp)) }
+                } else {
+                    null
+                }
+            )
+        }
+    }
+}
+
+private fun BookStatus.label(): Int = when (this) {
+    BookStatus.READING -> R.string.library_filter_reading
+    BookStatus.NOT_STARTED -> R.string.library_filter_not_started
+    BookStatus.FINISHED -> R.string.library_filter_finished
+    BookStatus.MISSING -> R.string.library_filter_missing
 }
 
 @Composable

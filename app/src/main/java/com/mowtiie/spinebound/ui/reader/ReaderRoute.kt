@@ -30,13 +30,19 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import androidx.window.core.layout.WindowSizeClass
+import com.mowtiie.spinebound.ui.components.rememberTouchExploration
 import kotlinx.coroutines.delay
 import org.readium.r2.shared.publication.Locator
 
 private const val SETTLE_MILLIS = 300L
 
 @Composable
-fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewModel: ReaderViewModel = hiltViewModel()) {
+fun ReaderRoute(
+    onBackClick: () -> Unit,
+    onInfoClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: ReaderViewModel = hiltViewModel()
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isAppDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val windowSize = LocalWindowInfo.current.containerSize
@@ -97,6 +103,7 @@ fun ReaderRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
         uiState = uiState,
         actions = ReaderActions(
             onBackClick = onBackClick,
+            onInfoClick = onInfoClick,
             onPageButtonClick = viewModel::onPageButtonClick,
             onContentsClick = viewModel::onContentsClick,
             onContentsDismiss = viewModel::onContentsDismissed,

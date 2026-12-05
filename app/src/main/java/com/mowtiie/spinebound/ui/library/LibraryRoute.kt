@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mowtiie.spinebound.ui.components.rememberTouchExploration
 
 @Composable
 fun LibraryRoute(
@@ -37,6 +38,7 @@ fun LibraryRoute(
             onSortSelected = viewModel::onSortSelected,
             onLayoutSelected = viewModel::onLayoutSelected,
             onQueryChanged = viewModel::onQueryChanged,
+            onSearchFilterToggled = viewModel::onSearchFilterToggled,
             onSelectionToggled = viewModel::onSelectionToggled,
             onSelectionCleared = viewModel::onSelectionCleared,
             onRemoveSelected = viewModel::onRemoveSelected,
@@ -46,6 +48,7 @@ fun LibraryRoute(
             onImportSummaryShown = viewModel::onImportSummaryShown
         ),
         modifier = modifier,
-        opensBeside = opensBeside
+        opensBeside = opensBeside,
+        isScreenReaderOn = rememberTouchExploration()
     )
 }

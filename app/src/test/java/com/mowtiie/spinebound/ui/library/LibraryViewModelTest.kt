@@ -1,8 +1,10 @@
 package com.mowtiie.spinebound.ui.library
 
+import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
+import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.LibraryLayout
@@ -27,6 +29,7 @@ class LibraryViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private val savedState = SavedStateHandle()
     private val books = FakeBookRepository()
     private val imports = FakeImportRepository()
     private val preferences = FakeAppPreferencesRepository()
@@ -35,7 +38,7 @@ class LibraryViewModelTest {
     private val emma = testBook(id = 2, title = "Emma", author = "Jane Austen")
 
     private suspend fun TestScope.loadedViewModel(): LibraryViewModel {
-        val viewModel = LibraryViewModel(books, imports, preferences)
+        val viewModel = LibraryViewModel(savedState, books, imports, preferences)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         preferences.emit(AppSettings())
         books.emit(listOf(dracula, emma))
@@ -44,7 +47,7 @@ class LibraryViewModelTest {
 
     @Test
     fun `is loading, not empty, before the books arrive`() = runTest {
-        val state = LibraryViewModel(books, imports, preferences).uiState.value
+        val state = LibraryViewModel(savedState, books, imports, preferences).uiState.value
 
         assertTrue(state.isLoading)
         assertFalse(state.isEmpty)
@@ -166,5 +169,50 @@ class LibraryViewModelTest {
 
         assertEquals(listOf("files [a, b]", "folder tree", "consume"), imports.calls)
         assertEquals(ImportProgress(1, 2), viewModel.uiState.value.importState.progress)
+    }
+
+    @Test
+    fun `search filters narrow the results, and combine`() = runTest {
+        val viewModel = loadedViewModel()
+        val reading = testBook(id = 3, title = "Walden", lastOpenedAt = 10)
+        val finished = testBook(id = 4, title = "Persuasion", isFinished = true)
+        books.emit(listOf(dracula, reading, finished))
+
+        viewModel.onSearchFilterToggled(BookStatus.READING)
+        assertEquals(listOf(reading), viewModel.uiState.value.searchResults)
+
+        viewModel.onSearchFilterToggled(BookStatus.FINISHED)
+        assertEquals(setOf(reading, finished), viewModel.uiState.value.searchResults.toSet())
+
+        viewModel.onQueryChanged("pers")
+        assertEquals(listOf(finished), viewModel.uiState.value.searchResults)
+
+        viewModel.onSearchFilterToggled(BookStatus.READING)
+        viewModel.onSearchFilterToggled(BookStatus.FINISHED)
+        assertEquals(emptySet<BookStatus>(), viewModel.uiState.value.searchFilters)
+        // Filtering the search leaves the shelf as it was.
+        assertEquals(3, viewModel.uiState.value.books.size)
+    }
+
+    @Test
+    fun `hidden missing books cannot be filtered for`() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.onSearchFilterToggled(BookStatus.MISSING)
+
+        preferences.emit(AppSettings(missingBooksBehavior = MissingBooksBehavior.REMOVE))
+
+        assertFalse(BookStatus.MISSING in viewModel.uiState.value.availableFilters)
+        assertEquals(emptySet<BookStatus>(), viewModel.uiState.value.searchFilters)
+        assertEquals(2, viewModel.uiState.value.searchResults.size)
+    }
+
+    @Test
+    fun `search filters are restored from saved state`() = runTest {
+        loadedViewModel().onSearchFilterToggled(BookStatus.FINISHED)
+
+        // As after the process was ended: a new model over the same saved state.
+        val restored = loadedViewModel()
+
+        assertEquals(setOf(BookStatus.FINISHED), restored.uiState.value.searchFilters)
     }
 }

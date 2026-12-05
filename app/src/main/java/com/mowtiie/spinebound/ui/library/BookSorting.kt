@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.library
 
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookSort
+import com.mowtiie.spinebound.domain.model.BookStatus
 import java.text.Collator
 
 fun List<Book>.sortedFor(sort: BookSort): List<Book> {
@@ -40,3 +41,15 @@ fun List<Book>.matching(query: String): List<Book> {
         it.title.contains(text, ignoreCase = true) || it.author?.contains(text, ignoreCase = true) == true
     }
 }
+
+val Book.status: BookStatus
+    get() = when {
+        isMissing -> BookStatus.MISSING
+        isFinished -> BookStatus.FINISHED
+        lastOpenedAt != null -> BookStatus.READING
+        else -> BookStatus.NOT_STARTED
+    }
+
+// Several statuses widen the choice; none leaves every book.
+fun List<Book>.withStatus(statuses: Set<BookStatus>): List<Book> =
+    if (statuses.isEmpty()) this else filter { it.status in statuses }

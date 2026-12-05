@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.library
 
 import com.mowtiie.spinebound.domain.model.BookSort
+import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.fake.testBook
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -39,5 +40,13 @@ class BookSortingTest {
         assertEquals(listOf(dracula), books.matching("drac"))
         assertEquals(books, books.matching("  "))
         assertEquals(emptyList<Any>(), books.matching("ulysses"))
+    }
+
+    @Test
+    fun `every book has one status, with missing and finished ahead of reading`() {
+        assertEquals(BookStatus.NOT_STARTED, testBook().status)
+        assertEquals(BookStatus.READING, testBook(lastOpenedAt = 1).status)
+        assertEquals(BookStatus.FINISHED, testBook(lastOpenedAt = 1, isFinished = true).status)
+        assertEquals(BookStatus.MISSING, testBook(isFinished = true).copy(isMissing = true).status)
     }
 }

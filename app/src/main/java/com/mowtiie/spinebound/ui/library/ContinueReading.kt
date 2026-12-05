@@ -3,17 +3,14 @@ package com.mowtiie.spinebound.ui.library
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -27,26 +24,14 @@ import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ContinueReading(
-    books: List<Book>,
-    onClick: (Long) -> Unit,
-    onShowAllClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+internal fun ContinueReading(books: List<Book>, onClick: (Long) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.library_continue_reading),
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium
-            )
-            // Carousels on a scrolling page need another way to reach every item.
-            TextButton(onClick = onShowAllClick) { Text(stringResource(R.string.library_show_all)) }
-        }
+        // No "Show all": every one of these is also in the books below, in the same order by default.
+        Text(
+            text = stringResource(R.string.library_continue_reading),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium
+        )
         HorizontalUncontainedCarousel(
             state = rememberCarouselState { books.size },
             itemWidth = 120.dp,

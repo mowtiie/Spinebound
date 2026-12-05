@@ -1,4 +1,4 @@
-package com.mowtiie.spinebound.ui.settings
+package com.mowtiie.spinebound.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

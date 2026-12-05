@@ -39,18 +39,31 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                 }
                 composable<BookDetails> { entry ->
                     CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                        val details = entry.toRoute<BookDetails>()
                         BookDetailsRoute(
-                            bookId = entry.toRoute<BookDetails>().bookId,
+                            bookId = details.bookId,
+                            isOpenedFromReader = details.fromReader,
                             onBackClick = dropUnlessResumed { navController.popBackStack() },
-                            onReadClick = { navController.navigateFrom(entry, Reader(it)) },
+                            onReadClick = {
+                                // The book is already open underneath, so reading means going back to it.
+                                if (details.fromReader) {
+                                    navController.popFrom(entry)
+                                } else {
+                                    navController.navigateFrom(entry, Reader(it))
+                                }
+                            },
                             onBookmarksClick = {
                                 navController.navigateFrom(entry, Reader(it, openBookmarks = true))
                             }
                         )
                     }
                 }
-                composable<Reader> {
-                    ReaderRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })
+                composable<Reader> { entry ->
+                    val bookId = entry.toRoute<Reader>().bookId
+                    ReaderRoute(
+                        onBackClick = dropUnlessResumed { navController.popBackStack() },
+                        onInfoClick = { navController.navigateFrom(entry, BookDetails(bookId, fromReader = true)) }
+                    )
                 }
                 composable<Settings> { entry ->
                     SettingsRoute(
@@ -68,6 +81,10 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
             }
         }
     }
+}
+
+private fun NavHostController.popFrom(entry: NavBackStackEntry) {
+    if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) popBackStack()
 }
 
 // A second tap during a transition must not open a screen twice.

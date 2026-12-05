@@ -18,6 +18,7 @@ import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeBookmarkRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReadingRepository
+import com.mowtiie.spinebound.fake.testBook
 import com.mowtiie.spinebound.fake.testLocator
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -688,5 +689,23 @@ class ReaderViewModelTest {
 
         assertNull(state(viewModel).command)
         assertFalse(state(viewModel).areControlsVisible)
+    }
+
+    @Test
+    fun `reopens the book when its file changes or goes missing while it is being read`() = runTest {
+        val viewModel = openViewModel()
+        books.emit(listOf(testBook(id = 7)))
+        assertEquals(ReaderStatus.READING, state(viewModel).status)
+
+        // Found again somewhere else, from the details over the reader.
+        reading.result = OpenResult.Opened("second", "Middlemarch", contents, null)
+        books.emit(listOf(testBook(id = 7).copy(uri = "content://moved")))
+        assertEquals("second", state(viewModel).sessionId)
+        assertEquals(listOf("session"), reading.closed)
+
+        reading.result = OpenResult.Missing
+        books.emit(listOf(testBook(id = 7).copy(uri = "content://moved", isMissing = true)))
+        assertEquals(ReaderStatus.MISSING, state(viewModel).status)
+        assertEquals(listOf("session", "second"), reading.closed)
     }
 }

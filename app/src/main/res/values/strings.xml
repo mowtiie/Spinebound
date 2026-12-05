@@ -28,8 +28,8 @@
     <string name="library_empty_title">Your shelf is empty</string>
     <string name="library_add_menu">Add books</string>
     <string name="library_add_menu_close">Close menu</string>
-    <string name="library_add_files">Add files</string>
-    <string name="library_add_folder">Add folder</string>
+    <string name="library_add_files">Files</string>
+    <string name="library_add_folder">Folder</string>
     <string name="library_sort_title">Title</string>
     <string name="library_sort_author">Author</string>
     <string name="library_sort_recently_read">Recently read</string>
@@ -78,6 +78,8 @@
     <string name="details_mark_finished">Mark as finished</string>
     <string name="details_mark_unfinished">Mark as not finished</string>
     <string name="details_bookmarks">Bookmarks</string>
+    <string name="details_about">About this book</string>
+    <string name="details_section">Details</string>
     <string name="details_close">Close book details</string>
     <string name="details_more">More</string>
     <string name="details_less">Less</string>
@@ -93,6 +95,7 @@
     <string name="details_locate_failed">Couldn\'t open this book</string>
 
     <string name="reader_contents">Contents</string>
+    <string name="reader_book_info">Book details</string>
     <string name="reader_contents_empty">This book has no table of contents</string>
     <string name="reader_contents_close">Close contents</string>
     <string name="reader_search">Search in book</string>
@@ -159,7 +162,10 @@
 
     <string name="library_continue_reading">Continue reading</string>
     <string name="library_select_book">Select</string>
-    <string name="library_show_all">Show all</string>
+    <string name="library_filter_reading">Reading</string>
+    <string name="library_filter_not_started">Not started</string>
+    <string name="library_filter_finished">Finished</string>
+    <string name="library_filter_missing">Missing</string>
     <string name="details_start_reading">Start reading</string>
     <string name="details_continue_reading">Continue reading</string>
     <string name="settings_title">Settings</string>

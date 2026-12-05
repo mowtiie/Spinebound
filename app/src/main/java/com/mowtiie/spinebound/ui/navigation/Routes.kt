@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 data object Library
 
 @Serializable
-data class BookDetails(val bookId: Long)
+data class BookDetails(val bookId: Long, val fromReader: Boolean = false)
 
 @Serializable
 data class Reader(val bookId: Long, val openBookmarks: Boolean = false)

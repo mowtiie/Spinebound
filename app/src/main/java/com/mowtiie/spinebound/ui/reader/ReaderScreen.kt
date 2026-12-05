@@ -433,6 +433,12 @@ private fun ReaderToolbar(actions: ReaderActions, pageTheme: PageTheme) {
                 contentDescription = stringResource(R.string.reader_contents)
             )
         }
+        IconButton(onClick = actions.onInfoClick) {
+            Icon(
+                painter = painterResource(R.drawable.ic_info),
+                contentDescription = stringResource(R.string.reader_book_info)
+            )
+        }
         val settingsDescription = stringResource(R.string.reader_display_settings)
         IconButton(
             onClick = actions.onSettingsClick,

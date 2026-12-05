@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.library
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,9 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -26,22 +30,24 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -54,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
-import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.LibraryLayout
@@ -63,14 +68,18 @@ import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
-import kotlinx.coroutines.launch
 
+// Movement smaller than this, in pixels, is not taken as scrolling.
+private const val SCROLL_SLOP = 1f
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     uiState: LibraryUiState,
     actions: LibraryActions,
     modifier: Modifier = Modifier,
-    opensBeside: Boolean = false
+    opensBeside: Boolean = false,
+    isScreenReaderOn: Boolean = false
 ) {
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
@@ -79,6 +88,32 @@ fun LibraryScreen(
     var isAddMenuOpen by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val searchText = rememberTextFieldState()
+    // Tints the top bar once the books are scrolled under it.
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    // The add button makes way while the reader moves down the list, and returns on the way back up.
+    var isFabHidden by remember { mutableStateOf(false) }
+    val hidesFabOnScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y < -SCROLL_SLOP) isFabHidden = true
+                if (consumed.y > SCROLL_SLOP) isFabHidden = false
+                return Offset.Zero
+            }
+        }
+    }
+    val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
+    val scrolled: ScrollableState = if (uiState.layout == LibraryLayout.GRID) gridState else listState
+    // A change of layout, width or books can put the list at its top, or leave nothing to scroll, with no
+    // movement to say so. That would strand the button hidden and the bar tinted.
+    LaunchedEffect(scrolled) {
+        snapshotFlow { scrolled.canScrollBackward }.collect { isBelowTop ->
+            if (!isBelowTop) {
+                isFabHidden = false
+                scrollBehavior.state.contentOffset = 0f
+            }
+        }
+    }
 
     LaunchedEffect(searchText) {
         snapshotFlow { searchText.text.toString() }.collect(actions.onQueryChanged)
@@ -89,11 +124,18 @@ fun LibraryScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
+            modifier = Modifier
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .nestedScroll(hidesFabOnScroll),
             topBar = {
                 if (uiState.isSelecting) {
-                    SelectionTopBar(uiState.selectedIds.size, actions.onSelectionCleared)
+                    SelectionTopBar(uiState.selectedIds.size, actions.onSelectionCleared, scrollBehavior)
                 } else {
-                    LibraryTopBar(onSearchClick = { isSearchOpen = true }, onSettingsClick = actions.onSettingsClick)
+                    LibraryTopBar(
+                        onSearchClick = { isSearchOpen = true },
+                        onSettingsClick = actions.onSettingsClick,
+                        scrollBehavior = scrollBehavior
+                    )
                 }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -106,6 +148,8 @@ fun LibraryScreen(
                         onExpandedChange = { isAddMenuOpen = it },
                         onAddFilesClick = actions.onAddFilesClick,
                         onAddFolderClick = actions.onAddFolderClick,
+                        // With a screen reader it stays, since it is the only way to add books.
+                        isButtonVisible = !isFabHidden || isAddMenuOpen || isScreenReaderOn,
                         modifier = Modifier.offset(x = inset, y = inset)
                     )
                 }
@@ -119,7 +163,9 @@ fun LibraryScreen(
                 LibraryContent(
                     uiState = uiState,
                     actions = actions,
-                    horizontalMargin = horizontalMargin
+                    horizontalMargin = horizontalMargin,
+                    gridState = gridState,
+                    listState = listState
                 )
                 if (uiState.isSelecting) {
                     SelectionToolbar(actions, Modifier.align(Alignment.BottomCenter).padding(16.dp))
@@ -131,6 +177,9 @@ fun LibraryScreen(
             LibrarySearch(
                 textFieldState = searchText,
                 results = uiState.searchResults,
+                filters = uiState.searchFilters,
+                availableFilters = uiState.availableFilters,
+                onFilterToggle = actions.onSearchFilterToggled,
                 isDocked = isAtLeastMedium,
                 horizontalMargin = horizontalMargin,
                 onResultClick = {
@@ -145,7 +194,13 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LibraryContent(uiState: LibraryUiState, actions: LibraryActions, horizontalMargin: Dp) {
+private fun LibraryContent(
+    uiState: LibraryUiState,
+    actions: LibraryActions,
+    horizontalMargin: Dp,
+    gridState: LazyGridState,
+    listState: LazyListState
+) {
     Column(Modifier.fillMaxSize()) {
         uiState.importState.progress?.let { ImportIndicator(it, horizontalMargin) }
         if (uiState.isEmpty) {
@@ -155,32 +210,13 @@ private fun LibraryContent(uiState: LibraryUiState, actions: LibraryActions, hor
                 horizontalMargin = horizontalMargin
             )
         } else if (!uiState.isLoading) {
-            val gridState = rememberLazyGridState()
-            val listState = rememberLazyListState()
-            val scope = rememberCoroutineScope()
-            var carouselHeight by remember { mutableIntStateOf(0) }
-            val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
-            // Scrolls the carousel away, so that the books it stood for are what is seen.
-            val showAll = {
-                actions.onSortSelected(BookSort.RECENTLY_READ)
-                scope.launch {
-                    val offset = carouselHeight + gap
-                    when (uiState.layout) {
-                        LibraryLayout.GRID -> gridState.animateScrollToItem(0, offset)
-                        LibraryLayout.LIST -> listState.animateScrollToItem(0, offset)
-                    }
-                }
-                Unit
-            }
             val header: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (uiState.continueReading.isNotEmpty()) {
                         ContinueReading(
                             books = uiState.continueReading,
                             // Selecting books must not be interrupted by opening one.
-                            onClick = { if (!uiState.isSelecting) actions.onContinueReadingClick(it) },
-                            onShowAllClick = showAll,
-                            modifier = Modifier.onSizeChanged { carouselHeight = it.height }
+                            onClick = { if (!uiState.isSelecting) actions.onContinueReadingClick(it) }
                         )
                     }
                     LibraryControls(
@@ -244,9 +280,15 @@ private fun ImportIndicator(progress: ImportProgress, horizontalMargin: Dp) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LibraryTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
+private fun LibraryTopBar(
+    onSearchClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    scrollBehavior: TopAppBarScrollBehavior
+) {
     TopAppBar(
+        scrollBehavior = scrollBehavior,
         title = { AppBarTitle(stringResource(R.string.app_name)) },
         actions = {
             IconButton(onClick = onSearchClick) {
@@ -265,9 +307,11 @@ private fun LibraryTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SelectionTopBar(count: Int, onClose: () -> Unit) {
+private fun SelectionTopBar(count: Int, onClose: () -> Unit, scrollBehavior: TopAppBarScrollBehavior) {
     TopAppBar(
+        scrollBehavior = scrollBehavior,
         title = { AppBarTitle(pluralStringResource(R.plurals.library_selection_count, count, count)) },
         navigationIcon = {
             IconButton(onClick = onClose) {

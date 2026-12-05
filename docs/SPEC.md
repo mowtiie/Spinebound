@@ -31,7 +31,7 @@ Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · 
 ### Icons
 
 - Material Symbols, Rounded style, weight 400, 24dp, added one by one as vector drawables from `google/material-design-icons` (Apache 2.0). There is no icon library dependency.
-- Icons are outlined. The `_filled` variant is only for a selected or on state: the grid/list switch, the alignment buttons, a selected book's mark and the bookmark toggle. Status marks and actions stay outlined.
+- Icons are outlined. The `_filled` variant is only for a selected or on state: the grid/list switch, the alignment buttons, a selected book's mark and the bookmark toggle. The one exception is the Add menu, whose Files and Folder icons are filled. Status marks and actions stay outlined.
 - Where a symbol has no separate filled shape (list, alignment), the button's own highlight shows the selection.
 - `Aa`, `A−` and `A+` in the reader stay text. The launcher icon and empty-shelf artwork are not interface icons.
 
@@ -195,7 +195,11 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - The library has the whole width until a book is picked; details then open beside it, with a close button. A window made narrower shows them as the Book details screen. There is no shared-element transition into the pane.
 - Settings lists its four categories beside the chosen one's settings. Watched folders and License stay full screens.
 - Settings has a small top app bar. In About, Author opens the author's GitHub page, and seven taps on Version show a greeting.
-- "Show all" on Continue reading sorts by Recently read and scrolls the carousel away.
+- Continue reading has no "Show all": every book in it is also in the library below, in the same order under the default sort.
+- The library's top bar takes a tint once content is scrolled under it. The Add button hides while scrolling down and returns on the way up; it stays while a screen reader is on.
+- The Add menu's items are "Files" and "Folder".
+- Library search has status filter chips: Reading, Not started, Finished, Missing. Each book has one status, with missing and then finished taking precedence. Several chips widen the choice; Missing is absent while missing books are hidden.
+- The reader's toolbar has a Book details button. Details opened from there has no Remove or Bookmarks, and its reading button, like Back, returns to the page.
 
 ### Accessibility
 - While a screen reader explores by touch, the reader keeps its controls and system bars shown, lays the page out between them, adds Previous/Next page buttons (Previous/Next chapter when scrolling), ignores tap zones, and saves the places the screen reader scrolls to.

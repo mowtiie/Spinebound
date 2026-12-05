@@ -20,6 +20,7 @@ fun BookDetailsRoute(
     modifier: Modifier = Modifier,
     // Beside the library, where it is closed rather than gone back from.
     isInPane: Boolean = false,
+    isOpenedFromReader: Boolean = false,
     // One for each book, since the pane shows different ones in the same place.
     viewModel: BookDetailsViewModel = hiltViewModel<BookDetailsViewModel, BookDetailsViewModel.Factory>(
         key = "details-$bookId"
@@ -45,6 +46,7 @@ fun BookDetailsRoute(
         onLocateClick = { filePicker.launch(arrayOf("application/epub+zip")) },
         onLocateResultShown = viewModel::onLocateResultShown,
         modifier = modifier,
-        isInPane = isInPane
+        isInPane = isInPane,
+        isOpenedFromReader = isOpenedFromReader
     )
 }

@@ -1,4 +1,4 @@
-package com.mowtiie.spinebound.ui.reader
+package com.mowtiie.spinebound.ui.components
 
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 
 // Whether a screen reader such as TalkBack is exploring by touch, following it being switched on or off.
 @Composable
-internal fun rememberTouchExploration(): Boolean {
+fun rememberTouchExploration(): Boolean {
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
     var isOn by remember(manager) { mutableStateOf(manager.isTouchExplorationEnabled) }

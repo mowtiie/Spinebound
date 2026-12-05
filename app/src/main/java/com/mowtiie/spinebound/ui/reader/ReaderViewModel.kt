@@ -12,6 +12,7 @@ import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.ReadingRepository
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
@@ -78,6 +79,7 @@ class ReaderViewModel @Inject constructor(
     private var seekJob: Job? = null
     private var commandCount = 0L
     private var isFinishReported = false
+    private var knownBook: Book? = null
 
     val uiState: StateFlow<ReaderUiState> = combine(
         state,
@@ -95,12 +97,32 @@ class ReaderViewModel @Inject constructor(
 
     init {
         open()
+        viewModelScope.launch { bookRepository.observeBook(bookId).collect { it?.let(::onBookChanged) } }
         viewModelScope.launch {
             bookmarkRepository.observe(bookId).collect { bookmarks ->
                 state.update { it.copy(bookmarks = bookmarks) }
                 markPage()
             }
         }
+    }
+
+    // Details opened over the reader can find the file again or mark the book unfinished.
+    private fun onBookChanged(book: Book) {
+        val previous = knownBook
+        knownBook = book
+        if (previous == null) return
+        // Finishing it again should count again.
+        if (previous.isFinished && !book.isFinished) isFinishReported = false
+        val isFileChanged = previous.uri != book.uri || (book.isMissing && !previous.isMissing)
+        if (isFileChanged && state.value.status == ReaderStatus.READING) reopen()
+    }
+
+    // Opening checks the file again, and says so if it is not there.
+    private fun reopen() {
+        save()
+        state.value.sessionId?.let { readingRepository.close(it) }
+        state.update { it.copy(status = ReaderStatus.LOADING, sessionId = null) }
+        open()
     }
 
     private fun open() {

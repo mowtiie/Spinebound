@@ -116,7 +116,7 @@ private fun FilterSheetContent(
 }
 
 @Composable
-private fun OptionChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
+internal fun OptionChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = isSelected,
         onClick = onClick,
@@ -207,6 +207,14 @@ private val LayoutOptions = listOf(
         R.string.library_layout_details
     )
 )
+
+@StringRes
+internal fun BookStatus.label(): Int = when (this) {
+    BookStatus.READING -> R.string.library_filter_reading
+    BookStatus.NOT_STARTED -> R.string.library_filter_not_started
+    BookStatus.FINISHED -> R.string.library_filter_finished
+    BookStatus.MISSING -> R.string.library_filter_missing
+}
 
 @StringRes
 internal fun BookSort.label(): Int = when (this) {

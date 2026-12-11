@@ -38,7 +38,7 @@ fun LibraryRoute(
             onFilterToggled = viewModel::onFilterToggled,
             onFiltersCleared = viewModel::onFiltersCleared,
             onQueryChanged = viewModel::onQueryChanged,
-            onSearchFilterToggled = viewModel::onSearchFilterToggled,
+            onSearchFieldToggled = viewModel::onSearchFieldToggled,
             onSelectionToggled = viewModel::onSelectionToggled,
             onSelectionCleared = viewModel::onSelectionCleared,
             onRemoveSelected = viewModel::onRemoveSelected,

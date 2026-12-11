@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.SearchField
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,15 +38,15 @@ class LibraryViewModel @Inject constructor(
     private val interaction = MutableStateFlow(Interaction())
 
     // Kept with the screen's saved state, so that they outlast the process as the search text does.
-    private val filterNames = savedState.getStateFlow(KEY_FILTERS, emptyList<String>())
+    private val fieldNames = savedState.getStateFlow(KEY_SEARCH_FIELDS, emptyList<String>())
 
     val uiState: StateFlow<LibraryUiState> = combine(
         bookRepository.observeBooks(),
         appPreferencesRepository.settings,
         interaction,
         importRepository.state,
-        filterNames
-    ) { all, settings, interaction, importState, filterNames ->
+        fieldNames
+    ) { all, settings, interaction, importState, fieldNames ->
         // Hidden books keep their records, and are back as soon as their files are.
         val books = if (settings.missingBooksBehavior == MissingBooksBehavior.REMOVE) {
             all.filterNot { it.isMissing }
@@ -57,7 +58,7 @@ class LibraryViewModel @Inject constructor(
         val availableFilters = BookStatus.entries.filterNot {
             it == BookStatus.MISSING && settings.missingBooksBehavior == MissingBooksBehavior.REMOVE
         }
-        val filters = availableFilters.filter { it.name in filterNames }.toSet()
+        val fields = SearchField.entries.filter { it.name in fieldNames }.toSet()
         val libraryFilters = settings.libraryFilters.intersect(availableFilters.toSet())
         val shown = sorted.withStatus(libraryFilters)
         LibraryUiState(
@@ -67,8 +68,16 @@ class LibraryViewModel @Inject constructor(
             libraryFilters = libraryFilters,
             sort = settings.librarySort,
             layout = settings.libraryLayout,
-            searchResults = sorted.matching(interaction.query).withStatus(filters),
-            searchFilters = filters,
+            // Nothing is looked for, or listed, until there is something to look for.
+            searchResults = if (interaction.query.isBlank()) {
+                emptyList()
+            } else {
+                sorted.matching(
+                    interaction.query,
+                    fields
+                )
+            },
+            searchFields = fields,
             availableFilters = availableFilters,
             // Only books on the shelf can stay selected, so a filter change never acts on hidden ones.
             selectedIds = interaction.selectedIds.intersect(shown.map { it.id }.toSet()),
@@ -95,9 +104,9 @@ class LibraryViewModel @Inject constructor(
 
     fun onQueryChanged(query: String) = interaction.update { it.copy(query = query) }
 
-    fun onSearchFilterToggled(status: BookStatus) {
-        val names = filterNames.value
-        savedState[KEY_FILTERS] = ArrayList(if (status.name in names) names - status.name else names + status.name)
+    fun onSearchFieldToggled(field: SearchField) {
+        val names = fieldNames.value
+        savedState[KEY_SEARCH_FIELDS] = ArrayList(if (field.name in names) names - field.name else names + field.name)
     }
 
     fun onSelectionToggled(id: Long) = interaction.update {
@@ -145,6 +154,6 @@ class LibraryViewModel @Inject constructor(
     }
 
     private companion object {
-        const val KEY_FILTERS = "search_filters"
+        const val KEY_SEARCH_FIELDS = "search_fields"
     }
 }

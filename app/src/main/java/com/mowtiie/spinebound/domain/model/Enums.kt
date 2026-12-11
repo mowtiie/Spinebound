@@ -14,6 +14,9 @@ enum class LibraryLayout {
     val isGrid: Boolean get() = this == GRID || this == COVERS
 }
 
+// The parts of a book the library search can look in.
+enum class SearchField { TITLE, AUTHOR, PUBLISHER, LANGUAGE, DESCRIPTION }
+
 enum class ReaderTheme { AUTO, DAY, SEPIA, NIGHT }
 
 enum class ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }

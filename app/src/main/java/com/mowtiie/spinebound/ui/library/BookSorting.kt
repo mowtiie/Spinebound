@@ -3,7 +3,9 @@ package com.mowtiie.spinebound.ui.library
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.SearchField
 import java.text.Collator
+import java.util.Locale
 
 fun List<Book>.sortedFor(sort: BookSort): List<Book> {
     // Locale-aware and case-insensitive, so accented titles sort where readers expect them.
@@ -28,12 +30,27 @@ fun List<Book>.sortedFor(sort: BookSort): List<Book> {
     }
 }
 
-fun List<Book>.matching(query: String): List<Book> {
+// With no field chosen the text is looked for in the title and the author.
+fun List<Book>.matching(query: String, fields: Set<SearchField> = emptySet()): List<Book> {
     val text = query.trim()
     if (text.isEmpty()) return this
-    return filter {
-        it.title.contains(text, ignoreCase = true) || it.author?.contains(text, ignoreCase = true) == true
-    }
+    val searched = fields.ifEmpty { DEFAULT_SEARCH_FIELDS }
+    return filter { book -> searched.any { book.fieldText(it).contains(text, ignoreCase = true) } }
+}
+
+private val DEFAULT_SEARCH_FIELDS = setOf(SearchField.TITLE, SearchField.AUTHOR)
+
+private fun Book.fieldText(field: SearchField): String = when (field) {
+    SearchField.TITLE -> title
+
+    SearchField.AUTHOR -> author.orEmpty()
+
+    SearchField.PUBLISHER -> publisher.orEmpty()
+
+    // Both the code and the name, so "en" and "english" find the same books.
+    SearchField.LANGUAGE -> language?.let { "$it ${Locale.forLanguageTag(it).displayName}" }.orEmpty()
+
+    SearchField.DESCRIPTION -> description.orEmpty()
 }
 
 val Book.status: BookStatus

@@ -2,7 +2,9 @@ package com.mowtiie.spinebound.ui.library
 
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.SearchField
 import com.mowtiie.spinebound.fake.testBook
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,6 +28,27 @@ class BookSortingTest {
         assertEquals(listOf(dracula), books.matching("drac"))
         assertEquals(books, books.matching("  "))
         assertEquals(emptyList<Any>(), books.matching("ulysses"))
+    }
+
+    @Test
+    fun `matches the chosen fields, and language by code or name`() {
+        val walden = testBook(
+            id = 4,
+            title = "Walden",
+            publisher = "Ticknor and Fields",
+            language = "de",
+            description = "Two years in the woods"
+        )
+        val all = books + walden
+
+        assertEquals(listOf(walden), all.matching("ticknor", setOf(SearchField.PUBLISHER)))
+        assertEquals(emptyList<Any>(), all.matching("ticknor"))
+        assertEquals(listOf(walden), all.matching("woods", setOf(SearchField.DESCRIPTION)))
+        assertEquals(listOf(walden), all.matching("de", setOf(SearchField.LANGUAGE)))
+        assertEquals(
+            listOf(walden),
+            all.matching(Locale.forLanguageTag("de").displayName, setOf(SearchField.LANGUAGE))
+        )
     }
 
     @Test

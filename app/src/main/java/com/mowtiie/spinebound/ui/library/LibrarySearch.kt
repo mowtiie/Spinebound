@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.library
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -47,11 +48,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
-import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.SearchField
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.searchBottomInset
@@ -64,9 +66,8 @@ import com.mowtiie.spinebound.ui.components.searchBottomInset
 internal fun LibrarySearch(
     textFieldState: TextFieldState,
     results: List<Book>,
-    filters: Set<BookStatus>,
-    availableFilters: List<BookStatus>,
-    onFilterToggle: (BookStatus) -> Unit,
+    fields: Set<SearchField>,
+    onFieldToggle: (SearchField) -> Unit,
     isDocked: Boolean,
     horizontalMargin: Dp,
     onResultClick: (Long) -> Unit,
@@ -106,8 +107,13 @@ internal fun LibrarySearch(
     val bottomInset = searchBottomInset(isDocked)
     val content: @Composable () -> Unit = {
         Column {
-            FilterChips(availableFilters, filters, onFilterToggle)
-            SearchResults(results, bottomInset, onResultClick)
+            FieldChips(fields, onFieldToggle)
+            // Nothing is listed until something is typed.
+            if (textFieldState.text.isBlank()) {
+                SearchHint()
+            } else {
+                SearchResults(results, bottomInset, onResultClick)
+            }
         }
     }
 
@@ -144,7 +150,7 @@ internal fun LibrarySearch(
 }
 
 @Composable
-private fun FilterChips(available: List<BookStatus>, selected: Set<BookStatus>, onToggle: (BookStatus) -> Unit) {
+private fun FieldChips(selected: Set<SearchField>, onToggle: (SearchField) -> Unit) {
     // Scrolls sideways when a large font leaves no room for them all.
     Row(
         modifier = Modifier
@@ -153,27 +159,46 @@ private fun FilterChips(available: List<BookStatus>, selected: Set<BookStatus>, 
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        available.forEach { status ->
-            val isSelected = status in selected
-            FilterChip(
-                selected = isSelected,
-                onClick = { onToggle(status) },
-                label = { Text(stringResource(status.label())) },
-                leadingIcon = if (isSelected) {
-                    { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp)) }
-                } else {
-                    null
-                }
-            )
+        SearchField.entries.forEach { field ->
+            OptionChip(stringResource(field.label()), field in selected) { onToggle(field) }
         }
     }
 }
 
-internal fun BookStatus.label(): Int = when (this) {
-    BookStatus.READING -> R.string.library_filter_reading
-    BookStatus.NOT_STARTED -> R.string.library_filter_not_started
-    BookStatus.FINISHED -> R.string.library_filter_finished
-    BookStatus.MISSING -> R.string.library_filter_missing
+@Composable
+private fun SearchHint() {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_search),
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = stringResource(R.string.library_search_empty_title),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = stringResource(R.string.library_search_empty_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@StringRes
+private fun SearchField.label(): Int = when (this) {
+    SearchField.TITLE -> R.string.library_search_field_title
+    SearchField.AUTHOR -> R.string.library_search_field_author
+    SearchField.PUBLISHER -> R.string.library_search_field_publisher
+    SearchField.LANGUAGE -> R.string.library_search_field_language
+    SearchField.DESCRIPTION -> R.string.library_search_field_description
 }
 
 @Composable

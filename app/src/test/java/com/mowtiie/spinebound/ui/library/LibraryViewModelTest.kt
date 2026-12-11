@@ -9,6 +9,7 @@ import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.SearchField
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeImportRepository
@@ -179,48 +180,47 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun `search filters narrow the results, and combine`() = runTest {
+    fun `nothing is searched until there is a query`() = runTest {
         val viewModel = loadedViewModel()
-        val reading = testBook(id = 3, title = "Walden", lastOpenedAt = 10)
-        val finished = testBook(id = 4, title = "Persuasion", isFinished = true)
-        books.emit(listOf(dracula, reading, finished))
 
-        viewModel.onSearchFilterToggled(BookStatus.READING)
-        assertEquals(listOf(reading), viewModel.uiState.value.searchResults)
+        assertTrue(viewModel.uiState.value.searchResults.isEmpty())
+        viewModel.onQueryChanged("   ")
+        assertTrue(viewModel.uiState.value.searchResults.isEmpty())
+    }
 
-        viewModel.onSearchFilterToggled(BookStatus.FINISHED)
-        assertEquals(setOf(reading, finished), viewModel.uiState.value.searchResults.toSet())
+    @Test
+    fun `search looks in the title and author unless fields are chosen`() = runTest {
+        val viewModel = loadedViewModel()
+        val walden = testBook(id = 3, title = "Walden", publisher = "Ticknor", language = "en")
+        books.emit(listOf(dracula, emma, walden))
 
-        viewModel.onQueryChanged("pers")
-        assertEquals(listOf(finished), viewModel.uiState.value.searchResults)
+        viewModel.onQueryChanged("ticknor")
+        assertTrue(viewModel.uiState.value.searchResults.isEmpty())
 
-        viewModel.onSearchFilterToggled(BookStatus.READING)
-        viewModel.onSearchFilterToggled(BookStatus.FINISHED)
-        assertEquals(emptySet<BookStatus>(), viewModel.uiState.value.searchFilters)
-        // Filtering the search leaves the shelf as it was.
+        viewModel.onSearchFieldToggled(SearchField.PUBLISHER)
+        assertEquals(listOf(walden), viewModel.uiState.value.searchResults)
+
+        // Chosen fields replace the default; a second one widens the search.
+        viewModel.onQueryChanged("austen")
+        assertTrue(viewModel.uiState.value.searchResults.isEmpty())
+        viewModel.onSearchFieldToggled(SearchField.AUTHOR)
+        assertEquals(listOf(emma), viewModel.uiState.value.searchResults)
+
+        viewModel.onSearchFieldToggled(SearchField.PUBLISHER)
+        viewModel.onSearchFieldToggled(SearchField.AUTHOR)
+        assertEquals(emptySet<SearchField>(), viewModel.uiState.value.searchFields)
+        // Searching leaves the shelf as it was.
         assertEquals(3, viewModel.uiState.value.books.size)
     }
 
     @Test
-    fun `hidden missing books cannot be filtered for`() = runTest {
-        val viewModel = loadedViewModel()
-        viewModel.onSearchFilterToggled(BookStatus.MISSING)
-
-        preferences.emit(AppSettings(missingBooksBehavior = MissingBooksBehavior.REMOVE))
-
-        assertFalse(BookStatus.MISSING in viewModel.uiState.value.availableFilters)
-        assertEquals(emptySet<BookStatus>(), viewModel.uiState.value.searchFilters)
-        assertEquals(2, viewModel.uiState.value.searchResults.size)
-    }
-
-    @Test
-    fun `search filters are restored from saved state`() = runTest {
-        loadedViewModel().onSearchFilterToggled(BookStatus.FINISHED)
+    fun `search fields are restored from saved state`() = runTest {
+        loadedViewModel().onSearchFieldToggled(SearchField.LANGUAGE)
 
         // As after the process was ended: a new model over the same saved state.
         val restored = loadedViewModel()
 
-        assertEquals(setOf(BookStatus.FINISHED), restored.uiState.value.searchFilters)
+        assertEquals(setOf(SearchField.LANGUAGE), restored.uiState.value.searchFields)
     }
 
     @Test
@@ -237,6 +237,7 @@ class LibraryViewModelTest {
         assertEquals(listOf(finished, reading), viewModel.uiState.value.books)
         assertEquals(setOf(BookStatus.READING, BookStatus.FINISHED), viewModel.uiState.value.libraryFilters)
         // The search still looks through every book.
+        viewModel.onQueryChanged("e")
         assertEquals(3, viewModel.uiState.value.searchResults.size)
 
         viewModel.onFiltersCleared()

@@ -6,6 +6,11 @@ import com.mowtiie.spinebound.domain.model.Bookmark
 data class BookmarksActions(
     // Opens the navigation drawer; null while the drawer is always open.
     val onMenuClick: (() -> Unit)? = null,
+    val onBookSelected: (Long) -> Unit = {},
+    val onBackToBooks: () -> Unit = {},
+    val onQueryChanged: (String) -> Unit = {},
+    val onBookSortSelected: (BookmarkBookSort) -> Unit = {},
+    val onBookmarkSortSelected: (BookmarkSort) -> Unit = {},
     val onBookmarkClick: (bookId: Long, bookmarkId: Long) -> Unit = { _, _ -> },
     // Opens the details of a book whose file is missing.
     val onMissingBookClick: (bookId: Long) -> Unit = {},

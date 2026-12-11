@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.bookmarks
 
+import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.fake.FakeBookRepository
@@ -12,6 +13,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,23 +28,32 @@ class BookmarksViewModelTest {
 
     private val books = FakeBookRepository()
     private val bookmarks = FakeBookmarkRepository()
+    private val savedState = SavedStateHandle()
 
-    private val emma = testBook(id = 1, title = "Emma")
-    private val dracula = testBook(id = 2, title = "Dracula")
+    private val emma = testBook(id = 1, title = "Emma", author = "Jane Austen")
+    private val dracula = testBook(id = 2, title = "Dracula", author = "Bram Stoker")
 
-    private fun bookmark(id: Long, bookId: Long, progression: Double, createdAt: Long) = Bookmark(
+    private fun bookmark(
+        id: Long,
+        bookId: Long,
+        progression: Double,
+        createdAt: Long,
+        note: String? = null,
+        chapter: String? = null
+    ) = Bookmark(
         id = id,
         bookId = bookId,
         locator = testLocator(progression = progression),
-        chapterTitle = null,
+        chapterTitle = chapter,
         snippet = null,
         progression = progression.toFloat(),
-        createdAt = createdAt
+        createdAt = createdAt,
+        note = note
     )
 
     private suspend fun TestScope.loadedViewModel(vararg all: Bookmark): BookmarksViewModel {
         bookmarks.bookmarks.value = all.toList()
-        val viewModel = BookmarksViewModel(books, bookmarks)
+        val viewModel = BookmarksViewModel(savedState, books, bookmarks)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         books.emit(listOf(emma, dracula))
         return viewModel
@@ -50,7 +61,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `is empty before any bookmark, and not while loading`() = runTest {
-        val viewModel = BookmarksViewModel(books, bookmarks)
+        val viewModel = BookmarksViewModel(savedState, books, bookmarks)
         assertTrue(viewModel.uiState.value.isLoading)
         assertTrue(!viewModel.uiState.value.isEmpty)
 
@@ -58,24 +69,119 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `groups bookmarks by book, the newest bookmark first, each in reading order`() = runTest {
+    fun `lists the books with bookmarks and how many each has, the latest first`() = runTest {
+        val viewModel = loadedViewModel(
+            bookmark(1, bookId = 1, progression = 0.8, createdAt = 10),
+            bookmark(2, bookId = 1, progression = 0.2, createdAt = 11),
+            bookmark(3, bookId = 2, progression = 0.5, createdAt = 50),
+            // Its book is gone.
+            bookmark(4, bookId = 99, progression = 0.1, createdAt = 60)
+        )
+
+        val state = viewModel.uiState.value
+
+        assertEquals(listOf(dracula, emma), state.books.map { it.book })
+        assertEquals(listOf(1, 2), state.books.map { it.total })
+        assertNull(state.selectedBook)
+    }
+
+    @Test
+    fun `selecting a book shows its bookmarks in reading order, and going back lists the books`() = runTest {
         val viewModel = loadedViewModel(
             bookmark(1, bookId = 1, progression = 0.8, createdAt = 10),
             bookmark(2, bookId = 1, progression = 0.2, createdAt = 11),
             bookmark(3, bookId = 2, progression = 0.5, createdAt = 50)
         )
 
-        val groups = viewModel.uiState.value.groups
+        viewModel.onBookSelected(1)
+        assertEquals(emma, viewModel.uiState.value.selectedBook)
+        assertEquals(listOf(2L, 1L), viewModel.uiState.value.selectedBookmarks.map { it.id })
 
-        assertEquals(listOf(dracula, emma), groups.map { it.book })
-        assertEquals(listOf(2L, 1L), groups[1].bookmarks.map { it.id })
+        viewModel.onBackToBooks()
+        assertNull(viewModel.uiState.value.selectedBook)
     }
 
     @Test
-    fun `leaves out bookmarks of books that are gone`() = runTest {
-        val viewModel = loadedViewModel(bookmark(1, bookId = 99, progression = 0.1, createdAt = 1))
+    fun `the books and a book's bookmarks can be sorted`() = runTest {
+        val viewModel = loadedViewModel(
+            bookmark(1, bookId = 1, progression = 0.8, createdAt = 10),
+            bookmark(2, bookId = 1, progression = 0.2, createdAt = 11),
+            bookmark(3, bookId = 2, progression = 0.5, createdAt = 50)
+        )
 
-        assertTrue(viewModel.uiState.value.isEmpty)
+        viewModel.onBookSortSelected(BookmarkBookSort.TITLE)
+        assertEquals(listOf(dracula, emma), viewModel.uiState.value.books.map { it.book })
+        viewModel.onBookSortSelected(BookmarkBookSort.MOST)
+        assertEquals(listOf(emma, dracula), viewModel.uiState.value.books.map { it.book })
+
+        viewModel.onBookSelected(1)
+        viewModel.onBookmarkSortSelected(BookmarkSort.NEWEST)
+        assertEquals(listOf(2L, 1L), viewModel.uiState.value.selectedBookmarks.map { it.id })
+        viewModel.onBookmarkSortSelected(BookmarkSort.OLDEST)
+        assertEquals(listOf(1L, 2L), viewModel.uiState.value.selectedBookmarks.map { it.id })
+    }
+
+    @Test
+    fun `search finds books by title or author, and by what their bookmarks say`() = runTest {
+        val viewModel = loadedViewModel(
+            bookmark(1, bookId = 1, progression = 0.8, createdAt = 10, note = "the ball"),
+            bookmark(2, bookId = 1, progression = 0.2, createdAt = 11),
+            bookmark(3, bookId = 2, progression = 0.5, createdAt = 50, chapter = "The castle")
+        )
+
+        viewModel.onQueryChanged("austen")
+        // A book that is found itself keeps all its bookmarks.
+        assertEquals(listOf(emma), viewModel.uiState.value.books.map { it.book })
+        assertEquals(2, viewModel.uiState.value.books.single().bookmarks.size)
+
+        viewModel.onQueryChanged("castle")
+        assertEquals(listOf(dracula), viewModel.uiState.value.books.map { it.book })
+
+        viewModel.onQueryChanged("ball")
+        val found = viewModel.uiState.value.books.single()
+        assertEquals(emma, found.book)
+        // Found by one of its bookmarks, so only that one, of the two.
+        assertEquals(1, found.bookmarks.size)
+        assertEquals(2, found.total)
+
+        viewModel.onQueryChanged("nothing like this")
+        assertTrue(viewModel.uiState.value.books.isEmpty())
+        assertTrue(viewModel.uiState.value.hasBookmarks)
+    }
+
+    @Test
+    fun `inside a book the search narrows its bookmarks, unless the book itself was found`() = runTest {
+        val viewModel = loadedViewModel(
+            bookmark(1, bookId = 1, progression = 0.8, createdAt = 10, note = "the ball"),
+            bookmark(2, bookId = 1, progression = 0.2, createdAt = 11)
+        )
+        viewModel.onBookSelected(1)
+
+        viewModel.onQueryChanged("ball")
+        assertEquals(listOf(1L), viewModel.uiState.value.selectedBookmarks.map { it.id })
+
+        viewModel.onQueryChanged("emma")
+        assertEquals(2, viewModel.uiState.value.selectedBookmarks.size)
+
+        viewModel.onQueryChanged("zzz")
+        assertTrue(viewModel.uiState.value.selectedBookmarks.isEmpty())
+        assertEquals(emma, viewModel.uiState.value.selectedBook)
+    }
+
+    @Test
+    fun `what was chosen is restored from saved state`() = runTest {
+        val all = arrayOf(bookmark(1, bookId = 1, progression = 0.2, createdAt = 1))
+        loadedViewModel(*all).apply {
+            onBookSelected(1)
+            onQueryChanged("emma")
+            onBookSortSelected(BookmarkBookSort.AUTHOR)
+        }
+
+        val restored = loadedViewModel(*all).uiState.value
+
+        assertEquals(emma, restored.selectedBook)
+        assertEquals("emma", restored.query)
+        assertEquals(BookmarkBookSort.AUTHOR, restored.bookSort)
     }
 
     @Test
@@ -89,7 +195,7 @@ class BookmarksViewModelTest {
 
         viewModel.onUndo(listOf(first))
         assertTrue(viewModel.uiState.value.removed.isEmpty())
-        assertEquals(1, viewModel.uiState.value.groups.size)
+        assertEquals(1, viewModel.uiState.value.books.size)
 
         viewModel.onDelete(first)
         viewModel.onUndoExpired(listOf(first))

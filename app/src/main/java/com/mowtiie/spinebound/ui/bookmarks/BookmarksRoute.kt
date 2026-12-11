@@ -19,6 +19,11 @@ fun BookmarksRoute(
         uiState = uiState,
         actions = BookmarksActions(
             onMenuClick = onMenuClick,
+            onBookSelected = viewModel::onBookSelected,
+            onBackToBooks = viewModel::onBackToBooks,
+            onQueryChanged = viewModel::onQueryChanged,
+            onBookSortSelected = viewModel::onBookSortSelected,
+            onBookmarkSortSelected = viewModel::onBookmarkSortSelected,
             onBookmarkClick = onBookmarkClick,
             onMissingBookClick = onMissingBookClick,
             onDelete = viewModel::onDelete,

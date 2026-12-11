@@ -23,7 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A "Library Filter" sheet from the top bar, with status filters, the sort and the layout, all remembered.
 - Favorites and 1 to 5 star ratings: set them on a book's page or for several books at once; favorites show a heart, and the library can filter by favorites and sort by rating.
 - Select books to set their reading status (Auto, Not started, Reading, Finished; Auto follows how far each is read), rate them, favorite them or select them all.
-- A navigation drawer: Library, Bookmarks, History and Settings. Bookmarks lists every bookmark by book and opens the book at that page; History lists what you read, by day.
+- A navigation drawer: Library, Bookmarks, History and Settings. Bookmarks lists your books with their bookmark counts, then each book's bookmarks, with sorting and search, and opens the book at that page; History lists what you read, by day.
+- A search field in the reader's Chapters and Bookmarks sheet.
 - Tooltips that name icon buttons on long press.
 - Two more ways to see your library: a covers-only grid (three columns on a phone) and a detailed list.
 - Tap a book's cover on its details page to view it full screen, with pinch and double-tap zoom.

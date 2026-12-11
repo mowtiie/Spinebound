@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.bookmarks
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,9 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -27,13 +31,19 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,28 +56,85 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.FilterField
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.TwoPanes
+import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import com.mowtiie.spinebound.ui.reader.BookmarkRow
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
 
-// Every bookmark, under the book it is in. Tapping one opens the book at that page.
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+// The share of the width the book list keeps while a book's bookmarks are beside it.
+private const val BOOKS_SHARE = 0.4f
+
+// The books with bookmarks, and under each its bookmarks. A book's bookmarks replace the list on narrow windows
+// and sit beside it on wide ones. Tapping a bookmark opens the book at that page.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifier: Modifier = Modifier) {
+    val isWide = hasRoomForTwoPanes()
+    val selected = uiState.selectedBook
+    // On narrow windows the bookmarks of the book chosen are the whole page.
+    val isBookPage = !isWide && selected != null
+    var isSearching by rememberSaveable { mutableStateOf(uiState.query.isNotEmpty()) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     UndoSnackbar(uiState.removed, snackbarHostState, actions)
+    BackHandler(enabled = isBookPage, onBack = actions.onBackToBooks)
+    BackHandler(enabled = isSearching) {
+        isSearching = false
+        actions.onQueryChanged("")
+    }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { AppBarTitle(stringResource(R.string.nav_bookmarks)) },
+                title = {
+                    if (isSearching) {
+                        SearchTitle(uiState.query, isBookPage, actions.onQueryChanged)
+                    } else {
+                        AppBarTitle(if (isBookPage) selected.title else stringResource(R.string.nav_bookmarks))
+                    }
+                },
                 navigationIcon = {
-                    actions.onMenuClick?.let {
-                        TooltipIconButton(R.drawable.ic_menu, stringResource(R.string.nav_open), onClick = it)
+                    when {
+                        isSearching -> TooltipIconButton(
+                            R.drawable.ic_arrow_back,
+                            stringResource(R.string.bookmarks_search_close),
+                            onClick = {
+                                isSearching = false
+                                actions.onQueryChanged("")
+                            }
+                        )
+
+                        isBookPage -> TooltipIconButton(
+                            R.drawable.ic_arrow_back,
+                            stringResource(R.string.navigate_back),
+                            onClick = actions.onBackToBooks
+                        )
+
+                        else -> actions.onMenuClick?.let {
+                            TooltipIconButton(R.drawable.ic_menu, stringResource(R.string.nav_open), onClick = it)
+                        }
+                    }
+                },
+                actions = {
+                    if (!uiState.isLoading && uiState.hasBookmarks) {
+                        if (!isSearching) {
+                            TooltipIconButton(
+                                R.drawable.ic_search,
+                                stringResource(R.string.bookmarks_search),
+                                onClick = { isSearching = true }
+                            )
+                        }
+                        SortMenu(
+                            showsBooks = !isBookPage,
+                            showsBookmarks = selected != null,
+                            uiState = uiState,
+                            actions = actions
+                        )
                     }
                 },
                 scrollBehavior = scrollBehavior
@@ -75,35 +142,180 @@ fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifi
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
+        val content = Modifier.padding(innerPadding)
         when {
             uiState.isLoading -> Unit
 
-            uiState.isEmpty -> NoBookmarks(Modifier.padding(innerPadding))
+            uiState.isEmpty -> NoBookmarks(content)
 
-            else -> LazyColumn(
-                state = rememberLazyListState(),
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                uiState.groups.forEach { group ->
-                    stickyHeader(key = "book-${group.book.id}") { BookHeader(group.book) }
-                    items(group.bookmarks, key = { it.id }) { bookmark ->
-                        BookmarkRow(
-                            bookmark = bookmark,
-                            onSelected = {
-                                // A missing file cannot be read; its details say how to find it.
-                                if (group.book.isMissing) {
-                                    actions.onMissingBookClick(group.book.id)
-                                } else {
-                                    actions.onBookmarkClick(group.book.id, it.id)
-                                }
-                            },
-                            onDelete = actions.onDelete,
-                            modifier = Modifier.animateItem()
-                        )
-                    }
+            isWide -> TwoPanes(
+                hasDetail = selected != null,
+                listShare = BOOKS_SHARE,
+                list = { BookList(uiState, actions, isSelectable = true, modifier = content) },
+                detail = { BookmarkPage(uiState, actions, showsHeader = true, modifier = content) }
+            )
+
+            selected != null -> BookmarkPage(uiState, actions, showsHeader = false, modifier = content)
+
+            else -> BookList(uiState, actions, isSelectable = false, modifier = content)
+        }
+    }
+}
+
+@Composable
+private fun SearchTitle(query: String, isBookPage: Boolean, onQueryChanged: (String) -> Unit) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    FilterField(
+        value = query,
+        onValueChange = onQueryChanged,
+        hint = stringResource(if (isBookPage) R.string.bookmarks_search_hint_book else R.string.bookmarks_search_hint),
+        modifier = Modifier.focusRequester(focusRequester)
+    )
+}
+
+// What the sort menu offers follows what is on the page: the books, a book's bookmarks, or both side by side.
+@Composable
+private fun SortMenu(
+    showsBooks: Boolean,
+    showsBookmarks: Boolean,
+    uiState: BookmarksUiState,
+    actions: BookmarksActions
+) {
+    var isOpen by remember { mutableStateOf(false) }
+    TooltipIconButton(R.drawable.ic_sort, stringResource(R.string.bookmarks_sort), onClick = { isOpen = true })
+    DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        val showsBoth = showsBooks && showsBookmarks
+        if (showsBooks) {
+            if (showsBoth) MenuHeading(R.string.bookmarks_sort_books)
+            BookmarkBookSort.entries.forEach { sort ->
+                SortItem(stringResource(sort.label()), sort == uiState.bookSort) {
+                    isOpen = false
+                    actions.onBookSortSelected(sort)
                 }
             }
+        }
+        if (showsBookmarks) {
+            if (showsBoth) MenuHeading(R.string.bookmarks_sort_bookmarks)
+            BookmarkSort.entries.forEach { sort ->
+                SortItem(stringResource(sort.label()), sort == uiState.bookmarkSort) {
+                    isOpen = false
+                    actions.onBookmarkSortSelected(sort)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuHeading(title: Int) {
+    DropdownMenuItem(
+        text = { Text(stringResource(title), style = MaterialTheme.typography.labelLarge) },
+        onClick = {},
+        enabled = false
+    )
+}
+
+// The chosen one has a check, as in a group of radio buttons.
+@Composable
+private fun SortItem(label: String, isSelected: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        onClick = onClick,
+        leadingIcon = {
+            if (isSelected) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
+        }
+    )
+}
+
+private fun BookmarkBookSort.label(): Int = when (this) {
+    BookmarkBookSort.RECENT -> R.string.bookmarks_sort_recent
+    BookmarkBookSort.TITLE -> R.string.bookmarks_sort_title
+    BookmarkBookSort.AUTHOR -> R.string.bookmarks_sort_author
+    BookmarkBookSort.MOST -> R.string.bookmarks_sort_most
+}
+
+private fun BookmarkSort.label(): Int = when (this) {
+    BookmarkSort.READING_ORDER -> R.string.bookmarks_sort_reading_order
+    BookmarkSort.NEWEST -> R.string.bookmarks_sort_newest
+    BookmarkSort.OLDEST -> R.string.bookmarks_sort_oldest
+}
+
+@Composable
+private fun BookList(
+    uiState: BookmarksUiState,
+    actions: BookmarksActions,
+    isSelectable: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (uiState.books.isEmpty()) {
+        NoMatches(R.string.bookmarks_no_match_books, modifier)
+        return
+    }
+    LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        items(uiState.books, key = { it.book.id }) { group ->
+            val book = group.book
+            // Marked as the open one only where its bookmarks are beside the list.
+            val isOpen = isSelectable && uiState.selectedBook?.id == book.id
+            ListItem(
+                selected = isOpen,
+                onClick = { actions.onBookSelected(book.id) },
+                modifier = Modifier.padding(horizontal = 12.dp).animateItem(),
+                colors = ListItemDefaults.colors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer
+                ),
+                leadingContent = { BookCover(book.title, book.coverPath, Modifier.width(40.dp)) },
+                supportingContent = {
+                    Column {
+                        if (book.isMissing) {
+                            Text(stringResource(R.string.library_book_missing), color = MaterialTheme.colorScheme.error)
+                        } else {
+                            book.author?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                        Text(group.countText())
+                    }
+                }
+            ) {
+                Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+// "3 bookmarks", or "2 of 3 bookmarks" when a search leaves only some of them.
+@Composable
+private fun BookBookmarks.countText(): String = if (bookmarks.size == total) {
+    pluralStringResource(R.plurals.bookmarks_count, total, total)
+} else {
+    pluralStringResource(R.plurals.bookmarks_count_matching, total, bookmarks.size, total)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BookmarkPage(
+    uiState: BookmarksUiState,
+    actions: BookmarksActions,
+    showsHeader: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val book = uiState.selectedBook ?: return
+    if (uiState.selectedBookmarks.isEmpty()) {
+        NoMatches(R.string.reader_bookmarks_no_match, modifier)
+        return
+    }
+    LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (showsHeader) item(key = "header") { BookHeader(book) }
+        items(uiState.selectedBookmarks, key = { it.id }) { bookmark ->
+            BookmarkRow(
+                bookmark = bookmark,
+                onSelected = {
+                    // A missing file cannot be read; its details say how to find it.
+                    if (book.isMissing) actions.onMissingBookClick(book.id) else actions.onBookmarkClick(book.id, it.id)
+                },
+                onDelete = actions.onDelete,
+                modifier = Modifier.animateItem()
+            )
         }
     }
 }
@@ -142,6 +354,22 @@ private fun BookHeader(book: Book) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun NoMatches(message: Int, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(message),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -218,15 +446,38 @@ private fun previewBookmark(id: Long, progression: Float) = Bookmark(
     note = if (id == 1L) "Come back to this" else null
 )
 
-@Preview(name = "Light")
-@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Books light")
+@Preview(name = "Books dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun BookmarksScreenPreview() {
+private fun BookmarksBooksPreview() {
     SpineboundTheme(dynamicColor = false) {
+        val bookmarks = listOf(previewBookmark(1, 0.1f), previewBookmark(2, 0.5f))
         BookmarksScreen(
             uiState = BookmarksUiState(
                 isLoading = false,
-                groups = listOf(BookBookmarks(PREVIEW_BOOK, listOf(previewBookmark(1, 0.1f), previewBookmark(2, 0.5f))))
+                hasBookmarks = true,
+                books = listOf(
+                    BookBookmarks(PREVIEW_BOOK, bookmarks),
+                    BookBookmarks(PREVIEW_BOOK.copy(id = 2, title = "Persuasion"), bookmarks.take(1))
+                )
+            ),
+            actions = BookmarksActions()
+        )
+    }
+}
+
+@Preview(name = "A book")
+@Composable
+private fun BookmarksBookPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        val bookmarks = listOf(previewBookmark(1, 0.1f), previewBookmark(2, 0.5f))
+        BookmarksScreen(
+            uiState = BookmarksUiState(
+                isLoading = false,
+                hasBookmarks = true,
+                books = listOf(BookBookmarks(PREVIEW_BOOK, bookmarks)),
+                selectedBook = PREVIEW_BOOK,
+                selectedBookmarks = bookmarks
             ),
             actions = BookmarksActions()
         )

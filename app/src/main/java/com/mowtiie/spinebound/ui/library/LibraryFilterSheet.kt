@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -56,18 +57,20 @@ internal fun LibraryFilterSheet(
         Column(
             modifier = Modifier
                 .heightIn(max = halfScreen)
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(start = horizontalMargin, end = horizontalMargin, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // As tall as the button, so the chips do not move when it comes and goes.
+            Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle(R.string.library_filter_show, Modifier.weight(1f))
                 if (filters.isNotEmpty()) {
                     TextButton(onClick = onFiltersClear) { Text(stringResource(R.string.library_filter_clear)) }
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                available.forEach { status ->
+                available.sortedBy { CHIP_ORDER.indexOf(it) }.forEach { status ->
                     val isSelected = status in filters
                     FilterChip(
                         selected = isSelected,
@@ -110,6 +113,9 @@ internal fun LibraryFilterSheet(
         }
     }
 }
+
+// Following a book from unread to read, with Missing apart at the end.
+private val CHIP_ORDER = listOf(BookStatus.NOT_STARTED, BookStatus.READING, BookStatus.FINISHED, BookStatus.MISSING)
 
 @Composable
 private fun SectionTitle(title: Int, modifier: Modifier = Modifier) {

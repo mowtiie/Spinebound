@@ -28,6 +28,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -88,7 +90,8 @@ private fun PeriodHeader(period: HistoryPeriod) {
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics { heading() },
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary
     )
@@ -127,11 +130,11 @@ private fun HistoryRow(book: Book, period: HistoryPeriod, actions: HistoryAction
             DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
         }
     )
-    val selectLabel = stringResource(R.string.history_open_details)
+    val detailsLabel = stringResource(R.string.history_open_details)
     ListItem(
         onClick = { actions.onBookClick(book.id) },
         onLongClick = { actions.onBookLongClick(book.id) },
-        onLongClickLabel = selectLabel,
+        onLongClickLabel = detailsLabel,
         modifier = modifier.padding(horizontal = 16.dp),
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shapes = ListItemDefaults.shapes(),

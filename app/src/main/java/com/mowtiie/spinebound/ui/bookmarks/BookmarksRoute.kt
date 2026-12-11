@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun BookmarksRoute(
     onBookmarkClick: (bookId: Long, bookmarkId: Long) -> Unit,
+    onMissingBookClick: (bookId: Long) -> Unit,
     onMenuClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     viewModel: BookmarksViewModel = hiltViewModel()
@@ -19,6 +20,7 @@ fun BookmarksRoute(
         actions = BookmarksActions(
             onMenuClick = onMenuClick,
             onBookmarkClick = onBookmarkClick,
+            onMissingBookClick = onMissingBookClick,
             onDelete = viewModel::onDelete,
             onUndo = viewModel::onUndo,
             onUndoExpired = viewModel::onUndoExpired

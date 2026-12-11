@@ -35,6 +35,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -89,7 +91,12 @@ fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifi
                         BookmarkRow(
                             bookmark = bookmark,
                             onSelected = {
-                                if (!group.book.isMissing) actions.onBookmarkClick(group.book.id, it.id)
+                                // A missing file cannot be read; its details say how to find it.
+                                if (group.book.isMissing) {
+                                    actions.onMissingBookClick(group.book.id)
+                                } else {
+                                    actions.onBookmarkClick(group.book.id, it.id)
+                                }
                             },
                             onDelete = actions.onDelete,
                             modifier = Modifier.animateItem()
@@ -107,7 +114,8 @@ private fun BookHeader(book: Book) {
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

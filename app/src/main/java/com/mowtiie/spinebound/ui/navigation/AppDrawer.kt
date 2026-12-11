@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.ui.navigation
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
@@ -14,6 +15,8 @@ import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
@@ -22,12 +25,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.ui.components.AppBarTitle
+import com.mowtiie.spinebound.ui.components.LocalReservedWidth
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import kotlin.reflect.KClass
 import kotlinx.coroutines.launch
@@ -72,6 +77,9 @@ fun AppDrawer(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
+    // A drawer left open on a phone is not open when the window grows and it becomes permanent.
+    LaunchedEffect(isPermanent) { if (isPermanent) drawerState.snapTo(DrawerValue.Closed) }
+
     val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
     val menu = if (isPermanent) null else openDrawer
     val currentContent by rememberUpdatedState(content)
@@ -86,11 +94,14 @@ fun AppDrawer(
         }
     }
     if (isPermanent) {
+        // The screens beside it have less room than the window, which they count on when choosing their panes.
+        val reserved = if (current != null) DrawerDefaults.MaximumDrawerWidth else 0.dp
         PermanentNavigationDrawer(
             drawerContent = { if (current != null) PermanentDrawerSheet { sheetContent() } },
-            modifier = modifier,
-            content = body
-        )
+            modifier = modifier
+        ) {
+            CompositionLocalProvider(LocalReservedWidth provides reserved) { body() }
+        }
     } else {
         ModalNavigationDrawer(
             drawerContent = { ModalDrawerSheet { sheetContent() } },

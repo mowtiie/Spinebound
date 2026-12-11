@@ -73,6 +73,7 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                             onBookmarkClick = { bookId, bookmarkId ->
                                 navController.navigateFrom(entry, Reader(bookId, bookmarkId = bookmarkId))
                             },
+                            onMissingBookClick = { navController.navigateFrom(entry, BookDetails(it)) },
                             onMenuClick = onMenuClick
                         )
                     }

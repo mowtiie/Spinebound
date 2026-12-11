@@ -60,11 +60,17 @@
     <string name="library_unfavorite">Remove from favorites</string>
     <string name="library_more">More actions</string>
     <string name="library_set_status">Reading status</string>
+    <string name="library_status_field">Status</string>
+    <string name="library_status_auto">Auto</string>
+    <string name="library_status_apply">Apply</string>
     <string name="library_rate">Rate</string>
     <string name="library_select_all">Select all</string>
     <string name="library_deselect_all">Deselect all</string>
-    <string name="library_rating_title">Rate books</string>
-    <string name="library_rating_clear">Clear rating</string>
+    <plurals name="library_rating_title">
+        <item quantity="one">Rate %1$d book</item>
+        <item quantity="other">Rate %1$d books</item>
+    </plurals>
+    <string name="library_rating_clear">Clear</string>
     <string name="library_rating_save">Save</string>
     <plurals name="library_rating_stars">
         <item quantity="one">Rate %1$d star</item>
@@ -111,7 +117,6 @@
     <string name="details_finished">Finished</string>
     <string name="details_favorite">Favorite</string>
     <string name="details_add_favorite">Add to favorites</string>
-    <string name="details_rating">Rating</string>
     <string name="details_bookmarks">Bookmarks</string>
     <string name="details_cover_view">View cover</string>
     <string name="details_cover_close">Close cover</string>

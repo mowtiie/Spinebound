@@ -201,10 +201,10 @@ class LibraryViewModelTest {
         books.snapshots = listOf(ReadingSnapshot(2, false, 5, 0.4f, null))
         viewModel.onSelectionToggled(2)
 
-        viewModel.onStatusSelected(BookStatus.FINISHED)
+        viewModel.onStatusSelected(StatusChoice.FINISHED)
         assertTrue(viewModel.uiState.value.resetStates.isEmpty())
 
-        viewModel.onStatusSelected(BookStatus.NOT_STARTED)
+        viewModel.onStatusSelected(StatusChoice.NOT_STARTED)
         val states = viewModel.uiState.value.resetStates
         assertEquals(1, states.size)
 
@@ -217,6 +217,17 @@ class LibraryViewModelTest {
         assertTrue(viewModel.uiState.value.resetStates.isEmpty())
         // The selection is kept, so another action can follow.
         assertTrue(viewModel.uiState.value.isSelecting)
+    }
+
+    @Test
+    fun `auto status is worked out by the repository and offers no undo`() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.onSelectionToggled(2)
+
+        viewModel.onStatusSelected(StatusChoice.AUTO)
+
+        assertEquals(listOf("status auto [2]"), books.calls)
+        assertTrue(viewModel.uiState.value.resetStates.isEmpty())
     }
 
     @Test

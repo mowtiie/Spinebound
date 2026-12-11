@@ -24,6 +24,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -32,6 +36,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -223,6 +228,7 @@ fun LibraryScreen(
 
         if (isRatingOpen) {
             RatingDialog(
+                count = uiState.selectedIds.size,
                 onSave = {
                     isRatingOpen = false
                     actions.onRateSelected(it)
@@ -232,7 +238,7 @@ fun LibraryScreen(
         }
         if (isStatusOpen) {
             StatusDialog(
-                onSelect = {
+                onApply = {
                     isStatusOpen = false
                     actions.onStatusSelected(it)
                 },
@@ -466,28 +472,69 @@ private fun MoreItem(@StringRes label: Int, @DrawableRes icon: Int, onClick: () 
     )
 }
 
-// What the selected books count as: not started, being read, or finished.
+// What the selected books count as. A field to pick from or type into, that applies on Apply.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StatusDialog(onSelect: (BookStatus) -> Unit, onDismiss: () -> Unit) {
+private fun StatusDialog(onApply: (StatusChoice) -> Unit, onDismiss: () -> Unit) {
+    val labels = StatusChoice.entries.associateWith { stringResource(it.label()) }
+    var text by rememberSaveable { mutableStateOf(labels.getValue(StatusChoice.AUTO)) }
+    var isExpanded by remember { mutableStateOf(false) }
+    val chosen = labels.entries.firstOrNull { it.value.equals(text.trim(), ignoreCase = true) }?.key
+    // Typing narrows the list; a name already picked shows them all.
+    val options = if (chosen != null) {
+        labels.entries.toList()
+    } else {
+        labels.entries.filter { it.value.contains(text.trim(), ignoreCase = true) }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.library_set_status)) },
         text = {
-            Column {
-                SETTABLE_STATUSES.forEach { status ->
-                    ListItem(
-                        onClick = { onSelect(status) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                    ) { Text(stringResource(status.label())) }
+            ExposedDropdownMenuBox(expanded = isExpanded, onExpandedChange = { isExpanded = it }) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = {
+                        text = it
+                        isExpanded = true
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                    label = { Text(stringResource(R.string.library_status_field)) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isExpanded) },
+                    singleLine = true,
+                    isError = chosen == null
+                )
+                ExposedDropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
+                    options.forEach { (_, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = {
+                                text = label
+                                isExpanded = false
+                            },
+                            contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                        )
+                    }
                 }
             }
         },
-        confirmButton = {},
+        confirmButton = {
+            TextButton(onClick = { chosen?.let(onApply) }, enabled = chosen != null) {
+                Text(stringResource(R.string.library_status_apply))
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 
-private val SETTABLE_STATUSES = listOf(BookStatus.NOT_STARTED, BookStatus.READING, BookStatus.FINISHED)
+@StringRes
+private fun StatusChoice.label(): Int = when (this) {
+    StatusChoice.AUTO -> R.string.library_status_auto
+    StatusChoice.NOT_STARTED -> R.string.library_filter_not_started
+    StatusChoice.READING -> R.string.library_filter_reading
+    StatusChoice.FINISHED -> R.string.library_filter_finished
+}
 
 @Composable
 private fun UndoResetSnackbar(states: List<ReadingSnapshot>, hostState: SnackbarHostState, actions: LibraryActions) {

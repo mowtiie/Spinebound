@@ -26,7 +26,7 @@ data class LibraryActions(
     val onSelectAll: () -> Unit = {},
     val onFavoriteSelectedToggled: () -> Unit = {},
     val onRateSelected: (Int?) -> Unit = {},
-    val onStatusSelected: (BookStatus) -> Unit = {},
+    val onStatusSelected: (StatusChoice) -> Unit = {},
     val onUndoReset: (List<ReadingSnapshot>) -> Unit = {},
     val onUndoResetExpired: (List<ReadingSnapshot>) -> Unit = {},
     val onFavoritesFilterToggled: () -> Unit = {},

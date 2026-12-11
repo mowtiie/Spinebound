@@ -29,6 +29,9 @@ enum class RelocateResult { RELOCATED, ALREADY_IN_LIBRARY, LIMIT_REACHED, FAILED
 private const val FULL_COVER_WIDTH = 1600
 private const val FULL_COVER_HEIGHT = 2400
 
+// Read this far, a book counts as finished when its status is worked out from its progress.
+private const val AUTO_FINISHED_PROGRESSION = 0.98f
+
 interface BookRepository {
     fun observeBooks(): Flow<List<Book>>
 
@@ -55,6 +58,9 @@ interface BookRepository {
     // cleared). Returns the states the books were in, to put back with restoreReadingStates. Missing is not
     // something to set.
     suspend fun setReadingStatus(ids: Set<Long>, status: BookStatus): List<ReadingSnapshot>
+
+    // Each book's status worked out from how far it is read, with its place left as it is.
+    suspend fun setReadingStatusAuto(ids: Set<Long>)
 
     suspend fun restoreReadingStates(snapshots: List<ReadingSnapshot>)
 
@@ -137,6 +143,19 @@ class DefaultBookRepository @Inject constructor(
             BookStatus.MISSING -> Unit
         }
         before
+    }
+
+    override suspend fun setReadingStatusAuto(ids: Set<Long>) = lock.withLock {
+        for (id in ids) {
+            val book = bookDao.getById(id) ?: continue
+            val isFinished = book.progression >= AUTO_FINISHED_PROGRESSION
+            val isStarted = book.progression > 0f
+            val openedAt = when {
+                isFinished || isStarted -> book.lastOpenedAt ?: clock.now()
+                else -> null
+            }
+            bookDao.setReadingState(id, isFinished, openedAt, book.progression, book.locator)
+        }
     }
 
     override suspend fun restoreReadingStates(snapshots: List<ReadingSnapshot>) = lock.withLock {

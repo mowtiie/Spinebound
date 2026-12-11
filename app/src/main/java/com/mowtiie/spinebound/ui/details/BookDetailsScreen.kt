@@ -28,8 +28,8 @@ import androidx.compose.material3.ButtonGroupMenuState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
@@ -135,18 +135,15 @@ fun BookDetailsScreen(
                     )
                 },
                 actions = {
+                    uiState.book?.let { book ->
+                        FavoriteToggle(book.isFavorite, onFavoriteToggle)
+                    }
                     if (!isOpenedFromReader) {
                         TooltipIconButton(
                             icon = R.drawable.ic_delete,
                             label = stringResource(R.string.details_remove),
                             onClick = { isConfirmingRemoval = true },
-                            enabled = uiState.book != null,
-                            style = TooltipIconButtonStyle.FILLED_TONAL,
-                            // Destructive, but a tonal button is quiet enough for the bar.
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer
-                            )
+                            enabled = uiState.book != null
                         )
                     }
                 },
@@ -162,7 +159,6 @@ fun BookDetailsScreen(
                 isOpenedFromReader,
                 onReadClick,
                 onFinishedToggle,
-                onFavoriteToggle,
                 onRatingSelected,
                 onBookmarksClick,
                 onLocateClick
@@ -323,7 +319,6 @@ private fun Actions(
     isOpenedFromReader: Boolean,
     onReadClick: () -> Unit,
     onFinishedToggle: () -> Unit,
-    onFavoriteToggle: () -> Unit,
     onRatingSelected: (Int?) -> Unit,
     onBookmarksClick: () -> Unit,
     onLocateClick: () -> Unit
@@ -335,7 +330,7 @@ private fun Actions(
         // A missing file has to be located before it can be read.
         if (book.isMissing) MissingCard(onLocateClick) else ReadButton(book, onReadClick)
         SecondaryActions(book, !isOpenedFromReader, onFinishedToggle, onBookmarksClick)
-        Rating(book, onRatingSelected, onFavoriteToggle)
+        Rating(book.rating, onRatingSelected)
     }
 }
 
@@ -493,38 +488,31 @@ private fun SecondaryActions(
     }
 }
 
-// The stars are tapped to rate; the star of the current rating is tapped to take it away. The heart marks a favorite.
+// A filled button in the app bar: primary once the book is a favorite.
 @Composable
-private fun Rating(book: Book, onRatingSelected: (Int?) -> Unit, onFavoriteToggle: () -> Unit) {
-    val favoriteLabel =
-        stringResource(if (book.isFavorite) R.string.details_favorite else R.string.details_add_favorite)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = stringResource(R.string.details_rating),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RatingStars(book.rating, onRatingSelected)
-            Tooltip(favoriteLabel) {
-                FilledTonalIconToggleButton(
-                    checked = book.isFavorite,
-                    onCheckedChange = { onFavoriteToggle() },
-                    colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-                        checkedContainerColor = MaterialTheme.colorScheme.primary,
-                        checkedContentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            if (book.isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite
-                        ),
-                        contentDescription = favoriteLabel
-                    )
-                }
-            }
+private fun FavoriteToggle(isFavorite: Boolean, onToggle: () -> Unit) {
+    val label = stringResource(if (isFavorite) R.string.details_favorite else R.string.details_add_favorite)
+    Tooltip(label) {
+        FilledIconToggleButton(
+            checked = isFavorite,
+            onCheckedChange = { onToggle() },
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                checkedContainerColor = MaterialTheme.colorScheme.primary,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Icon(
+                painter = painterResource(if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite),
+                contentDescription = label
+            )
         }
     }
+}
+
+// The stars are tapped to rate; the star of the current rating is tapped to take it away.
+@Composable
+private fun Rating(rating: Int?, onRatingSelected: (Int?) -> Unit) {
+    RatingStars(rating, onRatingSelected)
 }
 
 @Composable

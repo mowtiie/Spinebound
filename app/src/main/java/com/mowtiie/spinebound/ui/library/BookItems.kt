@@ -195,7 +195,7 @@ private fun BoxScope.FavoriteBadge(description: String?) {
             .size(20.dp)
             .background(MaterialTheme.colorScheme.surface, CircleShape)
             .padding(2.dp),
-        tint = MaterialTheme.colorScheme.error
+        tint = MaterialTheme.colorScheme.tertiary
     )
 }
 
@@ -278,7 +278,7 @@ private fun BookListItem(
                         painter = painterResource(R.drawable.ic_favorite_filled),
                         contentDescription = stringResource(R.string.library_book_favorite),
                         modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.error
+                        tint = MaterialTheme.colorScheme.tertiary
                     )
                 }
                 // The detailed rows already say the rest in their lines.

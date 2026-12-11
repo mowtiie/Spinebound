@@ -91,6 +91,27 @@ class BookRepositoryTest : DatabaseTest() {
         }
 
     @Test
+    fun `auto status follows progress and leaves the place alone`() = runTest {
+        val dao = database.bookDao()
+        val untouched = dao.insert(book(uri = "picker:a"))
+        val partly = dao.insert(book(uri = "picker:b"))
+        val done = dao.insert(book(uri = "picker:c"))
+        dao.updatePosition(partly, locator(0.4f), 0.4f, openedAt = 9)
+        dao.updatePosition(done, locator(1f), 1f, openedAt = 9)
+        // Marked by hand, against what the progress says.
+        dao.setFinished(listOf(untouched, partly), true)
+
+        repository.setReadingStatusAuto(setOf(untouched, partly, done))
+
+        assertEquals(false, dao.getById(untouched)?.isFinished)
+        assertEquals(null, dao.getById(untouched)?.lastOpenedAt)
+        assertEquals(false, dao.getById(partly)?.isFinished)
+        assertEquals(9L, dao.getById(partly)?.lastOpenedAt)
+        assertEquals(locator(0.4f), dao.getById(partly)?.locator)
+        assertEquals(true, dao.getById(done)?.isFinished)
+    }
+
+    @Test
     fun `relocating can take the file of a removed book`() = runTest {
         val id = database.bookDao().insert(book(uri = "picker:lost").copy(isMissing = true))
         database.bookDao().insert(book(uri = "tree:b").copy(isRemoved = true))

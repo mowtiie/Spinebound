@@ -55,6 +55,10 @@ class FakeBookRepository : BookRepository {
         return snapshots
     }
 
+    override suspend fun setReadingStatusAuto(ids: Set<Long>) {
+        calls += "status auto $ids"
+    }
+
     override suspend fun restoreReadingStates(snapshots: List<ReadingSnapshot>) {
         calls += "restore states ${snapshots.map { it.bookId }}"
     }

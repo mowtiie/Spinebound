@@ -170,10 +170,16 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { bookRepository.setRating(ids, rating) }
     }
 
-    fun onStatusSelected(status: BookStatus) {
+    fun onStatusSelected(choice: StatusChoice) {
         val ids = uiState.value.selectedIds
         if (ids.isEmpty()) return
         viewModelScope.launch {
+            val status = when (choice) {
+                StatusChoice.AUTO -> return@launch bookRepository.setReadingStatusAuto(ids)
+                StatusChoice.NOT_STARTED -> BookStatus.NOT_STARTED
+                StatusChoice.READING -> BookStatus.READING
+                StatusChoice.FINISHED -> BookStatus.FINISHED
+            }
             val before = bookRepository.setReadingStatus(ids, status)
             // Starting over loses the place in the book, so it can be undone.
             if (status == BookStatus.NOT_STARTED) interaction.update { it.copy(resetStates = before) }

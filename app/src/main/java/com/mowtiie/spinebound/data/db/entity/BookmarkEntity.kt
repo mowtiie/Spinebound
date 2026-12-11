@@ -34,7 +34,10 @@ data class BookmarkEntity(
     @ColumnInfo(name = COLUMN_PROGRESSION)
     val progression: Float,
     @ColumnInfo(name = COLUMN_CREATED_AT)
-    val createdAt: Long
+    val createdAt: Long,
+    // What the reader wrote when adding it, if anything.
+    @ColumnInfo(name = COLUMN_NOTE)
+    val note: String? = null
 ) {
     companion object {
         const val TABLE_NAME = "bookmarks"
@@ -45,5 +48,6 @@ data class BookmarkEntity(
         const val COLUMN_SNIPPET = "snippet"
         const val COLUMN_PROGRESSION = "progression"
         const val COLUMN_CREATED_AT = "created_at"
+        const val COLUMN_NOTE = "note"
     }
 }

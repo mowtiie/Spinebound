@@ -9,7 +9,8 @@ data class Bookmark(
     val chapterTitle: String?,
     val snippet: String?,
     val progression: Float,
-    val createdAt: Long
+    val createdAt: Long,
+    val note: String? = null
 )
 
 // The whole-book progression is only as fine as Readium's position list, so several pages can share one.

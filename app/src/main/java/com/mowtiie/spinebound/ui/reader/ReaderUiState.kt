@@ -45,6 +45,8 @@ data class ReaderUiState(
     val bookmarks: List<Bookmark> = emptyList(),
     // The bookmarks on the screen being shown.
     val pageBookmarks: List<Bookmark> = emptyList(),
+    // Asking for an optional note before the page is bookmarked.
+    val isBookmarkNoteOpen: Boolean = false,
     // Just deleted, and still able to be put back.
     val removedBookmarks: List<Bookmark> = emptyList(),
     val areControlsVisible: Boolean = false,

@@ -118,8 +118,23 @@ private fun BookmarkRow(
                 )
             },
             overlineContent = { Text(details) },
-            supportingContent = bookmark.snippet?.let { snippet ->
-                { Text(snippet, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            supportingContent = if (bookmark.note == null && bookmark.snippet == null) {
+                null
+            } else {
+                {
+                    // The reader's own words first, then the book's.
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        bookmark.note?.let {
+                            Text(
+                                it,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        bookmark.snippet?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
             }
         ) {
             Text(

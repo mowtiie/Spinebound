@@ -127,6 +127,8 @@ fun ReaderRoute(
             onSearchSubmit = viewModel::onSearchSubmitted,
             onSearchResultSelect = viewModel::onSearchResultSelected,
             onBookmarkToggle = viewModel::onBookmarkToggled,
+            onBookmarkNoteSave = viewModel::onBookmarkNoteSaved,
+            onBookmarkNoteDismiss = viewModel::onBookmarkNoteDismissed,
             onContentsTabSelect = viewModel::onContentsTabSelected,
             onBookmarkSelect = viewModel::onBookmarkSelected,
             onBookmarkDelete = viewModel::onBookmarkDeleted,

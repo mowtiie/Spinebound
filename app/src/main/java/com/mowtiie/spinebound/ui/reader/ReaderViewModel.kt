@@ -61,6 +61,7 @@ class ReaderViewModel @Inject constructor(
     private val savedState = savedStateHandle
     private var page: ShownPage? = null
     private var bookmarkJob: Job? = null
+    private var pendingBookmark: PendingBookmark? = null
     private var searchJob: Job? = null
     private var searched = ""
     private var highlightJob: Job? = null
@@ -286,11 +287,39 @@ class ReaderViewModel @Inject constructor(
         }
         val position = shown ?: return
         val chapter = state.value.chapterTitle
-        val snippet = page?.takeIf { it.href == position.href }?.snippet
+        // Taken now: the place is the one on screen when the button was tapped, whatever happens while the
+        // note is written.
+        pendingBookmark = PendingBookmark(
+            position.copy(title = chapter),
+            chapter,
+            page?.takeIf { it.href == position.href }?.snippet
+        )
+        state.update { it.copy(isBookmarkNoteOpen = true) }
+    }
+
+    fun onBookmarkNoteSaved(note: String) {
+        val pending = pendingBookmark ?: return
+        pendingBookmark = null
+        state.update { it.copy(isBookmarkNoteOpen = false) }
         bookmarkJob = viewModelScope.launch {
-            bookmarkRepository.add(bookId, position.copy(title = chapter), chapter, snippet)
+            bookmarkRepository.add(
+                bookId,
+                pending.locator,
+                pending.chapter,
+                pending.snippet,
+                note.trim().ifEmpty {
+                    null
+                }
+            )
         }
     }
+
+    fun onBookmarkNoteDismissed() {
+        pendingBookmark = null
+        state.update { it.copy(isBookmarkNoteOpen = false) }
+    }
+
+    private class PendingBookmark(val locator: Locator, val chapter: String?, val snippet: String?)
 
     fun onBookmarkDeleted(bookmark: Bookmark) = remove(listOf(bookmark))
 

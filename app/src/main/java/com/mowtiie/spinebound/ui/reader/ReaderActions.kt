@@ -29,6 +29,8 @@ data class ReaderActions(
     val onSearchSubmit: () -> Unit = {},
     val onSearchResultSelect: (SearchHit) -> Unit = {},
     val onBookmarkToggle: () -> Unit = {},
+    val onBookmarkNoteSave: (String) -> Unit = {},
+    val onBookmarkNoteDismiss: () -> Unit = {},
     val onContentsTabSelect: (ContentsTab) -> Unit = {},
     val onBookmarkSelect: (Bookmark) -> Unit = {},
     val onBookmarkDelete: (Bookmark) -> Unit = {},

@@ -109,6 +109,9 @@
         <item quantity="other">%d results</item>
     </plurals>
     <string name="reader_bookmarks">Bookmarks</string>
+    <string name="reader_bookmark_note_title">Bookmark this page</string>
+    <string name="reader_bookmark_note_label">Note (optional)</string>
+    <string name="reader_bookmark_note_save">Save</string>
     <string name="reader_bookmark_add">Add bookmark</string>
     <string name="reader_bookmark_remove">Remove bookmark</string>
     <string name="reader_bookmark_delete">Delete bookmark</string>

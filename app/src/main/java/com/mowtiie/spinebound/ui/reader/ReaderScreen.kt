@@ -221,6 +221,12 @@ private fun Reading(
                 onBottomBarHeight = { bottomBarHeight = it }
             )
             ContentsSheet(uiState, actions, useSidePanel)
+            if (uiState.isBookmarkNoteOpen) {
+                BookmarkNoteDialog(
+                    actions.onBookmarkNoteSave,
+                    actions.onBookmarkNoteDismiss
+                )
+            }
             // A new search starts at the top; reopening one returns to where it was.
             val searchListState = rememberSaveable(uiState.search.number, saver = LazyListState.Saver) {
                 LazyListState()

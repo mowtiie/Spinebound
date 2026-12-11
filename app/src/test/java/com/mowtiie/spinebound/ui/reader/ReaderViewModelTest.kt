@@ -532,10 +532,15 @@ class ReaderViewModelTest {
         viewModel.onPageShown(ShownPage(position.href, null, "Some words"))
 
         viewModel.onBookmarkToggled()
+        assertTrue(state(viewModel).isBookmarkNoteOpen)
+        viewModel.onBookmarkNoteSaved("  ")
         var state = state(viewModel)
+        assertFalse(state.isBookmarkNoteOpen)
         val added = state.bookmarks.single()
         assertEquals("Two", added.chapterTitle)
         assertEquals("Some words", added.snippet)
+        // An empty note is no note.
+        assertNull(added.note)
         assertEquals(listOf(added), state.pageBookmarks)
 
         viewModel.onBookmarkToggled()
@@ -551,16 +556,47 @@ class ReaderViewModelTest {
     }
 
     @Test
-    fun `two quick taps add one bookmark, and turning the page unmarks the button`() = runTest(dispatcher) {
+    fun `two quick saves add one bookmark, and turning the page unmarks the button`() = runTest(dispatcher) {
         val viewModel = openViewModel()
         viewModel.onPositionChanged(testLocator("c0.xhtml", 0.2), byUser = true)
 
         viewModel.onBookmarkToggled()
+        viewModel.onBookmarkNoteSaved("")
+        viewModel.onBookmarkNoteSaved("")
         viewModel.onBookmarkToggled()
         assertEquals(1, state(viewModel).bookmarks.size)
+        assertFalse(state(viewModel).isBookmarkNoteOpen)
 
         viewModel.onPositionChanged(testLocator("c1.xhtml", 0.6), byUser = true)
         assertTrue(state(viewModel).pageBookmarks.isEmpty())
+    }
+
+    @Test
+    fun `a bookmark keeps its note and the place it was asked for`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        val position = testLocator("c1.xhtml", 0.6, "Two")
+        viewModel.onPositionChanged(position, byUser = true)
+
+        viewModel.onBookmarkToggled()
+        // The page moving while the note is written does not move the bookmark.
+        viewModel.onPositionChanged(testLocator("c1.xhtml", 0.7), byUser = true)
+        viewModel.onBookmarkNoteSaved("  Read this again  ")
+
+        val added = state(viewModel).bookmarks.single()
+        assertEquals("Read this again", added.note)
+        assertEquals(0.6, added.locator.locations.totalProgression!!, 0.0)
+    }
+
+    @Test
+    fun `cancelling the note adds no bookmark`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onPositionChanged(testLocator("c0.xhtml", 0.2), byUser = true)
+
+        viewModel.onBookmarkToggled()
+        viewModel.onBookmarkNoteDismissed()
+
+        assertFalse(state(viewModel).isBookmarkNoteOpen)
+        assertTrue(state(viewModel).bookmarks.isEmpty())
     }
 
     @Test
@@ -570,6 +606,7 @@ class ReaderViewModelTest {
         viewModel.onPositionChanged(at(0.0), byUser = true)
         viewModel.onPageShown(ShownPage(at(0.0).href, PageMetrics(page = 0, pageCount = 4), "First page"))
         viewModel.onBookmarkToggled()
+        viewModel.onBookmarkNoteSaved("")
         assertEquals(1, state(viewModel).pageBookmarks.size)
 
         viewModel.onPositionChanged(at(0.5), byUser = true)

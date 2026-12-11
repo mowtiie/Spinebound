@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Books with a very long chapter open in scrolling mode, with a note, instead of taking minutes to appear. Paginated can still be chosen while reading.
 - A "Filter and sort" sheet beside the grid/list switch, with status filters and the sort, both remembered.
 - Tooltips that name icon buttons on long press.
+- An optional note when bookmarking a page, shown in the bookmarks list.
 - Adding a large folder is faster, and no longer slows down as the library grows.
 - Add EPUB files or whole folders. Books are read where they are, and watched folders are checked for changes
   when you open the app.

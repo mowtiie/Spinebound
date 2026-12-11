@@ -15,7 +15,7 @@ interface BookmarkRepository {
     // In reading order.
     fun observe(bookId: Long): Flow<List<Bookmark>>
 
-    suspend fun add(bookId: Long, locator: Locator, chapterTitle: String?, snippet: String?)
+    suspend fun add(bookId: Long, locator: Locator, chapterTitle: String?, snippet: String?, note: String? = null)
 
     suspend fun delete(bookmarks: List<Bookmark>)
 
@@ -33,7 +33,7 @@ class DefaultBookmarkRepository @Inject constructor(private val bookmarkDao: Boo
             entities.mapNotNull { it.toBookmark() }.sortedWith(READING_ORDER)
         }
 
-    override suspend fun add(bookId: Long, locator: Locator, chapterTitle: String?, snippet: String?) {
+    override suspend fun add(bookId: Long, locator: Locator, chapterTitle: String?, snippet: String?, note: String?) {
         bookmarkDao.insert(
             BookmarkEntity(
                 bookId = bookId,
@@ -41,7 +41,8 @@ class DefaultBookmarkRepository @Inject constructor(private val bookmarkDao: Boo
                 chapterTitle = chapterTitle,
                 snippet = snippet,
                 progression = locator.locations.totalProgression?.toFloat()?.coerceIn(0f, 1f) ?: 0f,
-                createdAt = clock.now()
+                createdAt = clock.now(),
+                note = note
             )
         )
     }
@@ -57,13 +58,14 @@ class DefaultBookmarkRepository @Inject constructor(private val bookmarkDao: Boo
                 chapterTitle = it.chapterTitle,
                 snippet = it.snippet,
                 progression = it.progression,
-                createdAt = it.createdAt
+                createdAt = it.createdAt,
+                note = it.note
             )
         }
     )
 
     private fun BookmarkEntity.toBookmark(): Bookmark? {
         val locator = converters.jsonToLocator(locatorJson) ?: return null
-        return Bookmark(id, bookId, locator, chapterTitle, snippet, progression, createdAt)
+        return Bookmark(id, bookId, locator, chapterTitle, snippet, progression, createdAt, note)
     }
 }

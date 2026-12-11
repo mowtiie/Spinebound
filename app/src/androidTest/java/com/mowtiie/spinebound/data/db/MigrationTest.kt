@@ -4,6 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +74,31 @@ class MigrationTest {
             database.query("SELECT COUNT(*) FROM bookmarks").use { cursor ->
                 cursor.moveToFirst()
                 assertEquals(1, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrate3To4_keepsBookmarks_withNoNote() {
+        helper.createDatabase(DATABASE, 3).use { database ->
+            database.execSQL(
+                "INSERT INTO books (id, uri, title, file_size, added_at, progression, locator_json, is_finished, " +
+                    "is_missing, folder_id, is_removed, removed_with_folder) " +
+                    "VALUES (1, 'content://books/1', 'Middlemarch', 1024, 5, 0.5, '{}', 0, 0, NULL, 0, 0)"
+            )
+            database.execSQL(
+                "INSERT INTO bookmarks (id, book_id, locator_json, chapter_title, snippet, progression, created_at) " +
+                    "VALUES (1, 1, '{}', 'One', 'Some words', 0.5, 7)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 4, true).use { database ->
+            database.query("SELECT chapter_title, snippet, note FROM bookmarks").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("One", cursor.getString(0))
+                assertEquals("Some words", cursor.getString(1))
+                assertTrue(cursor.isNull(2))
             }
         }
     }

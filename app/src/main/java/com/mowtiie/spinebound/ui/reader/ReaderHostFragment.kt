@@ -24,6 +24,7 @@ import com.mowtiie.spinebound.domain.model.TextAlignment
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -307,15 +308,23 @@ class ReaderHostFragment : Fragment() {
             // Gives up so a page that can never answer does not keep the indicator on for ever.
             withTimeoutOrNull(DRAWN_GIVE_UP_MILLIS) {
                 while (true) {
-                    val request = viewLifecycleOwner.lifecycleScope.async {
-                        current.evaluateJavascript(PageDrawn.SCRIPT)
-                    }
+                    val request = viewLifecycleOwner.lifecycleScope.async { askIfDrawn(current) }
                     if (PageDrawn.isDrawn(request.await())) break
-                    delay(SETTLE_INTERVAL_MILLIS)
+                    delay(DRAWN_POLL_MILLIS)
                 }
             }
             setPageDrawn(true)
         }
+    }
+
+    // Just after the navigator is created, which is when this first asks, it can still be setting itself up and
+    // throw. That only means it is not drawn yet.
+    private suspend fun askIfDrawn(current: EpubNavigatorFragment): String? = try {
+        current.evaluateJavascript(PageDrawn.SCRIPT)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private fun setPageDrawn(isDrawn: Boolean) {
@@ -465,6 +474,7 @@ class ReaderHostFragment : Fragment() {
         const val SETTLE_INTERVAL_MILLIS = 250L
         const val SETTLE_CHECKS = 24
         const val DRAWN_GIVE_UP_MILLIS = 300_000L
+        const val DRAWN_POLL_MILLIS = 50L
         const val REPORT_DELAY_MILLIS = 200L
         const val JUMP_INTERVAL_MILLIS = 500L
         const val JUMP_REPEATS = 2

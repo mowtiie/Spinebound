@@ -166,7 +166,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 - The Day/Night button switches to the opposite of what is showing; Auto and Sepia are chosen in the settings sheet.
 - Night pages keep pictures in their own colors, including those on pages marked as title pages, which Readium would invert. Pictures with "gaiji" in their class are small characters and stay inverted. This is done by adding a style to pages as they are read.
 - Two pages are shown in landscape windows at least 600dp wide, phones included.
-- Tapping the bookmark button asks for an optional note (Save / Cancel); Cancel adds nothing. The note shows in the bookmarks list above the snippet.
+- Tapping the bookmark button opens "Bookmark page" with a Note field that may be left empty (Save / Cancel); Cancel adds nothing. The note shows in the bookmarks list above the snippet.
 - A page is bookmarked when a bookmark's spot is on screen, whatever layout it was made in. The button removes every bookmark on the screen, with Undo; nothing marks the page while the controls are hidden.
 - Right-to-left and vertical-text books cannot be measured yet: a bookmark shows there only at nearly the same position, so after a layout change the button may not be filled.
 - Bookmarks are listed in reading order with chapter, the first words at the top of the screen, percentage and date. Going to one shows the page that contains it and offers "Jump back".

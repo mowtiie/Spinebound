@@ -303,6 +303,11 @@ class ReaderHostFragment : Fragment() {
     // would only queue more.
     private fun watchFirstPage(current: EpubNavigatorFragment) {
         drawnJob?.cancel()
+        // Fixed-layout pages are pictures; there is no layout to wait for.
+        if (sessionId?.let { sessions.get(it) }?.publication?.metadata?.layout == Layout.FIXED) {
+            setPageDrawn(true)
+            return
+        }
         setPageDrawn(false)
         drawnJob = viewLifecycleOwner.lifecycleScope.launch {
             // Gives up so a page that can never answer does not keep the indicator on for ever.
@@ -473,7 +478,7 @@ class ReaderHostFragment : Fragment() {
     private companion object {
         const val SETTLE_INTERVAL_MILLIS = 250L
         const val SETTLE_CHECKS = 24
-        const val DRAWN_GIVE_UP_MILLIS = 300_000L
+        const val DRAWN_GIVE_UP_MILLIS = 120_000L
         const val DRAWN_POLL_MILLIS = 50L
         const val REPORT_DELAY_MILLIS = 200L
         const val JUMP_INTERVAL_MILLIS = 500L

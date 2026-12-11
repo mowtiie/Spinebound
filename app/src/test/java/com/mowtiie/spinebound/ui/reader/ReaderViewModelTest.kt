@@ -93,7 +93,7 @@ class ReaderViewModelTest {
     }
 
     @Test
-    fun `the page counts as not drawn until the host says so, and again after a reopen`() = runTest(dispatcher) {
+    fun `the page counts as not drawn until the host says so, and the host can say it again`() = runTest(dispatcher) {
         val viewModel = openViewModel()
 
         assertFalse(state(viewModel).isPageDrawn)

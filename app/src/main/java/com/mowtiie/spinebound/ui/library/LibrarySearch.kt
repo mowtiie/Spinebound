@@ -107,11 +107,14 @@ internal fun LibrarySearch(
     }
     val bottomInset = searchBottomInset(isDocked)
     val content: @Composable () -> Unit = {
-        Column {
+        val isHintShown = textFieldState.text.isBlank()
+        // The hint centers in the whole panel; results take only the room they need.
+        // Above the keyboard, not behind it.
+        Column(if (isHintShown) Modifier.fillMaxSize().imePadding() else Modifier) {
             FieldChips(fields, onFieldToggle)
             // Nothing is listed until something is typed.
-            if (textFieldState.text.isBlank()) {
-                SearchHint()
+            if (isHintShown) {
+                SearchHint(Modifier.weight(1f))
             } else {
                 SearchResults(results, bottomInset, onResultClick)
             }
@@ -168,14 +171,15 @@ private fun FieldChips(selected: Set<SearchField>, onToggle: (SearchField) -> Un
 }
 
 @Composable
-private fun SearchHint() {
+private fun SearchHint(modifier: Modifier = Modifier) {
+    // Centered in what is left under the chips; scrolls when a large font needs more than that.
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 32.dp, vertical = 48.dp),
+            .padding(horizontal = 32.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_search),

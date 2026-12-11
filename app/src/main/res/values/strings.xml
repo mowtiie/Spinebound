@@ -36,6 +36,11 @@
     <string name="history_empty_title">Nothing read yet</string>
     <string name="history_empty_hint">Books you open show up here, the latest first.</string>
     <string name="history_open_details">Open book details</string>
+    <string name="filter_field_clear">Clear search</string>
+    <string name="reader_chapters_search">Search chapters</string>
+    <string name="reader_bookmarks_search">Search bookmarks</string>
+    <string name="reader_chapters_no_match">No matching chapters</string>
+    <string name="reader_bookmarks_no_match">No matching bookmarks</string>
     <string name="nav_open">Open navigation</string>
     <string name="library_search">Search</string>
     <string name="library_search_hint">Search books</string>

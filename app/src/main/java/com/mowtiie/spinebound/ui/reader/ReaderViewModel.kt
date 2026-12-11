@@ -253,7 +253,17 @@ class ReaderViewModel @Inject constructor(
 
     fun onCommandHandled(id: Long) = state.update { if (it.command?.id == id) it.copy(command = null) else it }
 
-    fun onContentsClick() = state.update { it.copy(isContentsOpen = true, contentsTab = ContentsTab.CHAPTERS) }
+    // Opens with nothing typed into either search field.
+    fun onContentsClick() = state.update {
+        it.copy(isContentsOpen = true, contentsTab = ContentsTab.CHAPTERS, chaptersQuery = "", bookmarksQuery = "")
+    }
+
+    fun onContentsQueryChanged(tab: ContentsTab, query: String) = state.update {
+        when (tab) {
+            ContentsTab.CHAPTERS -> it.copy(chaptersQuery = query)
+            ContentsTab.BOOKMARKS -> it.copy(bookmarksQuery = query)
+        }
+    }
 
     fun onContentsTabSelected(tab: ContentsTab) = state.update { it.copy(contentsTab = tab) }
 
@@ -261,7 +271,9 @@ class ReaderViewModel @Inject constructor(
     private fun showRequestedBookmarks() {
         if (savedState.get<Boolean>(KEY_OPEN_BOOKMARKS) != true) return
         savedState[KEY_OPEN_BOOKMARKS] = false
-        state.update { it.copy(isContentsOpen = true, contentsTab = ContentsTab.BOOKMARKS) }
+        state.update {
+            it.copy(isContentsOpen = true, contentsTab = ContentsTab.BOOKMARKS, chaptersQuery = "", bookmarksQuery = "")
+        }
     }
 
     // Opened from the Bookmarks screen: goes to that bookmark, once. One since deleted is ignored.

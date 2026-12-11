@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.reader
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,10 +45,12 @@ internal fun BookmarksList(
     bookmarks: List<Bookmark>,
     bottomSpace: Dp,
     onSelected: (Bookmark) -> Unit,
-    onDelete: (Bookmark) -> Unit
+    onDelete: (Bookmark) -> Unit,
+    // The list is narrowed by a search, so having none shown does not mean there are none.
+    isFiltered: Boolean = false
 ) {
     if (bookmarks.isEmpty()) {
-        NoBookmarks(bottomSpace)
+        if (isFiltered) NoMatches(R.string.reader_bookmarks_no_match, bottomSpace) else NoBookmarks(bottomSpace)
         return
     }
     LazyColumn(
@@ -143,6 +146,26 @@ internal fun BookmarkRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+// What a search found: nothing, in the middle of what can be seen.
+@Composable
+internal fun NoMatches(@StringRes message: Int, bottomSpace: Dp) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = bottomSpace)
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(message),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

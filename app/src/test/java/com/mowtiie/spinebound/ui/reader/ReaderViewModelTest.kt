@@ -813,6 +813,24 @@ class ReaderViewModelTest {
         }
 
     @Test
+    fun `each tab of the contents keeps its own search, and opening starts clean`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onContentsClick()
+        viewModel.onContentsQueryChanged(ContentsTab.CHAPTERS, "two")
+        viewModel.onContentsQueryChanged(ContentsTab.BOOKMARKS, "note")
+
+        val typed = state(viewModel)
+        assertEquals("two", typed.chaptersQuery)
+        assertEquals("note", typed.bookmarksQuery)
+
+        viewModel.onContentsDismissed()
+        viewModel.onContentsClick()
+        val reopened = state(viewModel)
+        assertEquals("", reopened.chaptersQuery)
+        assertEquals("", reopened.bookmarksQuery)
+    }
+
+    @Test
     fun `the contents button always opens on contents`() = runTest(dispatcher) {
         val viewModel = openViewModel()
         viewModel.onContentsClick()

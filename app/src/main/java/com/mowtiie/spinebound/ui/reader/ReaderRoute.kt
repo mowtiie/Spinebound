@@ -130,6 +130,7 @@ fun ReaderRoute(
             onBookmarkNoteSave = viewModel::onBookmarkNoteSaved,
             onBookmarkNoteDismiss = viewModel::onBookmarkNoteDismissed,
             onContentsTabSelect = viewModel::onContentsTabSelected,
+            onContentsQueryChange = viewModel::onContentsQueryChanged,
             onBookmarkSelect = viewModel::onBookmarkSelected,
             onBookmarkDelete = viewModel::onBookmarkDeleted,
             onRemovalUndo = viewModel::onRemovalUndone,

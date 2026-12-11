@@ -17,13 +17,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
@@ -34,7 +35,9 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +57,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.TocEntry
+import com.mowtiie.spinebound.domain.model.bookmarksMatching
+import com.mowtiie.spinebound.domain.model.chaptersMatching
+import com.mowtiie.spinebound.ui.components.FilterField
 import kotlin.math.roundToInt
 
 // Contents and bookmarks: a bottom sheet that opens at half height on compact windows, a side panel on
@@ -69,11 +75,17 @@ internal fun ContentsSheet(uiState: ReaderUiState, actions: ReaderActions, useSi
             }
         }
     } else if (uiState.isContentsOpen) {
-        ModalBottomSheet(onDismissRequest = actions.onContentsDismiss) {
-            // How far the sheet's content reaches below what can be seen, as it does while only half open.
+        val sheetState = rememberModalBottomSheetState()
+        val density = LocalDensity.current
+        val keyboard = WindowInsets.ime.getBottom(density)
+        // Typing in the search field needs the room: the keyboard would cover a half open sheet.
+        LaunchedEffect(keyboard > 0) { if (keyboard > 0) sheetState.expand() }
+        ModalBottomSheet(onDismissRequest = actions.onContentsDismiss, sheetState = sheetState) {
+            // How far the sheet's content reaches below what can be seen, as it does while only half open, or
+            // while the keyboard is up.
             var hidden by remember { mutableIntStateOf(0) }
-            val navigationBar = WindowInsets.navigationBars.getBottom(LocalDensity.current)
-            val visibleHeight = LocalWindowInfo.current.containerSize.height - navigationBar
+            val navigationBar = WindowInsets.navigationBars.getBottom(density)
+            val visibleHeight = LocalWindowInfo.current.containerSize.height - maxOf(navigationBar, keyboard)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -83,7 +95,7 @@ internal fun ContentsSheet(uiState: ReaderUiState, actions: ReaderActions, useSi
                     }
             ) {
                 // Lists keep their last rows, and the empty state its middle, within what can be seen.
-                Tabs(uiState, actions, bottomSpace = with(LocalDensity.current) { hidden.toDp() })
+                Tabs(uiState, actions, bottomSpace = with(density) { hidden.toDp() })
                 RemovalSnackbar(
                     uiState.removedBookmarks,
                     actions,
@@ -119,12 +131,33 @@ private fun Tabs(uiState: ReaderUiState, actions: ReaderActions, bottomSpace: Dp
                 )
             }
         }
-        when (uiState.contentsTab) {
-            ContentsTab.CHAPTERS ->
-                ChapterList(uiState.contents, uiState.currentChapter, bottomSpace, actions.onChapterSelected)
+        val tab = uiState.contentsTab
+        // Each tab keeps what was typed into it.
+        val query = if (tab == ContentsTab.CHAPTERS) uiState.chaptersQuery else uiState.bookmarksQuery
+        FilterField(
+            value = query,
+            onValueChange = { actions.onContentsQueryChange(tab, it) },
+            hint = stringResource(
+                if (tab == ContentsTab.CHAPTERS) R.string.reader_chapters_search else R.string.reader_bookmarks_search
+            ),
+            modifier = Modifier.padding(horizontal = LIST_MARGIN, vertical = 8.dp)
+        )
+        when (tab) {
+            ContentsTab.CHAPTERS -> ChapterList(
+                uiState.contents,
+                uiState.currentChapter,
+                uiState.chaptersQuery,
+                bottomSpace,
+                actions.onChapterSelected
+            )
 
-            ContentsTab.BOOKMARKS ->
-                BookmarksList(uiState.bookmarks, bottomSpace, actions.onBookmarkSelect, actions.onBookmarkDelete)
+            ContentsTab.BOOKMARKS -> BookmarksList(
+                uiState.bookmarks.bookmarksMatching(uiState.bookmarksQuery),
+                isFiltered = uiState.bookmarksQuery.isNotBlank(),
+                bottomSpace = bottomSpace,
+                onSelected = actions.onBookmarkSelect,
+                onDelete = actions.onBookmarkDelete
+            )
         }
     }
 }
@@ -180,6 +213,7 @@ private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composab
 private fun ChapterList(
     contents: List<TocEntry>,
     currentChapter: Int?,
+    query: String,
     bottomSpace: Dp,
     onChapterSelected: (TocEntry) -> Unit
 ) {
@@ -189,12 +223,21 @@ private fun ChapterList(
     }
     // Starts at the current chapter, with the one before it still in view.
     val listState = rememberLazyListState(((currentChapter ?: 0) - 1).coerceAtLeast(0))
+    // Positions in the whole list, so the current chapter is still the one highlighted.
+    val shown = contents.withIndex().toList().let { all ->
+        val kept = contents.chaptersMatching(query).toSet()
+        all.filter { it.value in kept }
+    }
+    if (shown.isEmpty()) {
+        NoMatches(R.string.reader_chapters_no_match, bottomSpace)
+        return
+    }
     LazyColumn(
         state = listState,
         contentPadding = listPadding(bottomSpace),
         verticalArrangement = Arrangement.spacedBy(ROW_GAP)
     ) {
-        itemsIndexed(contents) { index, entry ->
+        items(shown, key = { it.index }) { (index, entry) ->
             ListItem(
                 selected = index == currentChapter,
                 onClick = { onChapterSelected(entry) },

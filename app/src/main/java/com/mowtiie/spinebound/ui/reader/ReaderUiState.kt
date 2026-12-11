@@ -42,6 +42,9 @@ data class ReaderUiState(
     val currentChapter: Int? = null,
     val isContentsOpen: Boolean = false,
     val contentsTab: ContentsTab = ContentsTab.CHAPTERS,
+    // What each tab of the contents sheet is narrowed to.
+    val chaptersQuery: String = "",
+    val bookmarksQuery: String = "",
     val bookmarks: List<Bookmark> = emptyList(),
     // The bookmarks on the screen being shown.
     val pageBookmarks: List<Bookmark> = emptyList(),

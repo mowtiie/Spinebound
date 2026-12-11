@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
@@ -117,7 +118,8 @@ fun AppDrawer(
 private fun DrawerItems(current: TopLevelDestination?, onSelect: (TopLevelDestination) -> Unit) {
     AppBarTitle(
         text = stringResource(R.string.app_name),
-        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 16.dp)
+        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 16.dp),
+        style = MaterialTheme.typography.titleLarge
     )
     TopLevelDestination.entries.forEach { destination ->
         val isSelected = destination == current

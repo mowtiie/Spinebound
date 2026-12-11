@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,10 +23,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ButtonGroupMenuState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalToggleButton
+import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -67,7 +72,6 @@ import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
-import com.mowtiie.spinebound.ui.components.CoverBackdrop
 import com.mowtiie.spinebound.ui.components.SettingRow
 import com.mowtiie.spinebound.ui.components.SettingsGroup
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
@@ -202,23 +206,18 @@ fun BookDetailsScreen(
     }
 }
 
-// The cover beside what it is, over a blurred copy of itself.
+// The cover beside what it is.
 @Composable
 private fun Header(book: Book, margin: Dp) {
-    Box(
-        Modifier
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
-            .clipToBounds()
+            .padding(horizontal = margin, vertical = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        CoverBackdrop(book.coverPath, Modifier.matchParentSize())
-        Row(
-            modifier = Modifier.padding(horizontal = margin, vertical = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BookCover(book.title, book.coverPath, Modifier.width(120.dp).sharedCover(book.id))
-            Summary(book, Modifier.weight(1f))
-        }
+        BookCover(book.title, book.coverPath, Modifier.width(120.dp).sharedCover(book.id))
+        Summary(book, Modifier.weight(1f))
     }
 }
 
@@ -226,10 +225,11 @@ private fun Header(book: Book, margin: Dp) {
 @Composable
 private fun CoverPanel(book: Book, modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier.clip(MaterialTheme.shapes.extraLarge),
+        modifier = modifier
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow),
         contentAlignment = Alignment.Center
     ) {
-        CoverBackdrop(book.coverPath, Modifier.matchParentSize())
         BookCover(book.title, book.coverPath, Modifier.padding(24.dp).fillMaxWidth().sharedCover(book.id))
     }
 }
@@ -402,7 +402,8 @@ private val PREVIEW_BOOK = Book(
     folderId = null
 )
 
-// A standard button group; a button that does not fit moves into its menu.
+// A standard button group; a button that does not fit moves into its menu. Finished is a toggle: tonal while
+// unread, in the primary color once finished.
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SecondaryActions(
@@ -411,31 +412,58 @@ private fun SecondaryActions(
     onFinishedToggle: () -> Unit,
     onBookmarksClick: () -> Unit
 ) {
-    val finishedLabel = stringResource(
-        if (book.isFinished) R.string.details_mark_unfinished else R.string.details_mark_finished
-    )
+    val finishedLabel =
+        stringResource(if (book.isFinished) R.string.details_finished else R.string.details_mark_finished)
     val bookmarksLabel = stringResource(R.string.details_bookmarks)
-    // A missing file has to be located before its bookmarks can be gone to.
-    val actions = listOfNotNull(
-        finishedLabel to onFinishedToggle,
-        (bookmarksLabel to onBookmarksClick).takeIf { showsBookmarks && !book.isMissing }
-    )
     ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
-        actions.forEach { (label, onClick) ->
-            customItem(
-                buttonGroupContent = { FilledTonalButton(onClick = onClick) { Text(label) } },
-                menuContent = { menu ->
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        onClick = {
-                            menu.dismiss()
-                            onClick()
-                        }
+        customItem(
+            buttonGroupContent = {
+                FilledTonalToggleButton(
+                    checked = book.isFinished,
+                    onCheckedChange = { onFinishedToggle() },
+                    colors = FilledTonalToggleButtonDefaults.colors(
+                        checkedContainerColor = MaterialTheme.colorScheme.primary,
+                        checkedContentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    LabelWithIcon(
+                        icon = if (book.isFinished) R.drawable.ic_check_circle_filled else R.drawable.ic_check_circle,
+                        label = finishedLabel
                     )
                 }
+            },
+            menuContent = { menu -> MenuItem(finishedLabel, menu, onFinishedToggle) }
+        )
+        // A missing file has to be located before its bookmarks can be gone to.
+        if (showsBookmarks && !book.isMissing) {
+            customItem(
+                buttonGroupContent = {
+                    FilledTonalButton(onClick = onBookmarksClick) {
+                        LabelWithIcon(R.drawable.ic_bookmark, bookmarksLabel)
+                    }
+                },
+                menuContent = { menu -> MenuItem(bookmarksLabel, menu, onBookmarksClick) }
             )
         }
     }
+}
+
+@Composable
+private fun LabelWithIcon(icon: Int, label: String) {
+    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    Text(label)
+}
+
+@Composable
+private fun MenuItem(label: String, menu: ButtonGroupMenuState, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        onClick = {
+            menu.dismiss()
+            onClick()
+        }
+    )
 }
 
 @Preview(name = "Light")

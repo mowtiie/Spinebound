@@ -355,18 +355,24 @@ class ReaderViewModel @Inject constructor(
         }
         // The page is about to reflow, and the new layout is opened at the position saved now.
         save()
-        state.update { it.copy(readingModeOverride = mode) }
+        state.update { it.copy(readingModeOverride = mode, isLongChaptersNoticeGiven = true) }
     }
 
     fun onPublisherStylesChanged(enabled: Boolean) = change { setPublisherStyles(enabled) }
 
-    fun onSettingsReset() = change { resetToDefaults() }
+    fun onSettingsReset() {
+        // Back to the defaults for this book too, whatever was picked for it.
+        state.update { it.copy(readingModeOverride = null, isLongChaptersNoticeGiven = true) }
+        change { resetToDefaults() }
+    }
 
     fun onNoticeShown() = state.update { it.copy(showPublisherStylesNotice = false) }
 
     fun onLongChaptersNoticeShown() = state.update { it.copy(isLongChaptersNoticeGiven = true) }
 
     private fun change(write: suspend ReaderPreferencesRepository.() -> Unit) {
+        // A notice about how the book opened is out of date once the reader changes settings themselves.
+        state.update { it.copy(isLongChaptersNoticeGiven = true) }
         // The page is about to reflow, and the new layout is opened at the position saved now.
         save()
         viewModelScope.launch { readerPreferencesRepository.write() }

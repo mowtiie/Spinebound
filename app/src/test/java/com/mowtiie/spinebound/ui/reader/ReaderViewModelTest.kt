@@ -152,6 +152,28 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `resetting settings clears what was picked for a very long chapter book`() = runTest(dispatcher) {
+        val viewModel = openLongChapterViewModel()
+        viewModel.onReadingModeSelected(ReadingMode.PAGINATED)
+
+        viewModel.onSettingsReset()
+
+        val state = state(viewModel)
+        assertEquals(ReadingMode.SCROLL, state.settings.readingMode)
+        assertFalse(state.showLongChaptersNotice)
+    }
+
+    @Test
+    fun `a settings change by the reader ends the opening notice`() = runTest(dispatcher) {
+        readerPreferences.settings.value = ReaderSettings(readingMode = ReadingMode.SCROLL)
+        val viewModel = openLongChapterViewModel()
+
+        viewModel.onSettingsReset()
+
+        assertFalse(state(viewModel).showLongChaptersNotice)
+    }
+
+    @Test
     fun `a very long chapter book changes nothing when the saved mode is already scrolling`() = runTest(dispatcher) {
         readerPreferences.settings.value = ReaderSettings(readingMode = ReadingMode.SCROLL)
 

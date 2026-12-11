@@ -71,9 +71,10 @@ interface ReadingRepository {
     fun close(sessionId: String)
 }
 
-// Short enough on the left that the match is not pushed out of a three line snippet.
 // Pages of one file this size take about seven seconds to lay out, and several times that for larger ones.
 const val VERY_LONG_CHAPTER_BYTES = 1_000_000L
+
+// Short enough on the left that the match is not pushed out of a three line snippet.
 private const val CONTEXT_BEFORE = 40
 private const val CONTEXT_AFTER = 100
 private val WHITESPACE = Regex("\\s+")
@@ -105,10 +106,11 @@ class DefaultReadingRepository @Inject constructor(
             bookDao.setMissing(listOf(bookId), false)
             bookDao.markOpened(bookId, clock.now())
             val readingOrder = publication.readingOrder.map { it.url() }
-            val sessionId = sessions.add(ReaderSession(publication, book.locator))
             val isFixedLayout = publication.metadata.layout == Layout.FIXED
             val isSearchable = publication.isSearchable && !isFixedLayout
+            // Before the session exists: this can be cancelled or fail, and nothing would close the session.
             val hasVeryLongChapter = !isFixedLayout && withContext(dispatcher) { publication.hasVeryLongChapter() }
+            val sessionId = sessions.add(ReaderSession(publication, book.locator))
             return OpenResult.Opened(
                 sessionId,
                 book.title,

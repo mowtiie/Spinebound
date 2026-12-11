@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +76,7 @@ internal fun DisplaySettings(settings: ReaderSettings, actions: DisplayActions, 
             Text(stringResource(it.label()))
         }
 
+        SectionDivider()
         SectionTitle(R.string.display_font_size)
         FontSize(settings.fontSize, actions.onFontSizeChanged)
 
@@ -88,6 +91,7 @@ internal fun DisplaySettings(settings: ReaderSettings, actions: DisplayActions, 
             }
         }
 
+        SectionDivider()
         SectionTitle(R.string.display_line_spacing)
         ConnectedButtons(SpacingPreset.entries, settings.lineSpacing, actions.onLineSpacingSelected) {
             Text(stringResource(it.label()))
@@ -99,15 +103,14 @@ internal fun DisplaySettings(settings: ReaderSettings, actions: DisplayActions, 
         }
 
         SectionTitle(R.string.display_alignment)
-        ConnectedButtons(
-            options = TextAlignment.entries,
-            selected = settings.textAlignment,
-            onSelected = actions.onAlignmentSelected,
-            tooltip = { stringResource(it.label()) }
-        ) {
-            Icon(painterResource(it.icon()), contentDescription = stringResource(it.label()))
+        ConnectedButtons(TextAlignment.entries, settings.textAlignment, actions.onAlignmentSelected) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(it.icon()), contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(it.label()))
+            }
         }
 
+        SectionDivider()
         SectionTitle(R.string.display_layout)
         ConnectedButtons(ReadingMode.entries, settings.readingMode, actions.onReadingModeSelected) {
             Text(stringResource(it.label()))
@@ -146,8 +149,14 @@ private fun SectionTitle(@StringRes title: Int) {
     Text(
         text = stringResource(title),
         modifier = Modifier.semantics { heading() },
-        style = MaterialTheme.typography.titleSmall
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary
     )
+}
+
+@Composable
+private fun SectionDivider() {
+    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 // Connected button group: segmented buttons are deprecated in Expressive.

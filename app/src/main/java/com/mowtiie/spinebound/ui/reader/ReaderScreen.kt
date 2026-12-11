@@ -187,6 +187,9 @@ private fun Reading(
         scaffoldState = scaffoldState,
         sheetPeekHeight = halfScreen,
         sheetContent = { DisplaySettings(uiState.settings, actions.display) },
+        // The app's own surface, not the page's color, so the sheet stands apart from the page in every theme.
+        sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        sheetShadowElevation = 8.dp,
         containerColor = pageTheme.background()
     ) {
         // The scaffold's padding is ignored: the page must not move when the sheet does.

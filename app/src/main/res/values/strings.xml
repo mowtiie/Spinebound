@@ -56,7 +56,28 @@
         <item quantity="other">%1$d selected</item>
     </plurals>
     <string name="library_remove">Remove</string>
-    <string name="library_mark_finished">Mark as finished</string>
+    <string name="library_favorite">Add to favorites</string>
+    <string name="library_unfavorite">Remove from favorites</string>
+    <string name="library_more">More actions</string>
+    <string name="library_set_status">Reading status</string>
+    <string name="library_rate">Rate</string>
+    <string name="library_select_all">Select all</string>
+    <string name="library_deselect_all">Deselect all</string>
+    <string name="library_rating_title">Rate books</string>
+    <string name="library_rating_clear">Clear rating</string>
+    <string name="library_rating_save">Save</string>
+    <plurals name="library_rating_stars">
+        <item quantity="one">Rate %1$d star</item>
+        <item quantity="other">Rate %1$d stars</item>
+    </plurals>
+    <plurals name="library_reset_done">
+        <item quantity="one">%1$d book reset to not started</item>
+        <item quantity="other">%1$d books reset to not started</item>
+    </plurals>
+    <string name="library_book_favorite">Favorite</string>
+    <string name="library_book_rating">%1$d of 5 stars</string>
+    <string name="library_filter_favorites">Favorites</string>
+    <string name="library_sort_rating">Rating</string>
     <plurals name="library_removed">
         <item quantity="one">%1$d book removed</item>
         <item quantity="other">%1$d books removed</item>
@@ -88,6 +109,9 @@
     <string name="details_progress_chapter">%1$d%% · %2$s</string>
     <string name="details_mark_finished">Mark as finished</string>
     <string name="details_finished">Finished</string>
+    <string name="details_favorite">Favorite</string>
+    <string name="details_add_favorite">Add to favorites</string>
+    <string name="details_rating">Rating</string>
     <string name="details_bookmarks">Bookmarks</string>
     <string name="details_cover_view">View cover</string>
     <string name="details_cover_close">Close cover</string>

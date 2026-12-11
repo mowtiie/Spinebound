@@ -27,6 +27,11 @@ fun List<Book>.sortedFor(sort: BookSort): List<Book> {
         )
 
         BookSort.DATE_ADDED -> sortedByDescending { it.addedAt }
+
+        // Best first, with the unrated after the rated.
+        BookSort.RATING -> sortedWith(
+            compareBy<Book> { it.rating == null }.thenByDescending { it.rating ?: 0 }.then(byTitle)
+        )
     }
 }
 
@@ -60,6 +65,8 @@ val Book.status: BookStatus
         lastOpenedAt != null -> BookStatus.READING
         else -> BookStatus.NOT_STARTED
     }
+
+fun List<Book>.favoritesIf(favoritesOnly: Boolean): List<Book> = if (favoritesOnly) filter { it.isFavorite } else this
 
 // Several statuses widen the choice; none leaves every book.
 fun List<Book>.withStatus(statuses: Set<BookStatus>): List<Book> =

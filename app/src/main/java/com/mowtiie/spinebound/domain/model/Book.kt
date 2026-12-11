@@ -2,6 +2,9 @@ package com.mowtiie.spinebound.domain.model
 
 import org.readium.r2.shared.publication.Locator
 
+const val MIN_RATING = 1
+const val MAX_RATING = 5
+
 data class Book(
     val id: Long,
     val uri: String,
@@ -18,5 +21,8 @@ data class Book(
     val locator: Locator?,
     val isFinished: Boolean,
     val isMissing: Boolean,
-    val folderId: Long?
+    val folderId: Long?,
+    val isFavorite: Boolean = false,
+    // 1 to 5; null when not rated.
+    val rating: Int? = null
 )

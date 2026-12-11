@@ -41,6 +41,8 @@ fun BookDetailsRoute(
         onBackClick = onBackClick,
         onReadClick = { uiState.book?.let { onReadClick(it.id) } },
         onFinishedToggle = viewModel::onFinishedToggled,
+        onFavoriteToggle = viewModel::onFavoriteToggled,
+        onRatingSelected = viewModel::onRatingSelected,
         onBookmarksClick = { uiState.book?.let { onBookmarksClick(it.id) } },
         onRemoveConfirm = viewModel::onRemoveConfirmed,
         onLocateClick = { filePicker.launch(arrayOf("application/epub+zip")) },

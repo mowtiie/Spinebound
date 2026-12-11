@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.data.repository
 
+import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.core.DefaultDispatcher
 import com.mowtiie.spinebound.data.db.dao.BookDao
 import com.mowtiie.spinebound.data.db.dao.WatchedFolderDao
@@ -12,6 +13,10 @@ import com.mowtiie.spinebound.data.importer.isFolderDocument
 import com.mowtiie.spinebound.data.importer.releaseUnusedFolderPermissions
 import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.MAX_RATING
+import com.mowtiie.spinebound.domain.model.MIN_RATING
+import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +46,18 @@ interface BookRepository {
 
     suspend fun setFinished(ids: Set<Long>, finished: Boolean)
 
+    suspend fun setFavorite(ids: Set<Long>, favorite: Boolean)
+
+    // Null clears the rating.
+    suspend fun setRating(ids: Set<Long>, rating: Int?)
+
+    // Sets what a book's status shows: finished, read (opened, place kept) or not started (place and progress
+    // cleared). Returns the states the books were in, to put back with restoreReadingStates. Missing is not
+    // something to set.
+    suspend fun setReadingStatus(ids: Set<Long>, status: BookStatus): List<ReadingSnapshot>
+
+    suspend fun restoreReadingStates(snapshots: List<ReadingSnapshot>)
+
     suspend fun relocate(id: Long, uri: String): RelocateResult
 
     // The cover at a size fit for the whole screen, read from the book. Null if the file or cover is not there.
@@ -54,6 +71,7 @@ class DefaultBookRepository @Inject constructor(
     private val documentSource: DocumentSource,
     private val metadataReader: PublicationMetadataReader,
     private val coverStore: CoverStore,
+    private val clock: Clock,
     @param:DefaultDispatcher private val dispatcher: CoroutineDispatcher
 ) : BookRepository {
     override fun observeBooks(): Flow<List<Book>> = bookDao.observeAll()
@@ -105,6 +123,28 @@ class DefaultBookRepository @Inject constructor(
 
     override suspend fun setFinished(ids: Set<Long>, finished: Boolean) = bookDao.setFinished(ids, finished)
 
+    override suspend fun setFavorite(ids: Set<Long>, favorite: Boolean) = bookDao.setFavorite(ids, favorite)
+
+    override suspend fun setRating(ids: Set<Long>, rating: Int?) =
+        bookDao.setRating(ids, rating?.coerceIn(MIN_RATING, MAX_RATING))
+
+    override suspend fun setReadingStatus(ids: Set<Long>, status: BookStatus): List<ReadingSnapshot> = lock.withLock {
+        val before = ids.mapNotNull { bookDao.getById(it) }.map { it.toSnapshot() }
+        when (status) {
+            BookStatus.FINISHED -> bookDao.setFinished(ids, true)
+            BookStatus.READING -> bookDao.setReading(ids, clock.now())
+            BookStatus.NOT_STARTED -> bookDao.setNotStarted(ids)
+            BookStatus.MISSING -> Unit
+        }
+        before
+    }
+
+    override suspend fun restoreReadingStates(snapshots: List<ReadingSnapshot>) = lock.withLock {
+        snapshots.forEach {
+            bookDao.setReadingState(it.bookId, it.isFinished, it.lastOpenedAt, it.progression, it.locator)
+        }
+    }
+
     override suspend fun relocate(id: Long, uri: String): RelocateResult = withContext(dispatcher) {
         lock.withLock { relocateLocked(id, uri) }
     }
@@ -152,5 +192,9 @@ private fun BookEntity.toBook() = Book(
     locator = locator,
     isFinished = isFinished,
     isMissing = isMissing,
-    folderId = folderId
+    folderId = folderId,
+    isFavorite = isFavorite,
+    rating = rating
 )
+
+private fun BookEntity.toSnapshot() = ReadingSnapshot(id, isFinished, lastOpenedAt, progression, locator)

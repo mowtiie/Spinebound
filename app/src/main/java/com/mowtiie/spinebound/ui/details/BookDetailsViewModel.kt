@@ -61,6 +61,15 @@ class BookDetailsViewModel @AssistedInject constructor(
         viewModelScope.launch { bookRepository.setFinished(setOf(bookId), !book.isFinished) }
     }
 
+    fun onFavoriteToggled() {
+        val book = uiState.value.book ?: return
+        viewModelScope.launch { bookRepository.setFavorite(setOf(bookId), !book.isFavorite) }
+    }
+
+    fun onRatingSelected(rating: Int?) {
+        viewModelScope.launch { bookRepository.setRating(setOf(bookId), rating) }
+    }
+
     fun onRemoveConfirmed() {
         viewModelScope.launch {
             bookRepository.remove(setOf(bookId))

@@ -36,6 +36,8 @@ interface AppPreferencesRepository {
     // In one edit, so two quick taps both count.
     suspend fun toggleLibraryFilter(status: BookStatus)
 
+    suspend fun setLibraryFavoritesOnly(favoritesOnly: Boolean)
+
     suspend fun setKeepScreenOn(enabled: Boolean)
 
     suspend fun setVolumeKeysTurnPages(enabled: Boolean)
@@ -75,6 +77,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         }
     }
 
+    override suspend fun setLibraryFavoritesOnly(favoritesOnly: Boolean) = set(LIBRARY_FAVORITES_ONLY, favoritesOnly)
+
     override suspend fun setKeepScreenOn(enabled: Boolean) = set(KEEP_SCREEN_ON, enabled)
 
     override suspend fun setVolumeKeysTurnPages(enabled: Boolean) = set(VOLUME_KEYS_TURN_PAGES, enabled)
@@ -100,6 +104,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             libraryFilters = this[LIBRARY_FILTERS].orEmpty()
                 .mapNotNull { name -> BookStatus.entries.firstOrNull { it.name == name } }
                 .toSet(),
+            libraryFavoritesOnly = this[LIBRARY_FAVORITES_ONLY] ?: defaults.libraryFavoritesOnly,
             keepScreenOn = this[KEEP_SCREEN_ON] ?: defaults.keepScreenOn,
             volumeKeysTurnPages = this[VOLUME_KEYS_TURN_PAGES] ?: defaults.volumeKeysTurnPages,
             tapZonesEnabled = this[TAP_ZONES_ENABLED] ?: defaults.tapZonesEnabled,
@@ -114,6 +119,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_LIBRARY_SORT = "library_sort"
         const val KEY_LIBRARY_LAYOUT = "library_layout"
         const val KEY_LIBRARY_FILTERS = "library_filters"
+        const val KEY_LIBRARY_FAVORITES_ONLY = "library_favorites_only"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_VOLUME_KEYS_TURN_PAGES = "volume_keys_turn_pages"
         const val KEY_TAP_ZONES_ENABLED = "tap_zones_enabled"
@@ -125,6 +131,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         private val LIBRARY_SORT = stringPreferencesKey(KEY_LIBRARY_SORT)
         private val LIBRARY_LAYOUT = stringPreferencesKey(KEY_LIBRARY_LAYOUT)
         private val LIBRARY_FILTERS = stringSetPreferencesKey(KEY_LIBRARY_FILTERS)
+        private val LIBRARY_FAVORITES_ONLY = booleanPreferencesKey(KEY_LIBRARY_FAVORITES_ONLY)
         private val KEEP_SCREEN_ON = booleanPreferencesKey(KEY_KEEP_SCREEN_ON)
         private val VOLUME_KEYS_TURN_PAGES = booleanPreferencesKey(KEY_VOLUME_KEYS_TURN_PAGES)
         private val TAP_ZONES_ENABLED = booleanPreferencesKey(KEY_TAP_ZONES_ENABLED)

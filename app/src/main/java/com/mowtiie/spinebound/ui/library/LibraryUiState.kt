@@ -5,6 +5,7 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SearchField
 
 data class LibraryUiState(
@@ -14,6 +15,7 @@ data class LibraryUiState(
     val isLibraryEmpty: Boolean = false,
     // Statuses the shelf is narrowed to; none means all books.
     val libraryFilters: Set<BookStatus> = emptySet(),
+    val libraryFavoritesOnly: Boolean = false,
     val sort: BookSort = BookSort.RECENTLY_READ,
     val layout: LibraryLayout = LibraryLayout.GRID,
     val searchResults: List<Book> = emptyList(),
@@ -23,6 +25,8 @@ data class LibraryUiState(
     val selectedIds: Set<Long> = emptySet(),
     // Just removed and still undoable.
     val removedIds: Set<Long> = emptySet(),
+    // Just reset to not started, and still undoable.
+    val resetStates: List<ReadingSnapshot> = emptyList(),
     val importState: ImportState = ImportState()
 ) {
     val isEmpty: Boolean get() = !isLoading && isLibraryEmpty
@@ -30,4 +34,13 @@ data class LibraryUiState(
     // There are books, but the filters leave none of them.
     val isFilteredOut: Boolean get() = !isLoading && !isLibraryEmpty && books.isEmpty()
     val isSelecting: Boolean get() = selectedIds.isNotEmpty()
+
+    val isAnyFilterOn: Boolean get() = libraryFilters.isNotEmpty() || libraryFavoritesOnly
+
+    // Every selected book is a favorite already, so the action takes the heart away.
+    val isSelectionFavorite: Boolean
+        get() = selectedIds.isNotEmpty() && books.filter { it.id in selectedIds }.all { it.isFavorite }
+
+    // Every book on the shelf is selected.
+    val isAllSelected: Boolean get() = books.isNotEmpty() && selectedIds.size == books.size
 }

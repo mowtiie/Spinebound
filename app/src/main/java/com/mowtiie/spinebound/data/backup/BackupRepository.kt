@@ -20,7 +20,9 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
+import com.mowtiie.spinebound.domain.model.MAX_RATING
 import com.mowtiie.spinebound.domain.model.MIN_FONT_SIZE
+import com.mowtiie.spinebound.domain.model.MIN_RATING
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -152,6 +154,10 @@ class DefaultBackupRepository @Inject constructor(
             bookDao.updatePosition(current.id, locator, backup.progression.asProgression(), openedAt)
         }
         if (backup.isFinished && !current.isFinished) bookDao.setFinished(listOf(current.id), true)
+        // Kept as a favorite in either copy; a rating already given here is not replaced.
+        if (backup.isFavorite && !current.isFavorite) bookDao.setFavorite(listOf(current.id), true)
+        val rating = backup.rating.asRating()
+        if (rating != null && current.rating == null) bookDao.setRating(listOf(current.id), rating)
     }
 
     private fun BookEntity.toBackup(bookmarks: List<BookmarkEntity>) = BookBackup(
@@ -167,6 +173,8 @@ class DefaultBackupRepository @Inject constructor(
         progression = progression,
         locator = converters.locatorToJson(locator),
         isFinished = isFinished,
+        isFavorite = isFavorite,
+        rating = rating,
         bookmarks = bookmarks.map {
             BookmarkBackup(it.locatorJson, it.chapterTitle, it.snippet, it.progression, it.createdAt, it.note)
         }
@@ -185,7 +193,9 @@ class DefaultBackupRepository @Inject constructor(
         progression = progression.asProgression(),
         locator = converters.jsonToLocator(locator),
         isFinished = isFinished,
-        isMissing = true
+        isMissing = true,
+        isFavorite = isFavorite,
+        rating = rating.asRating()
     )
 
     private fun BookmarkBackup.toEntity(bookId: Long) = BookmarkEntity(
@@ -224,6 +234,9 @@ private fun ReaderSettings.toBackup() = ReaderSettingsBackup(
 )
 
 // A damaged or edited file must not put an impossible value in the database.
+// Anything outside 1 to 5 is no rating.
+private fun Int?.asRating(): Int? = this?.takeIf { it >= MIN_RATING }?.coerceAtMost(MAX_RATING)
+
 private fun Float.asProgression(): Float = if (isFinite()) coerceIn(0f, 1f) else 0f
 
 // Only what the file has and this version understands is changed. The library's filters and how missing books

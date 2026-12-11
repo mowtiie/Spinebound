@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.ui.library
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SearchField
 
 // The screen's events, grouped so previews can omit them.
@@ -22,6 +23,12 @@ data class LibraryActions(
     val onRemoveSelected: () -> Unit = {},
     val onUndoRemove: (Set<Long>) -> Unit = {},
     val onUndoExpired: (Set<Long>) -> Unit = {},
-    val onMarkSelectedFinished: () -> Unit = {},
+    val onSelectAll: () -> Unit = {},
+    val onFavoriteSelectedToggled: () -> Unit = {},
+    val onRateSelected: (Int?) -> Unit = {},
+    val onStatusSelected: (BookStatus) -> Unit = {},
+    val onUndoReset: (List<ReadingSnapshot>) -> Unit = {},
+    val onUndoResetExpired: (List<ReadingSnapshot>) -> Unit = {},
+    val onFavoritesFilterToggled: () -> Unit = {},
     val onImportSummaryShown: () -> Unit = {}
 )

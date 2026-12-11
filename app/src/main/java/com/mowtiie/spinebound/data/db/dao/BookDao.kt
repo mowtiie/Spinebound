@@ -106,4 +106,38 @@ interface BookDao {
             "WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
     )
     suspend fun setMissing(ids: Collection<Long>, missing: Boolean)
+
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_IS_FAVORITE} = :favorite " +
+            "WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
+    )
+    suspend fun setFavorite(ids: Collection<Long>, favorite: Boolean)
+
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_RATING} = :rating " +
+            "WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
+    )
+    suspend fun setRating(ids: Collection<Long>, rating: Int?)
+
+    // Opened before, so it counts as being read, with its place kept.
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_IS_FINISHED} = 0, " +
+            "${BookEntity.COLUMN_LAST_OPENED_AT} = COALESCE(${BookEntity.COLUMN_LAST_OPENED_AT}, :now) " +
+            "WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
+    )
+    suspend fun setReading(ids: Collection<Long>, now: Long)
+
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_IS_FINISHED} = 0, " +
+            "${BookEntity.COLUMN_LAST_OPENED_AT} = NULL, ${BookEntity.COLUMN_PROGRESSION} = 0, " +
+            "${BookEntity.COLUMN_LOCATOR_JSON} = NULL WHERE ${BookEntity.COLUMN_ID} IN (:ids)"
+    )
+    suspend fun setNotStarted(ids: Collection<Long>)
+
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_IS_FINISHED} = :finished, " +
+            "${BookEntity.COLUMN_LAST_OPENED_AT} = :openedAt, ${BookEntity.COLUMN_PROGRESSION} = :progression, " +
+            "${BookEntity.COLUMN_LOCATOR_JSON} = :locator WHERE ${BookEntity.COLUMN_ID} = :id"
+    )
+    suspend fun setReadingState(id: Long, finished: Boolean, openedAt: Long?, progression: Float, locator: Locator?)
 }

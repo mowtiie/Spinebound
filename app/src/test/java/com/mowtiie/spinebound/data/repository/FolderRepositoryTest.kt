@@ -35,6 +35,7 @@ class FolderRepositoryTest : ImporterTest() {
             documents,
             metadata,
             covers,
+            Clock(),
             Dispatchers.Unconfined
         )
 

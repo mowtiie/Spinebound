@@ -60,6 +60,8 @@ data class BookBackup(
     // Readium's Locator JSON, as it is stored in the database.
     val locator: String? = null,
     val isFinished: Boolean = false,
+    val isFavorite: Boolean = false,
+    val rating: Int? = null,
     val bookmarks: List<BookmarkBackup> = emptyList()
 )
 

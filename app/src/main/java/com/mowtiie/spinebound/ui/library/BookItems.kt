@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.RatingLabel
 import com.mowtiie.spinebound.ui.components.sharedCover
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import kotlin.math.roundToInt
@@ -125,6 +127,7 @@ private fun BookGridItem(
         Box {
             BookCover(book.title, book.coverPath, Modifier.fillMaxWidth().sharedCover(book.id))
             if (isSelected) SelectedMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
+            if (book.isFavorite) FavoriteBadge()
         }
         Text(
             text = book.title,
@@ -152,7 +155,9 @@ private fun BookGridItem(
 @Composable
 private fun CoverOnlyItem(book: Book, isSelected: Boolean, isSelecting: Boolean, modifier: Modifier = Modifier) {
     val status = book.statusLabel()
-    val description = listOfNotNull(book.title, book.author, status).joinToString(", ")
+    val favorite = stringResource(R.string.library_book_favorite).takeIf { book.isFavorite }
+    val rating = book.rating?.let { stringResource(R.string.library_book_rating, it) }
+    val description = listOfNotNull(book.title, book.author, status, favorite, rating).joinToString(", ")
     Column(
         modifier = modifier.semantics(mergeDescendants = true) {
             contentDescription = description
@@ -167,6 +172,7 @@ private fun CoverOnlyItem(book: Book, isSelected: Boolean, isSelecting: Boolean,
                 book.isMissing -> StatusBadge(R.drawable.ic_warning, MaterialTheme.colorScheme.error)
                 book.isFinished -> StatusBadge(R.drawable.ic_check_circle_filled, MaterialTheme.colorScheme.primary)
             }
+            if (book.isFavorite) FavoriteBadge()
         }
         LinearProgressIndicator(
             progress = { book.progression },
@@ -174,6 +180,22 @@ private fun CoverOnlyItem(book: Book, isSelected: Boolean, isSelecting: Boolean,
             trackColor = LocalProgressTrack.current
         )
     }
+}
+
+// Top left, opposite the status badge and the selection mark.
+@Composable
+private fun BoxScope.FavoriteBadge() {
+    Icon(
+        painter = painterResource(R.drawable.ic_favorite_filled),
+        contentDescription = null,
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .padding(4.dp)
+            .size(20.dp)
+            .background(MaterialTheme.colorScheme.surface, CircleShape)
+            .padding(2.dp),
+        tint = MaterialTheme.colorScheme.error
+    )
 }
 
 @Composable
@@ -248,12 +270,24 @@ private fun BookListItem(
     val trailing: @Composable () -> Unit = {
         if (isSelected) {
             SelectedMark()
-        } else if (!isDetailed) {
-            // The detailed rows already say it in their lines.
-            Text(
-                text = book.statusLabel() ?: stringResource(R.string.library_progress_percent, book.percent()),
-                color = book.statusColor()
-            )
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (book.isFavorite) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_favorite_filled),
+                        contentDescription = stringResource(R.string.library_book_favorite),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+                // The detailed rows already say the rest in their lines.
+                if (!isDetailed) {
+                    Text(
+                        text = book.statusLabel() ?: stringResource(R.string.library_progress_percent, book.percent()),
+                        color = book.statusColor()
+                    )
+                }
+            }
         }
     }
     val title: @Composable () -> Unit = { Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -321,6 +355,7 @@ private fun BookDetailLines(book: Book) {
             Text(progress, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(lastRead, color = book.statusColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        book.rating?.let { RatingLabel(it) }
     }
 }
 

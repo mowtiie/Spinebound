@@ -103,6 +103,28 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate4To5_keepsBooks_notFavoriteAndUnrated() {
+        helper.createDatabase(DATABASE, 4).use { database ->
+            database.execSQL(
+                "INSERT INTO books (id, uri, title, file_size, added_at, progression, locator_json, is_finished, " +
+                    "is_missing, folder_id, is_removed, removed_with_folder) " +
+                    "VALUES (1, 'content://books/1', 'Middlemarch', 1024, 5, 0.5, '{}', 1, 0, NULL, 0, 0)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 5, true).use { database ->
+            database.query("SELECT title, is_finished, is_favorite, rating FROM books").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("Middlemarch", cursor.getString(0))
+                assertEquals(1, cursor.getInt(1))
+                assertEquals(0, cursor.getInt(2))
+                assertTrue(cursor.isNull(3))
+            }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

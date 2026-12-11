@@ -58,6 +58,17 @@ class BookDetailsViewModelTest {
     }
 
     @Test
+    fun `toggles favorite and sets the rating`() = runTest {
+        val viewModel = loadedViewModel()
+
+        viewModel.onFavoriteToggled()
+        viewModel.onRatingSelected(5)
+        viewModel.onRatingSelected(null)
+
+        assertEquals(listOf("favorite [1] true", "rating [1] 5", "rating [1] null"), books.calls)
+    }
+
+    @Test
     fun `a confirmed removal is purged at once`() = runTest {
         loadedViewModel().onRemoveConfirmed()
 

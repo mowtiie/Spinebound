@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SearchField
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -32,7 +33,8 @@ class LibraryViewModel @Inject constructor(
     private data class Interaction(
         val query: String = "",
         val selectedIds: Set<Long> = emptySet(),
-        val removedIds: Set<Long> = emptySet()
+        val removedIds: Set<Long> = emptySet(),
+        val resetStates: List<ReadingSnapshot> = emptyList()
     )
 
     private val interaction = MutableStateFlow(Interaction())
@@ -60,12 +62,13 @@ class LibraryViewModel @Inject constructor(
         }
         val fields = SearchField.entries.filter { it.name in fieldNames }.toSet()
         val libraryFilters = settings.libraryFilters.intersect(availableFilters.toSet())
-        val shown = sorted.withStatus(libraryFilters)
+        val shown = sorted.withStatus(libraryFilters).favoritesIf(settings.libraryFavoritesOnly)
         LibraryUiState(
             isLoading = false,
             books = shown,
             isLibraryEmpty = books.isEmpty(),
             libraryFilters = libraryFilters,
+            libraryFavoritesOnly = settings.libraryFavoritesOnly,
             sort = settings.librarySort,
             layout = settings.libraryLayout,
             // Nothing is looked for, or listed, until there is something to look for.
@@ -82,6 +85,7 @@ class LibraryViewModel @Inject constructor(
             // Only books on the shelf can stay selected, so a filter change never acts on hidden ones.
             selectedIds = interaction.selectedIds.intersect(shown.map { it.id }.toSet()),
             removedIds = interaction.removedIds,
+            resetStates = interaction.resetStates,
             importState = importState
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LibraryUiState())
@@ -98,8 +102,17 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { appPreferencesRepository.toggleLibraryFilter(status) }
     }
 
+    fun onFavoritesFilterToggled() {
+        viewModelScope.launch {
+            appPreferencesRepository.setLibraryFavoritesOnly(!uiState.value.libraryFavoritesOnly)
+        }
+    }
+
     fun onFiltersCleared() {
-        viewModelScope.launch { appPreferencesRepository.setLibraryFilters(emptySet()) }
+        viewModelScope.launch {
+            appPreferencesRepository.setLibraryFilters(emptySet())
+            appPreferencesRepository.setLibraryFavoritesOnly(false)
+        }
     }
 
     fun onQueryChanged(query: String) = interaction.update { it.copy(query = query) }
@@ -137,10 +150,45 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { bookRepository.purgeRemoved(ids) }
     }
 
-    fun onMarkSelectedFinished() {
+    fun onSelectAll() {
+        val shown = uiState.value.books.map { it.id }.toSet()
+        interaction.update { it.copy(selectedIds = shown) }
+    }
+
+    // All of them become favorites, unless they all are already, which takes the heart away.
+    fun onFavoriteSelectedToggled() {
+        val state = uiState.value
+        val chosen = state.books.filter { it.id in state.selectedIds }
+        if (chosen.isEmpty()) return
+        val favorite = !chosen.all { it.isFavorite }
+        viewModelScope.launch { bookRepository.setFavorite(chosen.map { it.id }.toSet(), favorite) }
+    }
+
+    fun onRateSelected(rating: Int?) {
         val ids = uiState.value.selectedIds
-        onSelectionCleared()
-        viewModelScope.launch { bookRepository.setFinished(ids, true) }
+        if (ids.isEmpty()) return
+        viewModelScope.launch { bookRepository.setRating(ids, rating) }
+    }
+
+    fun onStatusSelected(status: BookStatus) {
+        val ids = uiState.value.selectedIds
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val before = bookRepository.setReadingStatus(ids, status)
+            // Starting over loses the place in the book, so it can be undone.
+            if (status == BookStatus.NOT_STARTED) interaction.update { it.copy(resetStates = before) }
+        }
+    }
+
+    fun onUndoReset(states: List<ReadingSnapshot>) {
+        forgetReset(states)
+        viewModelScope.launch { bookRepository.restoreReadingStates(states) }
+    }
+
+    fun onUndoResetExpired(states: List<ReadingSnapshot>) = forgetReset(states)
+
+    private fun forgetReset(states: List<ReadingSnapshot>) = interaction.update {
+        if (it.resetStates == states) it.copy(resetStates = emptyList()) else it
     }
 
     fun onFilesPicked(uris: List<String>) = importRepository.importFiles(uris)

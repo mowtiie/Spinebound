@@ -9,6 +9,7 @@ import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SearchField
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
@@ -156,14 +157,84 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun `marks the selection as finished`() = runTest {
+    fun `select all takes every book the shelf shows, not the hidden ones`() = runTest {
         val viewModel = loadedViewModel()
+        val reading = testBook(id = 3, title = "Walden", lastOpenedAt = 10)
+        books.emit(listOf(dracula, emma, reading))
+        viewModel.onFilterToggled(BookStatus.READING)
+
+        viewModel.onSelectAll()
+
+        assertEquals(setOf(3L), viewModel.uiState.value.selectedIds)
+        assertTrue(viewModel.uiState.value.isAllSelected)
+    }
+
+    @Test
+    fun `favorite makes all selected books favorites, and takes it away once they all are`() = runTest {
+        val viewModel = loadedViewModel()
+        books.emit(listOf(dracula, emma.copy(isFavorite = true)))
+        viewModel.onSelectAll()
+
+        viewModel.onFavoriteSelectedToggled()
+        books.emit(listOf(dracula.copy(isFavorite = true), emma.copy(isFavorite = true)))
+        assertTrue(viewModel.uiState.value.isSelectionFavorite)
+        viewModel.onFavoriteSelectedToggled()
+
+        assertEquals(listOf("favorite [2, 1] true", "favorite [2, 1] false"), books.calls)
+        assertTrue(viewModel.uiState.value.isSelecting)
+    }
+
+    @Test
+    fun `rating applies to the selection, and null clears it`() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.onSelectionToggled(1)
+
+        viewModel.onRateSelected(4)
+        viewModel.onRateSelected(null)
+
+        assertEquals(listOf("rating [1] 4", "rating [1] null"), books.calls)
+    }
+
+    @Test
+    fun `a status is set on the selection, and only not started can be undone`() = runTest {
+        val viewModel = loadedViewModel()
+        books.snapshots = listOf(ReadingSnapshot(2, false, 5, 0.4f, null))
         viewModel.onSelectionToggled(2)
 
-        viewModel.onMarkSelectedFinished()
+        viewModel.onStatusSelected(BookStatus.FINISHED)
+        assertTrue(viewModel.uiState.value.resetStates.isEmpty())
 
-        assertEquals(listOf("finished [2] true"), books.calls)
-        assertFalse(viewModel.uiState.value.isSelecting)
+        viewModel.onStatusSelected(BookStatus.NOT_STARTED)
+        val states = viewModel.uiState.value.resetStates
+        assertEquals(1, states.size)
+
+        viewModel.onUndoReset(states)
+
+        assertEquals(
+            listOf("status [2] FINISHED", "status [2] NOT_STARTED", "restore states [2]"),
+            books.calls
+        )
+        assertTrue(viewModel.uiState.value.resetStates.isEmpty())
+        // The selection is kept, so another action can follow.
+        assertTrue(viewModel.uiState.value.isSelecting)
+    }
+
+    @Test
+    fun `the favorites filter narrows the shelf, clears with the others, and rating sorts`() = runTest {
+        val viewModel = loadedViewModel()
+        val loved = testBook(id = 3, title = "Walden", isFavorite = true, rating = 5)
+        val liked = testBook(id = 4, title = "Persuasion", rating = 3)
+        books.emit(listOf(dracula, loved, liked))
+
+        viewModel.onFavoritesFilterToggled()
+        assertEquals(listOf(loved), viewModel.uiState.value.books)
+        assertTrue(viewModel.uiState.value.isAnyFilterOn)
+
+        viewModel.onFiltersCleared()
+        viewModel.onSortSelected(BookSort.RATING)
+
+        assertEquals(listOf(loved, liked, dracula), viewModel.uiState.value.books)
+        assertFalse(viewModel.uiState.value.isAnyFilterOn)
     }
 
     @Test

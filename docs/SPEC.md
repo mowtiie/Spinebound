@@ -22,7 +22,7 @@ Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · 
 | File storage | Read in place via SAF URIs with persistable permissions; no copying |
 | Default reading mode | Paginated |
 | Reader page theme | Follows app light/dark by default ("Auto"), user can override |
-| v1.0 features | Library, reader, reader customization, bookmarks with optional notes, in-book search, library import/export |
+| v1.0 features | Library, reader, reader customization, bookmarks with optional notes, favorites and star ratings, in-book search, library import/export |
 | Later | Highlights and notes on selected text, text-to-speech, reading stats, PDF/CBZ, OPDS, WebDAV sync |
 | License | GPLv3; no proprietary dependencies (keeps F-Droid possible) |
 | Formatting | ktlint (android_studio style) via the ktlint Gradle plugin |
@@ -103,6 +103,8 @@ com.mowtiie.spinebound
 | folder_id | Long? | FK → watched_folders, SET NULL |
 | is_removed | Boolean | removed from the library but remembered (version 2) |
 | removed_with_folder | Boolean | removed along with its watched folder; kept until added again (version 3) |
+| is_favorite | Boolean | marked as a favorite (version 5) |
+| rating | Int? | 1 to 5 stars; null when not rated (version 5) |
 
 **bookmarks** (`BookmarkEntity`)
 
@@ -126,7 +128,7 @@ com.mowtiie.spinebound
 | display_name | String | |
 | last_scanned_at | Long? | |
 
-Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`, `LibraryLayout { GRID, COVERS, LIST, DETAILS }`, `ReaderTheme { AUTO, DAY, SEPIA, NIGHT }`, `ReadingMode { PAGINATED, SCROLL }`, `SpacingPreset { COMPACT, NORMAL, RELAXED }`, `TextAlignment { START, JUSTIFIED }`, `ThemeMode { SYSTEM, LIGHT, DARK }`, `ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }`, `ContrastLevel { STANDARD, MEDIUM, HIGH }`, `MissingBooksBehavior { KEEP, REMOVE }`.
+Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, RATING }`, `LibraryLayout { GRID, COVERS, LIST, DETAILS }`, `ReaderTheme { AUTO, DAY, SEPIA, NIGHT }`, `ReadingMode { PAGINATED, SCROLL }`, `SpacingPreset { COMPACT, NORMAL, RELAXED }`, `TextAlignment { START, JUSTIFIED }`, `ThemeMode { SYSTEM, LIGHT, DARK }`, `ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }`, `ContrastLevel { STANDARD, MEDIUM, HIGH }`, `MissingBooksBehavior { KEEP, REMOVE }`.
 
 ### Importing rules
 
@@ -204,6 +206,9 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - Library messages (books added, removed with Undo) show at the bottom, under the Add button, which moves up while one shows.
 - The Add menu's items are "Files" and "Folder".
 - Library search opens empty, with a hint, and lists nothing until something is typed. Chips choose the fields it looks in: Title, Author, Publisher, Language (code or name), Description; several widen the match, none means Title and Author. The chosen fields are kept with the query. Status filters live in the Library Filter sheet. Each book has one status, with missing and then finished taking precedence.
+- Selecting books (long press) shows a floating toolbar with Remove, Favorite (adds the heart to all, or takes it away once all have it) and a More menu: Reading status (Not started, Reading, Finished), Rate (1 to 5 stars for all, or clear) and Select all. Not started clears the place, progress and last-read date of the books, keeps their bookmarks, and offers Undo; Reading marks them as opened with the place kept; Finished marks them finished. The selection stays after these actions.
+- Favorites show a heart on covers and rows; the detailed list shows the rating. The Library Filter sheet has a Favorites chip (it narrows the shelf together with the status chips) and Sort by Rating (best first, unrated last). Book details has the star rating (tap the current star to clear) and a heart toggle.
+- Export and import carry favorites and ratings: a favorite in either copy stays a favorite, and a rating given here is not replaced by the file's.
 - The Display settings sheet opens at half the screen and can be dragged up to show every setting.
 - On Book details the cover opens full screen (pinch, drag, double tap). Covers are stored at up to 400×600; the viewer reads a copy of up to 1600×2400 from the book file for it, in memory only, and keeps the stored one if the file is missing or has no cover.
 - The reader's toolbar has a Book details button. Details opened from there has no Remove or Bookmarks, and its reading button, like Back, returns to the page.

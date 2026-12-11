@@ -156,6 +156,34 @@ class BackupRepositoryTest : ImporterTest() {
     }
 
     @Test
+    fun `favorites and ratings come back, a rating already given here is kept, and a bad one is dropped`() = runTest {
+        appPreferences.emit(AppSettings())
+        importer.import(epub("picker:emma", title = "Emma"), folderId = null)
+        importer.import(epub("picker:dracula", title = "Dracula"), folderId = null)
+        val ids = books().associate { it.title to it.id }
+        database.bookDao().setFavorite(listOf(ids.getValue("Emma")), true)
+        database.bookDao().setRating(listOf(ids.getValue("Emma")), 4)
+        database.bookDao().setRating(listOf(ids.getValue("Dracula")), 5)
+        repository.export("file:backup")
+        database.bookDao().setFavorite(listOf(ids.getValue("Emma")), false)
+        database.bookDao().setRating(listOf(ids.getValue("Emma")), null)
+        database.bookDao().setRating(listOf(ids.getValue("Dracula")), 2)
+
+        repository.import("file:backup")
+
+        val emma = books().first { it.title == "Emma" }
+        assertTrue(emma.isFavorite)
+        assertEquals(4, emma.rating)
+        // Rated here already, so the file does not replace it.
+        assertEquals(2, books().first { it.title == "Dracula" }.rating)
+
+        files.written["file:bad"] = files.written.getValue("file:backup").replace("\"rating\": 4", "\"rating\": 99")
+        database.bookDao().setRating(listOf(ids.getValue("Emma")), null)
+        repository.import("file:bad")
+        assertEquals(5, books().first { it.title == "Emma" }.rating)
+    }
+
+    @Test
     fun `the file says what it is, so another kind of file is refused`() = runTest {
         appPreferences.emit(AppSettings())
         repository.export("file:backup")

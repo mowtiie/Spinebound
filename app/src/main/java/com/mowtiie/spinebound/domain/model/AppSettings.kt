@@ -8,6 +8,8 @@ data class AppSettings(
     val libraryLayout: LibraryLayout = LibraryLayout.GRID,
     // Statuses the library is narrowed to; none shows every book.
     val libraryFilters: Set<BookStatus> = emptySet(),
+    // Narrows the library to favorites, besides any status filters.
+    val libraryFavoritesOnly: Boolean = false,
     val keepScreenOn: Boolean = true,
     val volumeKeysTurnPages: Boolean = false,
     val tapZonesEnabled: Boolean = true,

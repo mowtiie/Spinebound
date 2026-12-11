@@ -2,7 +2,7 @@ package com.mowtiie.spinebound.domain.model
 
 // Entry names are persisted; renaming one resets that preference for existing users.
 
-enum class BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }
+enum class BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, RATING }
 
 // COVERS is the grid with covers only, DETAILS the list with more about each book.
 enum class LibraryLayout {

@@ -46,17 +46,18 @@ import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
-// Which books the shelf shows and in what order. Opens as tall as its content; when a large font or a short screen
-// needs more, dragging it up gives the rest of the height.
+// Which books the shelf shows and in what order. Opens as tall as its content, up to the full screen height.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryFilterSheet(
     available: List<BookStatus>,
     filters: Set<BookStatus>,
+    isFavoritesOnly: Boolean,
     sort: BookSort,
     layout: LibraryLayout,
     horizontalMargin: Dp,
     onFilterToggle: (BookStatus) -> Unit,
+    onFavoritesToggle: () -> Unit,
     onFiltersClear: () -> Unit,
     onSortSelect: (BookSort) -> Unit,
     onLayoutSelect: (LibraryLayout) -> Unit,
@@ -64,11 +65,11 @@ internal fun LibraryFilterSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         FilterSheetContent(
-            available, filters, sort, layout, horizontalMargin,
-            onFilterToggle, onFiltersClear, onSortSelect, onLayoutSelect
+            available, filters, isFavoritesOnly, sort, layout, horizontalMargin,
+            onFilterToggle, onFavoritesToggle, onFiltersClear, onSortSelect, onLayoutSelect
         )
     }
 }
@@ -78,10 +79,12 @@ internal fun LibraryFilterSheet(
 private fun FilterSheetContent(
     available: List<BookStatus>,
     filters: Set<BookStatus>,
+    isFavoritesOnly: Boolean,
     sort: BookSort,
     layout: LibraryLayout,
     horizontalMargin: Dp,
     onFilterToggle: (BookStatus) -> Unit,
+    onFavoritesToggle: () -> Unit,
     onFiltersClear: () -> Unit,
     onSortSelect: (BookSort) -> Unit,
     onLayoutSelect: (LibraryLayout) -> Unit
@@ -95,11 +98,12 @@ private fun FilterSheetContent(
         // As tall as the button, so the chips do not move when it comes and goes.
         Row(modifier = Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(R.string.library_filter_show, Modifier.weight(1f))
-            if (filters.isNotEmpty()) {
+            if (filters.isNotEmpty() || isFavoritesOnly) {
                 TextButton(onClick = onFiltersClear) { Text(stringResource(R.string.library_filter_clear)) }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OptionChip(stringResource(R.string.library_filter_favorites), isFavoritesOnly, onFavoritesToggle)
             available.sortedBy { CHIP_ORDER.indexOf(it) }.forEach { status ->
                 OptionChip(stringResource(status.label()), status in filters) { onFilterToggle(status) }
             }
@@ -222,6 +226,7 @@ internal fun BookSort.label(): Int = when (this) {
     BookSort.AUTHOR -> R.string.library_sort_author
     BookSort.RECENTLY_READ -> R.string.library_sort_recently_read
     BookSort.DATE_ADDED -> R.string.library_sort_date_added
+    BookSort.RATING -> R.string.library_sort_rating
 }
 
 // Following a book from unread to read, with Missing apart at the end.
@@ -246,10 +251,12 @@ private fun FilterSheetContentPreview() {
             FilterSheetContent(
                 available = BookStatus.entries,
                 filters = setOf(BookStatus.READING),
+                isFavoritesOnly = true,
                 sort = BookSort.RECENTLY_READ,
                 layout = LibraryLayout.GRID,
                 horizontalMargin = 16.dp,
                 onFilterToggle = {},
+                onFavoritesToggle = {},
                 onFiltersClear = {},
                 onSortSelect = {},
                 onLayoutSelect = {}

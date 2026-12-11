@@ -33,6 +33,9 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
         emit(current.copy(libraryFilters = if (status in filters) filters - status else filters + status))
     }
 
+    override suspend fun setLibraryFavoritesOnly(favoritesOnly: Boolean) =
+        emit(current.copy(libraryFavoritesOnly = favoritesOnly))
+
     override suspend fun setThemeMode(themeMode: ThemeMode) = emit(current.copy(themeMode = themeMode))
 
     override suspend fun setDynamicColor(enabled: Boolean) = emit(current.copy(dynamicColor = enabled))

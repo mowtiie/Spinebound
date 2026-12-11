@@ -63,7 +63,12 @@ data class BookEntity(
     val isRemoved: Boolean = false,
     // Removed along with its watched folder, so adding that folder or the file again brings it back.
     @ColumnInfo(name = COLUMN_REMOVED_WITH_FOLDER, defaultValue = "0")
-    val removedWithFolder: Boolean = false
+    val removedWithFolder: Boolean = false,
+    @ColumnInfo(name = COLUMN_IS_FAVORITE, defaultValue = "0")
+    val isFavorite: Boolean = false,
+    // 1 to 5; null when the book has not been rated.
+    @ColumnInfo(name = COLUMN_RATING)
+    val rating: Int? = null
 ) {
     companion object {
         const val TABLE_NAME = "books"
@@ -85,5 +90,7 @@ data class BookEntity(
         const val COLUMN_FOLDER_ID = "folder_id"
         const val COLUMN_IS_REMOVED = "is_removed"
         const val COLUMN_REMOVED_WITH_FOLDER = "removed_with_folder"
+        const val COLUMN_IS_FAVORITE = "is_favorite"
+        const val COLUMN_RATING = "rating"
     }
 }

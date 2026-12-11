@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.data.repository
 
+import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.DatabaseTest
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.importer.PermissionResult
@@ -25,6 +26,7 @@ class BookRepositoryTest : DatabaseTest() {
             documents,
             metadata,
             covers,
+            Clock(),
             Dispatchers.Unconfined
         )
 

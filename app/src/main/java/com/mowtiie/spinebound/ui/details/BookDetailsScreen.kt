@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
@@ -74,8 +75,10 @@ import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.RatingStars
 import com.mowtiie.spinebound.ui.components.SettingRow
 import com.mowtiie.spinebound.ui.components.SettingsGroup
+import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.TooltipIconButtonStyle
 import com.mowtiie.spinebound.ui.components.sharedCover
@@ -97,6 +100,8 @@ fun BookDetailsScreen(
     onBackClick: () -> Unit,
     onReadClick: () -> Unit,
     onFinishedToggle: () -> Unit,
+    onFavoriteToggle: () -> Unit,
+    onRatingSelected: (Int?) -> Unit,
     onBookmarksClick: () -> Unit,
     onRemoveConfirm: () -> Unit,
     onLocateClick: () -> Unit,
@@ -152,7 +157,16 @@ fun BookDetailsScreen(
     ) { innerPadding ->
         val book = uiState.book ?: return@Scaffold
         val actions: @Composable () -> Unit = {
-            Actions(book, isOpenedFromReader, onReadClick, onFinishedToggle, onBookmarksClick, onLocateClick)
+            Actions(
+                book,
+                isOpenedFromReader,
+                onReadClick,
+                onFinishedToggle,
+                onFavoriteToggle,
+                onRatingSelected,
+                onBookmarksClick,
+                onLocateClick
+            )
         }
         val about: @Composable () -> Unit = {
             book.description?.let { Description(it) }
@@ -309,6 +323,8 @@ private fun Actions(
     isOpenedFromReader: Boolean,
     onReadClick: () -> Unit,
     onFinishedToggle: () -> Unit,
+    onFavoriteToggle: () -> Unit,
+    onRatingSelected: (Int?) -> Unit,
     onBookmarksClick: () -> Unit,
     onLocateClick: () -> Unit
 ) {
@@ -319,6 +335,7 @@ private fun Actions(
         // A missing file has to be located before it can be read.
         if (book.isMissing) MissingCard(onLocateClick) else ReadButton(book, onReadClick)
         SecondaryActions(book, !isOpenedFromReader, onFinishedToggle, onBookmarksClick)
+        Rating(book, onRatingSelected, onFavoriteToggle)
     }
 }
 
@@ -476,6 +493,40 @@ private fun SecondaryActions(
     }
 }
 
+// The stars are tapped to rate; the star of the current rating is tapped to take it away. The heart marks a favorite.
+@Composable
+private fun Rating(book: Book, onRatingSelected: (Int?) -> Unit, onFavoriteToggle: () -> Unit) {
+    val favoriteLabel =
+        stringResource(if (book.isFavorite) R.string.details_favorite else R.string.details_add_favorite)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = stringResource(R.string.details_rating),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RatingStars(book.rating, onRatingSelected)
+            Tooltip(favoriteLabel) {
+                FilledTonalIconToggleButton(
+                    checked = book.isFavorite,
+                    onCheckedChange = { onFavoriteToggle() },
+                    colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+                        checkedContainerColor = MaterialTheme.colorScheme.primary,
+                        checkedContentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (book.isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite
+                        ),
+                        contentDescription = favoriteLabel
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun LabelWithIcon(icon: Int, label: String) {
     Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
@@ -505,6 +556,8 @@ private fun BookDetailsScreenPreview() {
             onBackClick = {},
             onReadClick = {},
             onFinishedToggle = {},
+            onFavoriteToggle = {},
+            onRatingSelected = {},
             onBookmarksClick = {},
             onRemoveConfirm = {},
             onLocateClick = {},
@@ -538,6 +591,8 @@ private fun PreviewDetails(book: Book, isOpenedFromReader: Boolean = false) {
         onBackClick = {},
         onReadClick = {},
         onFinishedToggle = {},
+        onFavoriteToggle = {},
+        onRatingSelected = {},
         onBookmarksClick = {},
         onRemoveConfirm = {},
         onLocateClick = {},

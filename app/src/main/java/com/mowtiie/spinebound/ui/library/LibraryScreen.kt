@@ -2,6 +2,8 @@ package com.mowtiie.spinebound.ui.library
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +19,9 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -24,6 +29,8 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -49,6 +56,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -66,9 +74,11 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
@@ -94,6 +104,8 @@ fun LibraryScreen(
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var isAddMenuOpen by rememberSaveable { mutableStateOf(false) }
     var isFilterSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var isRatingOpen by rememberSaveable { mutableStateOf(false) }
+    var isStatusOpen by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     // Messages sit at the bottom, under the add button, which moves up out of their way while one shows.
     var snackbarHeight by remember { mutableIntStateOf(0) }
@@ -133,6 +145,7 @@ fun LibraryScreen(
         snapshotFlow { searchText.text.toString() }.collect(actions.onQueryChanged)
     }
     UndoRemovalSnackbar(uiState.removedIds, snackbarHostState, actions)
+    UndoResetSnackbar(uiState.resetStates, snackbarHostState, actions)
     ImportSummarySnackbar(uiState.importState.summary, snackbarHostState, actions.onImportSummaryShown)
     BackHandler(enabled = uiState.isSelecting, onBack = actions.onSelectionCleared)
 
@@ -146,7 +159,7 @@ fun LibraryScreen(
                     SelectionTopBar(uiState.selectedIds.size, actions.onSelectionCleared, scrollBehavior)
                 } else {
                     LibraryTopBar(
-                        hasFilters = uiState.libraryFilters.isNotEmpty(),
+                        hasFilters = uiState.isAnyFilterOn,
                         onFilterClick = { isFilterSheetOpen = true },
                         onSearchClick = { isSearchOpen = true },
                         onSettingsClick = actions.onSettingsClick,
@@ -184,7 +197,14 @@ fun LibraryScreen(
                     listState = listState
                 )
                 if (uiState.isSelecting) {
-                    SelectionToolbar(actions, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+                    SelectionToolbar(
+                        actions = actions,
+                        isFavorite = uiState.isSelectionFavorite,
+                        isAllSelected = uiState.isAllSelected,
+                        onRateClick = { isRatingOpen = true },
+                        onStatusClick = { isStatusOpen = true },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+                    )
                 }
             }
         }
@@ -197,14 +217,35 @@ fun LibraryScreen(
                 .onSizeChanged { snackbarHeight = it.height }
         )
 
+        if (isRatingOpen) {
+            RatingDialog(
+                onSave = {
+                    isRatingOpen = false
+                    actions.onRateSelected(it)
+                },
+                onDismiss = { isRatingOpen = false }
+            )
+        }
+        if (isStatusOpen) {
+            StatusDialog(
+                onSelect = {
+                    isStatusOpen = false
+                    actions.onStatusSelected(it)
+                },
+                onDismiss = { isStatusOpen = false }
+            )
+        }
+
         if (isFilterSheetOpen) {
             LibraryFilterSheet(
                 available = uiState.availableFilters,
                 filters = uiState.libraryFilters,
+                isFavoritesOnly = uiState.libraryFavoritesOnly,
                 sort = uiState.sort,
                 layout = uiState.layout,
                 horizontalMargin = horizontalMargin,
                 onFilterToggle = actions.onFilterToggled,
+                onFavoritesToggle = actions.onFavoritesFilterToggled,
                 onFiltersClear = actions.onFiltersCleared,
                 onSortSelect = actions.onSortSelected,
                 onLayoutSelect = actions.onLayoutSelected,
@@ -360,7 +401,15 @@ private fun SelectionTopBar(count: Int, onClose: () -> Unit, scrollBehavior: Top
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SelectionToolbar(actions: LibraryActions, modifier: Modifier = Modifier) {
+private fun SelectionToolbar(
+    actions: LibraryActions,
+    isFavorite: Boolean,
+    isAllSelected: Boolean,
+    onRateClick: () -> Unit,
+    onStatusClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isMenuOpen by remember { mutableStateOf(false) }
     HorizontalFloatingToolbar(
         expanded = true,
         modifier = modifier,
@@ -373,10 +422,84 @@ private fun SelectionToolbar(actions: LibraryActions, modifier: Modifier = Modif
             onClick = actions.onRemoveSelected
         )
         TooltipIconButton(
-            R.drawable.ic_check_circle,
-            stringResource(R.string.library_mark_finished),
-            onClick = actions.onMarkSelectedFinished
+            icon = if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
+            label = stringResource(if (isFavorite) R.string.library_unfavorite else R.string.library_favorite),
+            onClick = actions.onFavoriteSelectedToggled
         )
+        Box {
+            TooltipIconButton(
+                R.drawable.ic_more_vert,
+                stringResource(R.string.library_more),
+                onClick = { isMenuOpen = true }
+            )
+            DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                MoreItem(R.string.library_set_status, R.drawable.ic_checklist) {
+                    isMenuOpen = false
+                    onStatusClick()
+                }
+                MoreItem(R.string.library_rate, R.drawable.ic_star) {
+                    isMenuOpen = false
+                    onRateClick()
+                }
+                MoreItem(
+                    label = if (isAllSelected) R.string.library_deselect_all else R.string.library_select_all,
+                    icon = R.drawable.ic_select_all
+                ) {
+                    isMenuOpen = false
+                    if (isAllSelected) actions.onSelectionCleared() else actions.onSelectAll()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreItem(@StringRes label: Int, @DrawableRes icon: Int, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+        onClick = onClick
+    )
+}
+
+// What the selected books count as: not started, being read, or finished.
+@Composable
+private fun StatusDialog(onSelect: (BookStatus) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.library_set_status)) },
+        text = {
+            Column {
+                SETTABLE_STATUSES.forEach { status ->
+                    ListItem(
+                        onClick = { onSelect(status) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    ) { Text(stringResource(status.label())) }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
+}
+
+private val SETTABLE_STATUSES = listOf(BookStatus.NOT_STARTED, BookStatus.READING, BookStatus.FINISHED)
+
+@Composable
+private fun UndoResetSnackbar(states: List<ReadingSnapshot>, hostState: SnackbarHostState, actions: LibraryActions) {
+    val resources = LocalResources.current
+    val currentActions by rememberUpdatedState(actions)
+    LaunchedEffect(states) {
+        if (states.isEmpty()) return@LaunchedEffect
+        val result = hostState.showSnackbar(
+            message = resources.getQuantityString(R.plurals.library_reset_done, states.size, states.size),
+            actionLabel = resources.getString(R.string.library_undo),
+            duration = SnackbarDuration.Long
+        )
+        when (result) {
+            SnackbarResult.ActionPerformed -> currentActions.onUndoReset(states)
+            SnackbarResult.Dismissed -> currentActions.onUndoResetExpired(states)
+        }
     }
 }
 

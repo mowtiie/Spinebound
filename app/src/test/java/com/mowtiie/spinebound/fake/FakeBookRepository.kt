@@ -3,6 +3,8 @@ package com.mowtiie.spinebound.fake
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.map
@@ -37,6 +39,26 @@ class FakeBookRepository : BookRepository {
         calls += "finished $ids $finished"
     }
 
+    override suspend fun setFavorite(ids: Set<Long>, favorite: Boolean) {
+        calls += "favorite $ids $favorite"
+    }
+
+    override suspend fun setRating(ids: Set<Long>, rating: Int?) {
+        calls += "rating $ids $rating"
+    }
+
+    // What the books were like before, handed back for Undo.
+    var snapshots = emptyList<ReadingSnapshot>()
+
+    override suspend fun setReadingStatus(ids: Set<Long>, status: BookStatus): List<ReadingSnapshot> {
+        calls += "status $ids $status"
+        return snapshots
+    }
+
+    override suspend fun restoreReadingStates(snapshots: List<ReadingSnapshot>) {
+        calls += "restore states ${snapshots.map { it.bookId }}"
+    }
+
     override suspend fun loadFullCover(id: Long): ByteArray? {
         calls += "full cover $id"
         return fullCover
@@ -55,6 +77,8 @@ fun testBook(
     addedAt: Long = id,
     lastOpenedAt: Long? = null,
     isFinished: Boolean = false,
+    isFavorite: Boolean = false,
+    rating: Int? = null,
     publisher: String? = null,
     language: String? = "en",
     description: String? = null
@@ -74,5 +98,7 @@ fun testBook(
     locator = null,
     isFinished = isFinished,
     isMissing = false,
-    folderId = null
+    folderId = null,
+    isFavorite = isFavorite,
+    rating = rating
 )

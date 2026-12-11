@@ -72,6 +72,48 @@ class BookDaoTest : DatabaseTest() {
     }
 
     @Test
+    fun `favorite and rating apply to the given books only`() = runTest {
+        val first = dao.insert(book(uri = "content://books/1"))
+        val second = dao.insert(book(uri = "content://books/2"))
+
+        dao.setFavorite(listOf(first), true)
+        dao.setRating(listOf(first, second), 4)
+        dao.setRating(listOf(second), null)
+
+        assertEquals(true, dao.getById(first)?.isFavorite)
+        assertEquals(false, dao.getById(second)?.isFavorite)
+        assertEquals(4, dao.getById(first)?.rating)
+        assertEquals(null, dao.getById(second)?.rating)
+    }
+
+    @Test
+    fun `reading status changes keep or clear the place, and a snapshot puts it back`() = runTest {
+        val id = dao.insert(book())
+        dao.updatePosition(id, locator(0.4f), 0.4f, openedAt = 9)
+        dao.setFinished(listOf(id), true)
+
+        dao.setReading(listOf(id), now = 50)
+        val reading = checkNotNull(dao.getById(id))
+        assertEquals(false, reading.isFinished)
+        assertEquals(9L, reading.lastOpenedAt)
+        assertEquals(locator(0.4f), reading.locator)
+
+        dao.setNotStarted(listOf(id))
+        val fresh = checkNotNull(dao.getById(id))
+        assertEquals(null, fresh.lastOpenedAt)
+        assertEquals(0f, fresh.progression)
+        assertEquals(null, fresh.locator)
+
+        // A book never opened is read from now on.
+        dao.setReading(listOf(id), now = 50)
+        assertEquals(50L, dao.getById(id)?.lastOpenedAt)
+
+        dao.setReadingState(id, finished = false, openedAt = 9, progression = 0.4f, locator = locator(0.4f))
+        assertEquals(locator(0.4f), dao.getById(id)?.locator)
+        assertEquals(9L, dao.getById(id)?.lastOpenedAt)
+    }
+
+    @Test
     fun `updating the position changes nothing else`() = runTest {
         val id = dao.insert(book())
         dao.setFinished(listOf(id), true)

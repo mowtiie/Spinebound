@@ -28,7 +28,7 @@
     <string name="library_search_field_language">Language</string>
     <string name="library_search_field_description">Description</string>
     <string name="library_search_empty_title">Search your library</string>
-    <string name="library_search_empty_hint">Look for a book by title, author, publisher and more. Pick fields above to narrow it.</string>
+    <string name="library_search_empty_hint">Look for a book by title, author, publisher and more. Use the chips above to choose where to look.</string>
     <string name="library_search_close">Close search</string>
     <string name="library_search_clear">Clear search</string>
     <string name="library_search_no_results">No matching books</string>

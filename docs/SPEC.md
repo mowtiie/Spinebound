@@ -197,6 +197,7 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - Settings has a small top app bar. In About, Author opens the author's GitHub page, and seven taps on Version show a greeting.
 - The library has no Continue reading row. A "Filter and sort" button beside the grid/list switch opens a sheet with status filters (Not started, Reading, Finished, and Missing while missing books are shown) and the sort. Both are saved; the filters narrow the shelf only, not the search. Filters that leave no books show "No books match these filters" with "Clear filters".
 - The library's top bar takes a tint once content is scrolled under it. The Add button hides while scrolling down and returns on the way up; it stays while a screen reader is on.
+- Library messages (books added, removed with Undo) show at the bottom, under the Add button, which moves up while one shows.
 - The Add menu's items are "Files" and "Folder".
 - Library search has status filter chips: Reading, Not started, Finished, Missing. Each book has one status, with missing and then finished taking precedence. Several chips widen the choice; Missing is absent while missing books are hidden.
 - The reader's toolbar has a Book details button. Details opened from there has no Remove or Bookmarks, and its reading button, like Back, returns to the page.

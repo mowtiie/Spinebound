@@ -2,12 +2,14 @@ package com.mowtiie.spinebound.ui.library
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -37,6 +39,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,6 +52,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -90,6 +95,12 @@ fun LibraryScreen(
     var isAddMenuOpen by rememberSaveable { mutableStateOf(false) }
     var isFilterSheetOpen by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    // Messages sit at the bottom, under the add button, which moves up out of their way while one shows.
+    var snackbarHeight by remember { mutableIntStateOf(0) }
+    val fabLift by animateDpAsState(
+        targetValue = with(LocalDensity.current) { snackbarHeight.toDp() },
+        label = "fabLift"
+    )
     val searchText = rememberTextFieldState()
     // Tints the top bar once the books are scrolled under it.
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -141,7 +152,6 @@ fun LibraryScreen(
                     )
                 }
             },
-            snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
                 if (!uiState.isSelecting && !uiState.isLoading) {
                     // The menu brings its own 16dp margin on top of the Scaffold's.
@@ -153,7 +163,7 @@ fun LibraryScreen(
                         onAddFolderClick = actions.onAddFolderClick,
                         // With a screen reader it stays, since it is the only way to add books.
                         isButtonVisible = !isFabHidden || isAddMenuOpen || isScreenReaderOn,
-                        modifier = Modifier.offset(x = inset, y = inset)
+                        modifier = Modifier.offset(x = inset, y = inset - fabLift)
                     )
                 }
             }
@@ -176,6 +186,14 @@ fun LibraryScreen(
                 }
             }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .onSizeChanged { snackbarHeight = it.height }
+        )
 
         if (isFilterSheetOpen) {
             LibraryFilterSheet(

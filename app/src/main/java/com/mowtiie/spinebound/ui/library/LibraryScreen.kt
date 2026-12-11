@@ -146,6 +146,8 @@ fun LibraryScreen(
                     SelectionTopBar(uiState.selectedIds.size, actions.onSelectionCleared, scrollBehavior)
                 } else {
                     LibraryTopBar(
+                        hasFilters = uiState.libraryFilters.isNotEmpty(),
+                        onFilterClick = { isFilterSheetOpen = true },
                         onSearchClick = { isSearchOpen = true },
                         onSettingsClick = actions.onSettingsClick,
                         scrollBehavior = scrollBehavior
@@ -178,8 +180,7 @@ fun LibraryScreen(
                     actions = actions,
                     horizontalMargin = horizontalMargin,
                     gridState = gridState,
-                    listState = listState,
-                    onFilterClick = { isFilterSheetOpen = true }
+                    listState = listState
                 )
                 if (uiState.isSelecting) {
                     SelectionToolbar(actions, Modifier.align(Alignment.BottomCenter).padding(16.dp))
@@ -200,10 +201,12 @@ fun LibraryScreen(
                 available = uiState.availableFilters,
                 filters = uiState.libraryFilters,
                 sort = uiState.sort,
+                layout = uiState.layout,
                 horizontalMargin = horizontalMargin,
                 onFilterToggle = actions.onFilterToggled,
                 onFiltersClear = actions.onFiltersCleared,
                 onSortSelect = actions.onSortSelected,
+                onLayoutSelect = actions.onLayoutSelected,
                 onDismiss = { isFilterSheetOpen = false }
             )
         }
@@ -234,8 +237,7 @@ private fun LibraryContent(
     actions: LibraryActions,
     horizontalMargin: Dp,
     gridState: LazyGridState,
-    listState: LazyListState,
-    onFilterClick: () -> Unit
+    listState: LazyListState
 ) {
     Column(Modifier.fillMaxSize()) {
         uiState.importState.progress?.let { ImportIndicator(it, horizontalMargin) }
@@ -246,17 +248,7 @@ private fun LibraryContent(
                 horizontalMargin = horizontalMargin
             )
         } else if (!uiState.isLoading) {
-            val header: @Composable () -> Unit = {
-                LibraryControls(
-                    layout = uiState.layout,
-                    hasFilters = uiState.libraryFilters.isNotEmpty(),
-                    onFilterClick = onFilterClick,
-                    onLayoutSelected = actions.onLayoutSelected
-                )
-            }
             if (uiState.isFilteredOut) {
-                // The controls stay, so the filters that hid everything can be changed.
-                Column(Modifier.padding(horizontal = horizontalMargin)) { header() }
                 EmptyState(
                     illustration = R.drawable.ic_filter_alt,
                     title = R.string.library_filtered_empty,
@@ -279,7 +271,6 @@ private fun LibraryContent(
                     horizontalMargin = horizontalMargin,
                     onClick = onClick,
                     onLongClick = actions.onSelectionToggled,
-                    header = header,
                     state = gridState
                 )
 
@@ -289,7 +280,6 @@ private fun LibraryContent(
                     horizontalMargin = horizontalMargin,
                     onClick = onClick,
                     onLongClick = actions.onSelectionToggled,
-                    header = header,
                     state = listState
                 )
             }
@@ -325,6 +315,8 @@ private fun ImportIndicator(progress: ImportProgress, horizontalMargin: Dp) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryTopBar(
+    hasFilters: Boolean,
+    onFilterClick: () -> Unit,
     onSearchClick: () -> Unit,
     onSettingsClick: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior
@@ -333,6 +325,13 @@ private fun LibraryTopBar(
         scrollBehavior = scrollBehavior,
         title = { AppBarTitle(stringResource(R.string.app_name)) },
         actions = {
+            TooltipIconButton(
+                icon = if (hasFilters) R.drawable.ic_filter_alt_filled else R.drawable.ic_filter_alt,
+                label = stringResource(
+                    if (hasFilters) R.string.library_filter_sort_active else R.string.library_filter_sort
+                ),
+                onClick = onFilterClick
+            )
             TooltipIconButton(R.drawable.ic_search, stringResource(R.string.library_search), onClick = onSearchClick)
             TooltipIconButton(
                 R.drawable.ic_settings,

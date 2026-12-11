@@ -169,9 +169,10 @@
     <string name="library_filter_not_started">Not started</string>
     <string name="library_filter_finished">Finished</string>
     <string name="library_filter_missing">Missing</string>
-    <string name="library_filter_sort">Filter and sort</string>
-    <string name="library_filter_sort_active">Filter and sort, filters on</string>
-    <string name="library_filter_show">Show</string>
+    <string name="library_filter_sort">Sort, filter and view</string>
+    <string name="library_filter_sort_active">Sort, filter and view, filters on</string>
+    <string name="library_filter_show">Filter by</string>
+    <string name="library_view">View</string>
     <string name="library_filter_clear">Clear filters</string>
     <string name="library_sort_by">Sort by</string>
     <string name="library_filtered_empty">No books match these filters</string>

@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A button while reading that opens the book's details.
 - A loading indicator while a book's first page is being laid out.
 - Books with a very long chapter open in scrolling mode, with a note, instead of taking minutes to appear. Paginated can still be chosen while reading.
-- A "Filter and sort" sheet beside the grid/list switch, with status filters and the sort, both remembered.
+- A "Sort, filter and view" sheet from the top bar, with the grid/list switch, status filters and the sort, all remembered.
 - Tooltips that name icon buttons on long press.
 - An optional note when bookmarking a page, shown in the bookmarks list.
 - Export your library (settings, books, places, bookmarks) to a file, and import it again, on this or another device.

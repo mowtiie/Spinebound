@@ -1,6 +1,9 @@
 package com.mowtiie.spinebound.data.backup
 
+import androidx.room.withTransaction
 import com.mowtiie.spinebound.core.Clock
+import com.mowtiie.spinebound.core.IoDispatcher
+import com.mowtiie.spinebound.data.db.AppDatabase
 import com.mowtiie.spinebound.data.db.Converters
 import com.mowtiie.spinebound.data.db.dao.BookDao
 import com.mowtiie.spinebound.data.db.dao.BookmarkDao
@@ -14,10 +17,10 @@ import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
-import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
-import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
+import com.mowtiie.spinebound.domain.model.MIN_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -26,7 +29,10 @@ import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -39,6 +45,7 @@ interface BackupRepository {
 }
 
 class DefaultBackupRepository @Inject constructor(
+    private val database: AppDatabase,
     private val bookDao: BookDao,
     private val bookmarkDao: BookmarkDao,
     private val appPreferences: AppPreferencesRepository,
@@ -46,7 +53,8 @@ class DefaultBackupRepository @Inject constructor(
     private val documentSource: DocumentSource,
     private val files: BackupFiles,
     private val clock: Clock,
-    private val lock: LibraryLock
+    private val lock: LibraryLock,
+    @param:IoDispatcher private val dispatcher: CoroutineDispatcher
 ) : BackupRepository {
     private val converters = Converters()
     private val json = Json {
@@ -56,7 +64,7 @@ class DefaultBackupRepository @Inject constructor(
         explicitNulls = false
     }
 
-    override suspend fun export(uri: String): BackupOutcome {
+    override suspend fun export(uri: String): BackupOutcome = withContext(dispatcher) {
         val backup = LibraryBackup(
             format = LibraryBackup.FORMAT,
             version = LibraryBackup.VERSION,
@@ -69,11 +77,12 @@ class DefaultBackupRepository @Inject constructor(
                 bookDao.getAll().filterNot { it.isRemoved }.map { it.toBackup(bookmarks[it.id].orEmpty()) }
             }
         )
-        return if (files.write(uri, json.encodeToString(backup))) BackupOutcome.Exported else BackupOutcome.Failed
+        if (files.write(uri, json.encodeToString(backup))) BackupOutcome.Exported else BackupOutcome.Failed
     }
 
-    override suspend fun import(uri: String): BackupOutcome {
-        val text = files.read(uri) ?: return BackupOutcome.Failed
+    // Not cancelled by leaving the screen: half a library merged and no settings would be worse than waiting.
+    override suspend fun import(uri: String): BackupOutcome = withContext(dispatcher + NonCancellable) {
+        val text = files.read(uri) ?: return@withContext BackupOutcome.Failed
         val backup = try {
             json.decodeFromString<LibraryBackup>(text)
         } catch (_: SerializationException) {
@@ -82,51 +91,65 @@ class DefaultBackupRepository @Inject constructor(
             null
         }
         if (backup == null || backup.format != LibraryBackup.FORMAT || backup.version > LibraryBackup.VERSION) {
-            return BackupOutcome.NotABackup
+            return@withContext BackupOutcome.NotABackup
         }
-        var books = 0
-        var bookmarks = 0
-        lock.withLock {
-            // Matched the way the importer matches files, so a book found again later relinks the same way.
-            val index = BookIndex(bookDao.getAll().filterNot { it.isRemoved }, documentSource)
-            val known = bookmarkDao.getAll().groupBy({ it.bookId }, { it.locatorJson to it.createdAt })
-            for (book in backup.books) {
-                val match = (
-                    index.findByKey(documentSource.documentKey(book.uri))
-                        ?: index.findBySignature(book.fileSize, book.title, book.author)
-                    )?.book
-                val bookId = if (match != null) {
-                    merge(match, book)
-                    match.id
-                } else {
-                    // Its file is not known here yet. Missing until it is added again, which relinks it.
-                    val entity = book.toEntity()
-                    val id = bookDao.insert(entity)
-                    if (id <= 0) continue
-                    index.add(entity.copy(id = id), isPending = false)
-                    id
-                }
-                books++
-                val existing = known[bookId].orEmpty().toSet()
-                val added = book.bookmarks
-                    .filter {
-                        (it.locator to it.createdAt) !in existing && converters.jsonToLocator(it.locator) != null
-                    }
-                    .map { it.toEntity(bookId) }
-                bookmarkDao.insertAll(added)
-                bookmarks += added.size
-            }
+        val (books, bookmarks) = lock.withLock {
+            // One transaction, so the library is redrawn once and not for every book.
+            database.withTransaction { merge(backup.books) }
         }
         backup.app.applyTo(appPreferences)
         backup.reader.applyTo(readerPreferences)
-        return BackupOutcome.Imported(books, bookmarks)
+        BackupOutcome.Imported(books, bookmarks)
+    }
+
+    // Returns how many books and bookmarks were taken in.
+    private suspend fun merge(backupBooks: List<BookBackup>): Pair<Int, Int> {
+        var books = 0
+        var bookmarks = 0
+        // Matched the way the importer matches files, so a book found again later relinks the same way. Removed
+        // books are included, so that one waiting for Undo is not added again beside itself.
+        val index = BookIndex(bookDao.getAll(), documentSource)
+        // Kept up to date, so a book listed twice in one file does not get its bookmarks twice.
+        val known = bookmarkDao.getAll()
+            .groupBy({ it.bookId }, { it.locatorJson to it.createdAt })
+            .mapValues { it.value.toMutableSet() }
+            .toMutableMap()
+        for (book in backupBooks) {
+            val match = (
+                index.findByKey(documentSource.documentKey(book.uri))
+                    ?: index.findBySignature(book.fileSize, book.title, book.author)
+                )?.book
+            // The reader removed it here, which an import does not undo.
+            if (match?.isRemoved == true) continue
+            val bookId = if (match != null) {
+                merge(match, book)
+                match.id
+            } else {
+                // Its file is not known here yet. Missing until it is added again, which relinks it.
+                val entity = book.toEntity()
+                val id = bookDao.insert(entity)
+                if (id <= 0) continue
+                index.add(entity.copy(id = id), isPending = false)
+                id
+            }
+            books++
+            val existing = known.getOrPut(bookId) { mutableSetOf() }
+            val added = book.bookmarks
+                .filter { converters.jsonToLocator(it.locator) != null && existing.add(it.locator to it.createdAt) }
+                .map { it.toEntity(bookId) }
+            bookmarkDao.insertAll(added)
+            bookmarks += added.size
+        }
+        return books to bookmarks
     }
 
     // The newer place wins, and a book finished in either copy stays finished.
     private suspend fun merge(current: BookEntity, backup: BookBackup) {
         val openedAt = backup.lastOpenedAt
-        if (openedAt != null && openedAt > (current.lastOpenedAt ?: Long.MIN_VALUE)) {
-            bookDao.updatePosition(current.id, converters.jsonToLocator(backup.locator), backup.progression, openedAt)
+        // A newer date without a place it can go to would only lose the place already here.
+        val locator = converters.jsonToLocator(backup.locator)
+        if (openedAt != null && locator != null && openedAt > (current.lastOpenedAt ?: Long.MIN_VALUE)) {
+            bookDao.updatePosition(current.id, locator, backup.progression.asProgression(), openedAt)
         }
         if (backup.isFinished && !current.isFinished) bookDao.setFinished(listOf(current.id), true)
     }
@@ -159,7 +182,7 @@ class DefaultBackupRepository @Inject constructor(
         fileSize = fileSize,
         addedAt = addedAt,
         lastOpenedAt = lastOpenedAt,
-        progression = progression.coerceIn(0f, 1f),
+        progression = progression.asProgression(),
         locator = converters.jsonToLocator(locator),
         isFinished = isFinished,
         isMissing = true
@@ -170,7 +193,7 @@ class DefaultBackupRepository @Inject constructor(
         locatorJson = locator,
         chapterTitle = chapterTitle,
         snippet = snippet,
-        progression = progression.coerceIn(0f, 1f),
+        progression = progression.asProgression(),
         createdAt = createdAt,
         note = note
     )
@@ -200,25 +223,26 @@ private fun ReaderSettings.toBackup() = ReaderSettingsBackup(
     publisherStyles = publisherStyles
 )
 
-// Only what the file has and this version understands is changed.
+// A damaged or edited file must not put an impossible value in the database.
+private fun Float.asProgression(): Float = if (isFinite()) coerceIn(0f, 1f) else 0f
+
+// Only what the file has and this version understands is changed. The library's filters and how missing books
+// are shown stay as they are: imported books are missing until their files are added, and either setting could
+// hide every one of them.
 private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesRepository) {
     enumOrNull<ThemeMode>(themeMode)?.let { preferences.setThemeMode(it) }
     dynamicColor?.let { preferences.setDynamicColor(it) }
     enumOrNull<ContrastLevel>(contrastLevel)?.let { preferences.setContrastLevel(it) }
     enumOrNull<BookSort>(librarySort)?.let { preferences.setLibrarySort(it) }
     enumOrNull<LibraryLayout>(libraryLayout)?.let { preferences.setLibraryLayout(it) }
-    libraryFilters?.let { names ->
-        preferences.setLibraryFilters(names.mapNotNull { enumOrNull<BookStatus>(it) }.toSet())
-    }
     keepScreenOn?.let { preferences.setKeepScreenOn(it) }
     volumeKeysTurnPages?.let { preferences.setVolumeKeysTurnPages(it) }
     tapZonesEnabled?.let { preferences.setTapZonesEnabled(it) }
-    enumOrNull<MissingBooksBehavior>(missingBooksBehavior)?.let { preferences.setMissingBooksBehavior(it) }
 }
 
 private suspend fun ReaderSettingsBackup.applyTo(preferences: ReaderPreferencesRepository) {
     enumOrNull<ReaderTheme>(theme)?.let { preferences.setTheme(it) }
-    fontSize?.let { preferences.setFontSize(it) }
+    fontSize?.takeIf { it.isFinite() }?.let { preferences.setFontSize(it.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)) }
     enumOrNull<ReaderFont>(font)?.let { preferences.setFont(it) }
     enumOrNull<SpacingPreset>(lineSpacing)?.let { preferences.setLineSpacing(it) }
     enumOrNull<SpacingPreset>(pageMargins)?.let { preferences.setPageMargins(it) }

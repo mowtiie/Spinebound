@@ -1,5 +1,7 @@
 package com.mowtiie.spinebound.ui.reader
 
+import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
+import com.mowtiie.spinebound.domain.model.MIN_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode

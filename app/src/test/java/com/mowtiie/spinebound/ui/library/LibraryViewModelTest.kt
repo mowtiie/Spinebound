@@ -270,4 +270,14 @@ class LibraryViewModelTest {
         assertEquals(emptySet<BookStatus>(), viewModel.uiState.value.libraryFilters)
         assertEquals(listOf(emma), viewModel.uiState.value.books)
     }
+
+    @Test
+    fun `two quick filter taps both count`() = runTest {
+        val viewModel = loadedViewModel()
+
+        viewModel.onFilterToggled(BookStatus.READING)
+        viewModel.onFilterToggled(BookStatus.FINISHED)
+
+        assertEquals(setOf(BookStatus.READING, BookStatus.FINISHED), viewModel.uiState.value.libraryFilters)
+    }
 }

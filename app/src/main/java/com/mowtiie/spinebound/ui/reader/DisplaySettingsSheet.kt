@@ -43,6 +43,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
+import com.mowtiie.spinebound.domain.model.MIN_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -97,7 +99,12 @@ internal fun DisplaySettings(settings: ReaderSettings, actions: DisplayActions, 
         }
 
         SectionTitle(R.string.display_alignment)
-        ConnectedButtons(TextAlignment.entries, settings.textAlignment, actions.onAlignmentSelected) {
+        ConnectedButtons(
+            options = TextAlignment.entries,
+            selected = settings.textAlignment,
+            onSelected = actions.onAlignmentSelected,
+            tooltip = { stringResource(it.label()) }
+        ) {
             Icon(painterResource(it.icon()), contentDescription = stringResource(it.label()))
         }
 
@@ -149,6 +156,8 @@ private fun <T> ConnectedButtons(
     options: List<T>,
     selected: T,
     onSelected: (T) -> Unit,
+    // For options shown only as icons, which need their name in a tooltip.
+    tooltip: (@Composable (T) -> String)? = null,
     label: @Composable (T) -> Unit
 ) {
     // With a large font the words no longer fit side by side, and would break apart.
@@ -162,20 +171,26 @@ private fun <T> ConnectedButtons(
         verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
     ) {
         options.forEachIndexed { index, option ->
-            ToggleButton(
-                checked = option == selected,
-                onCheckedChange = { onSelected(option) },
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            val button: @Composable (Modifier) -> Unit = { modifier ->
+                ToggleButton(
+                    checked = option == selected,
+                    onCheckedChange = { onSelected(option) },
+                    modifier = modifier.semantics { role = Role.RadioButton },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    }
+                ) {
+                    label(option)
                 }
-            ) {
-                label(option)
+            }
+            val name = tooltip?.invoke(option)
+            if (name == null) {
+                button(Modifier.weight(1f))
+            } else {
+                Tooltip(name, Modifier.weight(1f)) { button(Modifier.fillMaxWidth()) }
             }
         }
     }

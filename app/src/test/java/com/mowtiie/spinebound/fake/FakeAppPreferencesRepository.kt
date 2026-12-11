@@ -28,6 +28,11 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
 
     override suspend fun setLibraryFilters(filters: Set<BookStatus>) = emit(current.copy(libraryFilters = filters))
 
+    override suspend fun toggleLibraryFilter(status: BookStatus) {
+        val filters = current.libraryFilters
+        emit(current.copy(libraryFilters = if (status in filters) filters - status else filters + status))
+    }
+
     override suspend fun setThemeMode(themeMode: ThemeMode) = emit(current.copy(themeMode = themeMode))
 
     override suspend fun setDynamicColor(enabled: Boolean) = emit(current.copy(dynamicColor = enabled))

@@ -210,7 +210,7 @@
     <string name="settings_export_summary">Save books, places, bookmarks and settings to a file</string>
     <string name="settings_import">Import library</string>
     <string name="settings_import_summary">Add a saved library to this one. Its books show as missing until their files are added.</string>
-    <string name="settings_backup_file_name">spinebound-library-%1$s.json</string>
+    <string name="settings_backup_file_name" translatable="false">spinebound-library-%1$s.json</string>
     <string name="settings_export_done">Library exported</string>
     <plurals name="settings_import_done">
         <item quantity="one">Imported %1$d book</item>

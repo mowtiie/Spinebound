@@ -33,6 +33,9 @@ interface AppPreferencesRepository {
 
     suspend fun setLibraryFilters(filters: Set<BookStatus>)
 
+    // In one edit, so two quick taps both count.
+    suspend fun toggleLibraryFilter(status: BookStatus)
+
     suspend fun setKeepScreenOn(enabled: Boolean)
 
     suspend fun setVolumeKeysTurnPages(enabled: Boolean)
@@ -64,6 +67,13 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             it.name
         }.toSet()
     )
+
+    override suspend fun toggleLibraryFilter(status: BookStatus) {
+        dataStore.edit {
+            val current = it[LIBRARY_FILTERS].orEmpty()
+            it[LIBRARY_FILTERS] = if (status.name in current) current - status.name else current + status.name
+        }
+    }
 
     override suspend fun setKeepScreenOn(enabled: Boolean) = set(KEEP_SCREEN_ON, enabled)
 

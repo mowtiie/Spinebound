@@ -1,5 +1,7 @@
 package com.mowtiie.spinebound.ui.reader
 
+import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
+import com.mowtiie.spinebound.domain.model.MIN_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -8,8 +10,6 @@ import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import kotlin.math.roundToInt
 
-const val MIN_FONT_SIZE = 0.7f
-const val MAX_FONT_SIZE = 2.0f
 const val FONT_SIZE_STEP = 0.1f
 
 // Sizes are kept on the slider's steps, so repeated changes do not collect rounding errors.

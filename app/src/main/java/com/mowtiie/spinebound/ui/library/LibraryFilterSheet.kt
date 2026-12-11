@@ -52,11 +52,13 @@ internal fun LibraryFilterSheet(
     onSortSelect: (BookSort) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val halfScreen = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() }
+    // Half the screen, drag handle included.
+    val maxHeight =
+        with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() } - DRAG_HANDLE_HEIGHT
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
-                .heightIn(max = halfScreen)
+                .heightIn(max = maxHeight)
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(start = horizontalMargin, end = horizontalMargin, bottom = 16.dp),
@@ -113,6 +115,8 @@ internal fun LibraryFilterSheet(
         }
     }
 }
+
+private val DRAG_HANDLE_HEIGHT = 48.dp
 
 // Following a book from unread to read, with Missing apart at the end.
 private val CHIP_ORDER = listOf(BookStatus.NOT_STARTED, BookStatus.READING, BookStatus.FINISHED, BookStatus.MISSING)

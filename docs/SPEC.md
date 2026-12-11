@@ -22,7 +22,7 @@ Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · 
 | File storage | Read in place via SAF URIs with persistable permissions; no copying |
 | Default reading mode | Paginated |
 | Reader page theme | Follows app light/dark by default ("Auto"), user can override |
-| v1.0 features | Library, reader, reader customization, bookmarks, in-book search |
+| v1.0 features | Library, reader, reader customization, bookmarks with optional notes, in-book search, library import/export |
 | Later | Highlights and notes on selected text, text-to-speech, reading stats, PDF/CBZ, OPDS, WebDAV sync |
 | License | GPLv3; no proprietary dependencies (keeps F-Droid possible) |
 | Formatting | ktlint (android_studio style) via the ktlint Gradle plugin |
@@ -66,6 +66,7 @@ com.mowtiie.spinebound
 │   ├── db/entity/                  BookEntity, BookmarkEntity, WatchedFolderEntity
 │   ├── preferences/                AppPreferencesRepository, ReaderPreferencesRepository (DataStore)
 │   ├── readium/                    ReadiumServices, CoverExtractor, PublicationMetadataReader
+│   ├── backup/                     BackupRepository, LibraryBackup (import/export file)
 │   ├── importer/                   BookImporter, FolderScanWorker
 │   └── repository/                 BookRepository, BookmarkRepository, FolderRepository
 ├── domain/
@@ -143,7 +144,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 
 ### Backup and release
 
-- Settings → Library has "Export library" and "Import library". Export writes one JSON file (format `spinebound-library`, version 1) with the app and reader settings and every book that is not removed: its file URI, title, author, other metadata, size, dates, progress, place and finished flag, with its bookmarks and notes. Watched folders and covers are not included. Import matches books the way the importer does (document, then size, title and author): a matched book takes the newer place, stays finished if either copy is, and gains the bookmarks it lacks; any other book is added as missing and relinks when its file is added. Settings in the file replace the current ones. A file of another kind, or from a newer version, is refused.
+- Settings → Library has "Export library" and "Import library". Export writes one JSON file (format `spinebound-library`, version 1) with the app and reader settings and every book that is not removed: its file URI, title, author, other metadata, size, dates, progress, place and finished flag, with its bookmarks and notes. Watched folders and covers are not included. Import matches books the way the importer does (document, then size, title and author): a matched book takes the newer place, stays finished if either copy is, and gains the bookmarks it lacks; any other book is added as missing and relinks when its file is added. A book removed here is not brought back. Settings in the file replace the current ones, except the library filters and how missing books are shown, which stay as they are because either could hide every imported book. Numbers from the file are checked (progress 0–1, font size within its range). The import runs in one transaction and finishes even if Settings is left. A file of another kind, or from a newer version, is refused.
 - Android backup holds the database and preferences only. A restored library shows its books as missing until the folder or files are added again, which brings back places and bookmarks.
 - Debug builds use the application ID suffix `.debug`, so they install beside a release.
 - Release builds are shrunk with R8 and signed from `keystore.properties` when it exists. CI builds them unsigned.
@@ -181,7 +182,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 
 ## 4. DataStore preferences
 
-- App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `keep_screen_on`, `volume_keys_turn_pages`, `tap_zones_enabled`, `missing_books_behavior`.
+- App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `library_filters` (string set), `keep_screen_on`, `volume_keys_turn_pages`, `tap_zones_enabled`, `missing_books_behavior`.
 - Reader defaults: `reader_theme`, `font_size`, `font_family`, `line_spacing`, `page_margins`, `text_alignment`, `reading_mode`, `publisher_styles`.
 
 Defaults:

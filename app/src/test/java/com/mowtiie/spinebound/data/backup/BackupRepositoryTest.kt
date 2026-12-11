@@ -7,11 +7,15 @@ import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
+import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,6 +43,7 @@ class BackupRepositoryTest : ImporterTest() {
     @Before
     fun createRepository() {
         repository = DefaultBackupRepository(
+            database,
             database.bookDao(),
             database.bookmarkDao(),
             appPreferences,
@@ -46,7 +51,8 @@ class BackupRepositoryTest : ImporterTest() {
             documents,
             files,
             Clock(),
-            lock
+            lock,
+            Dispatchers.Unconfined
         )
     }
 
@@ -84,7 +90,8 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(50L, restored.lastOpenedAt)
         assertEquals("Read again", bookmarks().single().note)
         assertEquals(BookSort.TITLE, appPreferences.settings.first().librarySort)
-        assertEquals(setOf(BookStatus.READING), appPreferences.settings.first().libraryFilters)
+        // Filters are left alone, or they could hide every book just imported.
+        assertEquals(emptySet<BookStatus>(), appPreferences.settings.first().libraryFilters)
         assertEquals(ReaderTheme.SEPIA, readerPreferences.settings.value.theme)
     }
 
@@ -175,5 +182,91 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(BackupOutcome.Failed, repository.import("file:absent"))
         assertEquals(BackupOutcome.Failed, repository.export("readonly:backup"))
         assertTrue(books().isEmpty())
+    }
+
+    private fun backupOf(
+        vararg books: BookBackup,
+        app: AppSettingsBackup = AppSettingsBackup(),
+        fontSize: Float? = null
+    ) = Json.encodeToString(
+        LibraryBackup(
+            format = LibraryBackup.FORMAT,
+            version = LibraryBackup.VERSION,
+            exportedAt = 1,
+            app = app,
+            reader = ReaderSettingsBackup(fontSize = fontSize),
+            books = books.toList()
+        )
+    )
+
+    private fun emmaBackup(
+        lastOpenedAt: Long? = null,
+        locator: String? = null,
+        progression: Float = 0f,
+        bookmarks: List<BookmarkBackup> = emptyList()
+    ) = BookBackup(
+        uri = "picker:emma",
+        title = "Emma",
+        author = "George Eliot",
+        fileSize = 100,
+        addedAt = 1,
+        lastOpenedAt = lastOpenedAt,
+        progression = progression,
+        locator = locator,
+        bookmarks = bookmarks
+    )
+
+    @Test
+    fun `a book removed here is not brought back by an import`() = runTest {
+        appPreferences.emit(AppSettings())
+        importer.import(epub("picker:emma", title = "Emma"), folderId = null)
+        database.bookDao().setRemoved(books().map { it.id }, true)
+        files.written["file:backup"] = backupOf(emmaBackup())
+
+        assertEquals(BackupOutcome.Imported(books = 0, bookmarks = 0), repository.import("file:backup"))
+
+        assertTrue(books().single().isRemoved)
+    }
+
+    @Test
+    fun `a book listed twice in one file gets its bookmarks once`() = runTest {
+        appPreferences.emit(AppSettings())
+        val mark = BookmarkBackup(locator(0.3f).toJSON().toString(), progression = 0.3f, createdAt = 5)
+        files.written["file:backup"] =
+            backupOf(emmaBackup(bookmarks = listOf(mark)), emmaBackup(bookmarks = listOf(mark)))
+
+        repository.import("file:backup")
+
+        assertEquals(1, books().size)
+        assertEquals(1, bookmarks().size)
+    }
+
+    @Test
+    fun `a newer date without a usable place keeps the place already here`() = runTest {
+        appPreferences.emit(AppSettings())
+        importer.import(epub("picker:emma", title = "Emma"), folderId = null)
+        readBook("Emma", openedAt = 10, progression = 0.5f)
+        files.written["file:backup"] = backupOf(emmaBackup(lastOpenedAt = 99, locator = "not json", progression = 0.9f))
+
+        repository.import("file:backup")
+
+        val book = books().single()
+        assertEquals(0.5f, book.progression)
+        assertEquals(10L, book.lastOpenedAt)
+    }
+
+    @Test
+    fun `impossible numbers are not stored, and filters and missing books stay as set here`() = runTest {
+        appPreferences.emit(AppSettings())
+        val hiding = AppSettingsBackup(missingBooksBehavior = "REMOVE", libraryFilters = listOf("FINISHED"))
+        files.written["file:backup"] = backupOf(emmaBackup(progression = 5f), app = hiding, fontSize = 50f)
+
+        repository.import("file:backup")
+
+        assertEquals(1f, books().single().progression)
+        assertEquals(MAX_FONT_SIZE, readerPreferences.settings.value.fontSize)
+        val settings = appPreferences.settings.first()
+        assertEquals(MissingBooksBehavior.KEEP, settings.missingBooksBehavior)
+        assertEquals(emptySet<BookStatus>(), settings.libraryFilters)
     }
 }

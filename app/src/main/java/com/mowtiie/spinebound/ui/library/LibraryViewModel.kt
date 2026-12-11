@@ -86,9 +86,7 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun onFilterToggled(status: BookStatus) {
-        val current = uiState.value.libraryFilters
-        val filters = if (status in current) current - status else current + status
-        viewModelScope.launch { appPreferencesRepository.setLibraryFilters(filters) }
+        viewModelScope.launch { appPreferencesRepository.toggleLibraryFilter(status) }
     }
 
     fun onFiltersCleared() {

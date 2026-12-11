@@ -36,6 +36,10 @@
     <string name="library_sort_date_added">Date added</string>
     <string name="library_layout_grid">Grid view</string>
     <string name="library_layout_list">List view</string>
+    <string name="library_layout_covers">Covers only</string>
+    <string name="library_layout_details">Detailed list</string>
+    <string name="library_not_started">Not started</string>
+    <string name="library_last_read">Last read %1$s</string>
     <string name="library_progress_percent">%1$d%%</string>
     <string name="library_book_missing">Missing</string>
     <string name="library_book_finished">Finished</string>

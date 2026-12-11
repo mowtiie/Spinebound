@@ -117,7 +117,7 @@ fun LibraryScreen(
     }
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
-    val scrolled: ScrollableState = if (uiState.layout == LibraryLayout.GRID) gridState else listState
+    val scrolled: ScrollableState = if (uiState.layout.isGrid) gridState else listState
     // A change of layout, width or books can put the list at its top, or leave nothing to scroll, with no
     // movement to say so. That would strand the button hidden and the bar tinted.
     LaunchedEffect(scrolled) {
@@ -265,21 +265,23 @@ private fun LibraryContent(
                 if (uiState.isSelecting) actions.onSelectionToggled(id) else actions.onBookClick(id)
             }
             when (uiState.layout) {
-                LibraryLayout.GRID -> BookGrid(
+                LibraryLayout.GRID, LibraryLayout.COVERS -> BookGrid(
                     books = uiState.books,
                     selectedIds = uiState.selectedIds,
                     horizontalMargin = horizontalMargin,
                     onClick = onClick,
                     onLongClick = actions.onSelectionToggled,
+                    isCoversOnly = uiState.layout == LibraryLayout.COVERS,
                     state = gridState
                 )
 
-                LibraryLayout.LIST -> BookList(
+                LibraryLayout.LIST, LibraryLayout.DETAILS -> BookList(
                     books = uiState.books,
                     selectedIds = uiState.selectedIds,
                     horizontalMargin = horizontalMargin,
                     onClick = onClick,
                     onLongClick = actions.onSelectionToggled,
+                    isDetailed = uiState.layout == LibraryLayout.DETAILS,
                     state = listState
                 )
             }

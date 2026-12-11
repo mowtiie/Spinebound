@@ -280,4 +280,16 @@ class LibraryViewModelTest {
 
         assertEquals(setOf(BookStatus.READING, BookStatus.FINISHED), viewModel.uiState.value.libraryFilters)
     }
+
+    @Test
+    fun `every layout can be chosen, and the choice is kept`() = runTest {
+        val viewModel = loadedViewModel()
+
+        LibraryLayout.entries.forEach { layout ->
+            viewModel.onLayoutSelected(layout)
+            assertEquals(layout, viewModel.uiState.value.layout)
+        }
+        assertTrue(LibraryLayout.COVERS.isGrid)
+        assertFalse(LibraryLayout.DETAILS.isGrid)
+    }
 }

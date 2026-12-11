@@ -4,7 +4,15 @@ package com.mowtiie.spinebound.domain.model
 
 enum class BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }
 
-enum class LibraryLayout { GRID, LIST }
+// COVERS is the grid with covers only, DETAILS the list with more about each book.
+enum class LibraryLayout {
+    GRID,
+    COVERS,
+    LIST,
+    DETAILS;
+
+    val isGrid: Boolean get() = this == GRID || this == COVERS
+}
 
 enum class ReaderTheme { AUTO, DAY, SEPIA, NIGHT }
 

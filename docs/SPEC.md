@@ -126,7 +126,7 @@ com.mowtiie.spinebound
 | display_name | String | |
 | last_scanned_at | Long? | |
 
-Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`, `LibraryLayout { GRID, LIST }`, `ReaderTheme { AUTO, DAY, SEPIA, NIGHT }`, `ReadingMode { PAGINATED, SCROLL }`, `SpacingPreset { COMPACT, NORMAL, RELAXED }`, `TextAlignment { START, JUSTIFIED }`, `ThemeMode { SYSTEM, LIGHT, DARK }`, `ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }`, `ContrastLevel { STANDARD, MEDIUM, HIGH }`, `MissingBooksBehavior { KEEP, REMOVE }`.
+Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`, `LibraryLayout { GRID, COVERS, LIST, DETAILS }`, `ReaderTheme { AUTO, DAY, SEPIA, NIGHT }`, `ReadingMode { PAGINATED, SCROLL }`, `SpacingPreset { COMPACT, NORMAL, RELAXED }`, `TextAlignment { START, JUSTIFIED }`, `ThemeMode { SYSTEM, LIGHT, DARK }`, `ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }`, `ContrastLevel { STANDARD, MEDIUM, HIGH }`, `MissingBooksBehavior { KEEP, REMOVE }`.
 
 ### Importing rules
 
@@ -199,7 +199,7 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - The library has the whole width until a book is picked; details then open beside it, with a close button. A window made narrower shows them as the Book details screen. There is no shared-element transition into the pane.
 - Settings lists its four categories beside the chosen one's settings. Watched folders and License stay full screens.
 - Settings has a small top app bar. In About, Author opens the author's GitHub page, and seven taps on Version show a greeting.
-- The library has no Continue reading row and no controls row. A funnel button in the top app bar, before Search and Settings, opens a sheet with View (grid / list), Filter by (status chips: Not started, Reading, Finished, and Missing while missing books are shown) and Sort by (chips). Filters and sort are saved; the filters narrow the shelf only, not the search. Filters that leave no books show "No books match these filters" with "Clear filters".
+- The library has no Continue reading row and no controls row. A funnel button in the top app bar, before Search and Settings, opens a sheet with View (grid, covers only, list, detailed list), Filter by (status chips: Not started, Reading, Finished, and Missing while missing books are shown) and Sort by (chips). Filters and sort are saved; the filters narrow the shelf only, not the search. Filters that leave no books show "No books match these filters" with "Clear filters".
 - The library's top bar takes a tint once content is scrolled under it. The Add button hides while scrolling down and returns on the way up; it stays while a screen reader is on.
 - Library messages (books added, removed with Undo) show at the bottom, under the Add button, which moves up while one shows.
 - The Add menu's items are "Files" and "Folder".

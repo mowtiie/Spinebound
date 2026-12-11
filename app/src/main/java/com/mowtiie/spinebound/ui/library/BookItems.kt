@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,8 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +46,8 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.sharedCover
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
+import java.text.DateFormat
+import java.util.Date
 import kotlin.math.roundToInt
 
 // Room under the last item so the floating button or toolbar never covers it.
@@ -56,12 +61,14 @@ internal fun BookGrid(
     onClick: (Long) -> Unit,
     onLongClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    // Only covers, closer together: what the cover shows is all that is said about a book.
+    isCoversOnly: Boolean = false,
     state: LazyGridState = rememberLazyGridState()
 ) {
     val selectLabel = stringResource(R.string.library_select_book)
     LazyVerticalGrid(
         state = state,
-        columns = GridCells.Adaptive(minSize = 104.dp),
+        columns = GridCells.Adaptive(minSize = if (isCoversOnly) 80.dp else 104.dp),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = horizontalMargin,
@@ -69,14 +76,15 @@ internal fun BookGrid(
             top = 8.dp,
             bottom = BOTTOM_CLEARANCE
         ),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (isCoversOnly) 8.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isCoversOnly) 8.dp else 16.dp)
     ) {
         items(books, key = { it.id }) { book ->
             BookGridItem(
                 book = book,
                 isSelected = book.id in selectedIds,
                 isSelecting = selectedIds.isNotEmpty(),
+                isCoversOnly = isCoversOnly,
                 modifier = Modifier.combinedClickable(
                     onLongClickLabel = selectLabel,
                     onClick = { onClick(book.id) },
@@ -88,7 +96,17 @@ internal fun BookGrid(
 }
 
 @Composable
-private fun BookGridItem(book: Book, isSelected: Boolean, isSelecting: Boolean, modifier: Modifier = Modifier) {
+private fun BookGridItem(
+    book: Book,
+    isSelected: Boolean,
+    isSelecting: Boolean,
+    isCoversOnly: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (isCoversOnly) {
+        CoverOnlyItem(book, isSelected, isSelecting, modifier)
+        return
+    }
     Column(
         // Said only while selecting, or every book would be announced as "not selected".
         modifier = modifier.semantics { if (isSelecting) selected = isSelected },
@@ -120,6 +138,48 @@ private fun BookGridItem(book: Book, isSelected: Boolean, isSelecting: Boolean, 
     }
 }
 
+// Nothing is written, so the book's title, author and state are said to screen readers instead.
+@Composable
+private fun CoverOnlyItem(book: Book, isSelected: Boolean, isSelecting: Boolean, modifier: Modifier = Modifier) {
+    val status = book.statusLabel()
+    val description = listOfNotNull(book.title, book.author, status).joinToString(", ")
+    Column(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = description
+            if (isSelecting) selected = isSelected
+        },
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box {
+            BookCover(book.title, book.coverPath, Modifier.fillMaxWidth().sharedCover(book.id))
+            when {
+                isSelected -> SelectedMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
+                book.isMissing -> StatusBadge(R.drawable.ic_warning, MaterialTheme.colorScheme.error)
+                book.isFinished -> StatusBadge(R.drawable.ic_check_circle_filled, MaterialTheme.colorScheme.primary)
+            }
+        }
+        LinearProgressIndicator(
+            progress = { book.progression },
+            modifier = Modifier.fillMaxWidth(),
+            trackColor = LocalProgressTrack.current
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.StatusBadge(icon: Int, tint: Color) {
+    Icon(
+        painter = painterResource(icon),
+        contentDescription = null,
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(4.dp)
+            .size(20.dp)
+            .background(MaterialTheme.colorScheme.surface, CircleShape),
+        tint = tint
+    )
+}
+
 @Composable
 internal fun BookList(
     books: List<Book>,
@@ -128,6 +188,8 @@ internal fun BookList(
     onClick: (Long) -> Unit,
     onLongClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    // A larger cover, and a line each for how far it is read and when it was last read.
+    isDetailed: Boolean = false,
     state: LazyListState = rememberLazyListState()
 ) {
     LazyColumn(
@@ -146,6 +208,7 @@ internal fun BookList(
                 book = book,
                 isSelected = book.id in selectedIds,
                 isSelecting = selectedIds.isNotEmpty(),
+                isDetailed = isDetailed,
                 shapes = ListItemDefaults.segmentedShapes(index, books.size),
                 onClick = { onClick(book.id) },
                 onLongClick = { onLongClick(book.id) }
@@ -159,20 +222,24 @@ private fun BookListItem(
     book: Book,
     isSelected: Boolean,
     isSelecting: Boolean,
+    isDetailed: Boolean,
     shapes: ListItemShapes,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val cover: @Composable () -> Unit = {
-        BookCover(book.title, book.coverPath, Modifier.width(48.dp).sharedCover(book.id))
+        BookCover(book.title, book.coverPath, Modifier.width(if (isDetailed) 72.dp else 48.dp).sharedCover(book.id))
     }
-    val author: (@Composable () -> Unit)? = book.author?.let { name ->
-        { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    val author: (@Composable () -> Unit)? = if (isDetailed) {
+        { BookDetailLines(book) }
+    } else {
+        book.author?.let { name -> { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
     }
     val trailing: @Composable () -> Unit = {
         if (isSelected) {
             SelectedMark()
-        } else {
+        } else if (!isDetailed) {
+            // The detailed rows already say it in their lines.
             Text(
                 text = book.statusLabel() ?: stringResource(R.string.library_progress_percent, book.percent()),
                 color = book.statusColor()
@@ -209,6 +276,31 @@ private fun BookListItem(
             colors = colors,
             content = title
         )
+    }
+}
+
+// The author, how far the book is read, and when it was last read.
+@Composable
+private fun BookDetailLines(book: Book) {
+    val progress = book.locator?.title.let { chapter ->
+        if (chapter == null) {
+            stringResource(R.string.details_progress, book.percent())
+        } else {
+            stringResource(R.string.details_progress_chapter, book.percent(), chapter)
+        }
+    }
+    val lastRead = when {
+        book.isMissing -> stringResource(R.string.library_book_missing)
+        book.isFinished -> stringResource(R.string.library_book_finished)
+        book.lastOpenedAt == null -> stringResource(R.string.library_not_started)
+        else -> stringResource(R.string.library_last_read, DateFormat.getDateInstance().format(Date(book.lastOpenedAt)))
+    }
+    Column {
+        book.author?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        if (book.lastOpenedAt != null || book.progression > 0f) {
+            Text(progress, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(lastRead, color = book.statusColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.library
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -117,38 +118,61 @@ private fun LayoutButtons(layout: LibraryLayout, onSelect: (LibraryLayout) -> Un
         modifier = Modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
     ) {
-        Tooltip(stringResource(R.string.library_layout_grid)) {
-            ToggleButton(
-                checked = layout == LibraryLayout.GRID,
-                onCheckedChange = { onSelect(LibraryLayout.GRID) },
-                shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                modifier = Modifier.semantics { role = Role.RadioButton }
-            ) {
-                Icon(
-                    painter = painterResource(
-                        if (layout == LibraryLayout.GRID) R.drawable.ic_grid_view_filled else R.drawable.ic_grid_view
-                    ),
-                    contentDescription = stringResource(R.string.library_layout_grid),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-            }
-        }
-        Tooltip(stringResource(R.string.library_layout_list)) {
-            ToggleButton(
-                checked = layout == LibraryLayout.LIST,
-                onCheckedChange = { onSelect(LibraryLayout.LIST) },
-                shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                modifier = Modifier.semantics { role = Role.RadioButton }
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_list),
-                    contentDescription = stringResource(R.string.library_layout_list),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+        LayoutOptions.forEachIndexed { index, option ->
+            val label = stringResource(option.label)
+            Tooltip(label) {
+                ToggleButton(
+                    checked = layout == option.layout,
+                    onCheckedChange = { onSelect(option.layout) },
+                    shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        LayoutOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                    modifier = Modifier.semantics { role = Role.RadioButton }
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (layout == option.layout && option.filledIcon != null) option.filledIcon else option.icon
+                        ),
+                        contentDescription = label,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
             }
         }
     }
 }
+
+private class LayoutOption(
+    val layout: LibraryLayout,
+    @DrawableRes val icon: Int,
+    @DrawableRes val filledIcon: Int?,
+    @StringRes val label: Int
+)
+
+// The filled icon only where the symbol has a separate filled shape; the button's own highlight shows the rest.
+private val LayoutOptions = listOf(
+    LayoutOption(
+        LibraryLayout.GRID,
+        R.drawable.ic_grid_view,
+        R.drawable.ic_grid_view_filled,
+        R.string.library_layout_grid
+    ),
+    LayoutOption(
+        LibraryLayout.COVERS,
+        R.drawable.ic_view_comfy,
+        R.drawable.ic_view_comfy_filled,
+        R.string.library_layout_covers
+    ),
+    LayoutOption(LibraryLayout.LIST, R.drawable.ic_list, null, R.string.library_layout_list),
+    LayoutOption(
+        LibraryLayout.DETAILS,
+        R.drawable.ic_view_agenda,
+        R.drawable.ic_view_agenda_filled,
+        R.string.library_layout_details
+    )
+)
 
 @StringRes
 internal fun BookSort.label(): Int = when (this) {

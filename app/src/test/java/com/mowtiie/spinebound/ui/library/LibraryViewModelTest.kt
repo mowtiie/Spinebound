@@ -77,6 +77,13 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `a sort is always chosen, recently read until another is picked`() = runTest {
+        val viewModel = loadedViewModel()
+
+        assertEquals(BookSort.RECENTLY_READ, viewModel.uiState.value.sort)
+    }
+
+    @Test
     fun `missing books are left out only when set to be hidden`() = runTest {
         val viewModel = loadedViewModel()
         books.emit(listOf(dracula.copy(isMissing = true), emma))

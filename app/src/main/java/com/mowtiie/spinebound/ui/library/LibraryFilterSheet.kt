@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.library
 
+import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -12,30 +13,30 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
@@ -43,10 +44,11 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.ui.components.Tooltip
+import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
-// Which books the shelf shows and in what order. Opens at no more than half the screen, and scrolls when a
-// large font needs more.
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+// Which books the shelf shows and in what order. Opens as tall as its content; when a large font or a short screen
+// needs more, dragging it up gives the rest of the height.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryFilterSheet(
     available: List<BookStatus>,
@@ -60,42 +62,56 @@ internal fun LibraryFilterSheet(
     onLayoutSelect: (LibraryLayout) -> Unit,
     onDismiss: () -> Unit
 ) {
-    // Half the screen, drag handle included.
-    val maxHeight =
-        with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() } - DRAG_HANDLE_HEIGHT
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .heightIn(max = maxHeight)
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(start = horizontalMargin, end = horizontalMargin, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // As tall as the button, so the chips do not move when it comes and goes.
-            Row(
-                modifier = Modifier.heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SectionTitle(R.string.library_filter_show, Modifier.weight(1f))
-                if (filters.isNotEmpty()) {
-                    TextButton(onClick = onFiltersClear) { Text(stringResource(R.string.library_filter_clear)) }
-                }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    ) {
+        FilterSheetContent(
+            available, filters, sort, layout, horizontalMargin,
+            onFilterToggle, onFiltersClear, onSortSelect, onLayoutSelect
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterSheetContent(
+    available: List<BookStatus>,
+    filters: Set<BookStatus>,
+    sort: BookSort,
+    layout: LibraryLayout,
+    horizontalMargin: Dp,
+    onFilterToggle: (BookStatus) -> Unit,
+    onFiltersClear: () -> Unit,
+    onSortSelect: (BookSort) -> Unit,
+    onLayoutSelect: (LibraryLayout) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .navigationBarsPadding()
+            .padding(start = horizontalMargin, end = horizontalMargin, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // As tall as the button, so the chips do not move when it comes and goes.
+        Row(modifier = Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(R.string.library_filter_show, Modifier.weight(1f))
+            if (filters.isNotEmpty()) {
+                TextButton(onClick = onFiltersClear) { Text(stringResource(R.string.library_filter_clear)) }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                available.sortedBy { CHIP_ORDER.indexOf(it) }.forEach { status ->
-                    OptionChip(stringResource(status.label()), status in filters) { onFilterToggle(status) }
-                }
-            }
-            SectionTitle(R.string.library_sort_by, Modifier.padding(top = 8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BookSort.entries.forEach { option ->
-                    OptionChip(stringResource(option.label()), option == sort) { onSortSelect(option) }
-                }
-            }
-            SectionTitle(R.string.library_layout, Modifier.padding(top = 8.dp))
-            LayoutButtons(layout, onLayoutSelect)
         }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            available.sortedBy { CHIP_ORDER.indexOf(it) }.forEach { status ->
+                OptionChip(stringResource(status.label()), status in filters) { onFilterToggle(status) }
+            }
+        }
+        SectionTitle(R.string.library_sort_by, Modifier.padding(top = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BookSort.entries.forEach { option ->
+                OptionChip(stringResource(option.label()), option == sort) { onSortSelect(option) }
+            }
+        }
+        SectionTitle(R.string.library_layout, Modifier.padding(top = 8.dp))
+        LayoutButtons(layout, onLayoutSelect)
     }
 }
 
@@ -105,6 +121,14 @@ private fun OptionChip(label: String, isSelected: Boolean, onClick: () -> Unit) 
         selected = isSelected,
         onClick = onClick,
         label = { Text(label) },
+        // The default selected color is close to the sheet's own, which hid which chip was chosen. This matches
+        // the selected layout button.
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+        ),
+        border = if (isSelected) null else FilterChipDefaults.filterChipBorder(enabled = true, selected = false),
         leadingIcon = if (isSelected) {
             { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp)) }
         } else {
@@ -192,8 +216,6 @@ internal fun BookSort.label(): Int = when (this) {
     BookSort.DATE_ADDED -> R.string.library_sort_date_added
 }
 
-private val DRAG_HANDLE_HEIGHT = 48.dp
-
 // Following a book from unread to read, with Missing apart at the end.
 private val CHIP_ORDER = listOf(BookStatus.NOT_STARTED, BookStatus.READING, BookStatus.FINISHED, BookStatus.MISSING)
 
@@ -205,4 +227,25 @@ private fun SectionTitle(title: Int, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary
     )
+}
+
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun FilterSheetContentPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            FilterSheetContent(
+                available = BookStatus.entries,
+                filters = setOf(BookStatus.READING),
+                sort = BookSort.RECENTLY_READ,
+                layout = LibraryLayout.GRID,
+                horizontalMargin = 16.dp,
+                onFilterToggle = {},
+                onFiltersClear = {},
+                onSortSelect = {},
+                onLayoutSelect = {}
+            )
+        }
+    }
 }

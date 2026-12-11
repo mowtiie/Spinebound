@@ -35,6 +35,10 @@ interface BookDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(book: BookEntity): Long
 
+    // One transaction, so the library is observed once for the whole group.
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(books: List<BookEntity>): List<Long>
+
     @Update
     suspend fun update(book: BookEntity)
 

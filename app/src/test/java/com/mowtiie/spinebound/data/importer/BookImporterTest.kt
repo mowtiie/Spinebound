@@ -1,5 +1,9 @@
 package com.mowtiie.spinebound.data.importer
 
+import com.mowtiie.spinebound.core.Clock
+import com.mowtiie.spinebound.data.db.dao.BookDao
+import com.mowtiie.spinebound.data.db.entity.BookEntity
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,5 +82,53 @@ class BookImporterTest : ImporterTest() {
         assertEquals(locator(), relinked.locator)
         assertFalse(relinked.isMissing)
         assertEquals(listOf("picker:old"), documents.released)
+    }
+
+    @Test
+    fun `identical files in one batch are added once`() = runTest {
+        val outcomes = importer.importAll(
+            listOf(
+                epub("tree:a", title = "Emma"),
+                epub("tree:copy", title = "Emma"),
+                epub("tree:b", title = "Dracula")
+            ),
+            folderId = null
+        )
+
+        assertEquals(listOf(ImportOutcome.ADDED, ImportOutcome.DUPLICATE, ImportOutcome.ADDED), outcomes)
+        assertEquals(2, books().size)
+    }
+
+    @Test
+    fun `a book deleted during a batch is not relinked from the stale index`() = runTest {
+        importer.import(epub("picker:old", title = "Emma"), folderId = null)
+        database.bookDao().update(books().single().copy(isMissing = true))
+        val documentsInBatch = listOf(epub("tree:other", title = "Dracula"), epub("picker:new", title = "Emma"))
+
+        val outcomes = importer.importAll(documentsInBatch, folderId = null) { position ->
+            if (position == 1) runBlocking { database.bookDao().delete(books().single { it.uri == "picker:old" }) }
+        }
+
+        assertEquals(listOf(ImportOutcome.ADDED, ImportOutcome.ADDED), outcomes)
+        assertEquals(setOf("tree:other", "picker:new"), books().map { it.uri }.toSet())
+    }
+
+    @Test
+    fun `reads of the whole library do not grow with the number of files`() = runTest {
+        var reads = 0
+        val real = database.bookDao()
+        val countingDao = object : BookDao by real {
+            override suspend fun getAll(): List<BookEntity> = real.getAll().also { reads++ }
+        }
+        val countingImporter =
+            BookImporter(countingDao, database.watchedFolderDao(), documents, metadata, covers, Clock(), lock)
+
+        countingImporter.importAll((1..5).map { epub("tree:a$it", title = "Book $it") }, folderId = null)
+        val readsForFive = reads
+        reads = 0
+        countingImporter.importAll((1..60).map { epub("tree:b$it", title = "Other $it") }, folderId = null)
+
+        assertEquals(readsForFive, reads)
+        assertEquals(65, books().size)
     }
 }

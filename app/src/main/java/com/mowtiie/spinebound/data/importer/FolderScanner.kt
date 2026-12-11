@@ -66,9 +66,10 @@ class FolderScanner @Inject constructor(
         var done = 0
         for ((folder, newFiles) in scans) {
             val isFirstScan = folder.lastScannedAt == null
-            for (document in newFiles) {
+            val outcomes = importer.importAll(newFiles, folder.id, isNewFolder = isFirstScan) { _ ->
                 if (isFirstScan) onProgress(ImportProgress(done++, total))
-                val outcome = importer.import(document, folder.id, isNewFolder = isFirstScan)
+            }
+            for (outcome in outcomes) {
                 summary += when {
                     isFirstScan -> outcome.toSummary()
                     outcome == ImportOutcome.ADDED -> ImportSummary(added = 1)

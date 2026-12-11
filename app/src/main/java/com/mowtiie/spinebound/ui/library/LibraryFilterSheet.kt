@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,11 +72,9 @@ internal fun LibraryFilterSheet(
                 .padding(start = horizontalMargin, end = horizontalMargin, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SectionTitle(R.string.library_view)
-            LayoutButtons(layout, onLayoutSelect)
             // As tall as the button, so the chips do not move when it comes and goes.
             Row(
-                modifier = Modifier.heightIn(min = 48.dp).padding(top = 8.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SectionTitle(R.string.library_filter_show, Modifier.weight(1f))
@@ -93,6 +93,8 @@ internal fun LibraryFilterSheet(
                     OptionChip(stringResource(option.label()), option == sort) { onSortSelect(option) }
                 }
             }
+            SectionTitle(R.string.library_layout, Modifier.padding(top = 8.dp))
+            LayoutButtons(layout, onLayoutSelect)
         }
     }
 }
@@ -115,8 +117,11 @@ private fun OptionChip(label: String, isSelected: Boolean, onClick: () -> Unit) 
 @Composable
 private fun LayoutButtons(layout: LibraryLayout, onSelect: (LibraryLayout) -> Unit) {
     Row(
-        modifier = Modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(
+            ButtonGroupDefaults.ConnectedSpaceBetween,
+            Alignment.CenterHorizontally
+        )
     ) {
         LayoutOptions.forEachIndexed { index, option ->
             val label = stringResource(option.label)
@@ -129,6 +134,11 @@ private fun LayoutButtons(layout: LibraryLayout, onSelect: (LibraryLayout) -> Un
                         LayoutOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
+                    // The default unchecked container is nearly the sheet's own color.
+                    colors = ToggleButtonDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
                     modifier = Modifier.semantics { role = Role.RadioButton }
                 ) {
                     Icon(

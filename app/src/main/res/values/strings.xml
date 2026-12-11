@@ -162,7 +162,7 @@
     <string name="display_normal">Normal</string>
     <string name="display_relaxed">Relaxed</string>
     <string name="display_alignment">Alignment</string>
-    <string name="display_alignment_start">Align to start</string>
+    <string name="display_alignment_start">Start</string>
     <string name="display_alignment_justified">Justify</string>
     <string name="display_layout">Layout</string>
     <string name="display_paginated">Paginated</string>
@@ -176,10 +176,10 @@
     <string name="library_filter_not_started">Not started</string>
     <string name="library_filter_finished">Finished</string>
     <string name="library_filter_missing">Missing</string>
-    <string name="library_filter_sort">Sort, filter and view</string>
-    <string name="library_filter_sort_active">Sort, filter and view, filters on</string>
+    <string name="library_filter_sort">Library Filter</string>
+    <string name="library_filter_sort_active">Library Filter, filters on</string>
     <string name="library_filter_show">Filter by</string>
-    <string name="library_view">View</string>
+    <string name="library_layout">Layout</string>
     <string name="library_filter_clear">Clear filters</string>
     <string name="library_sort_by">Sort by</string>
     <string name="library_filtered_empty">No books match these filters</string>

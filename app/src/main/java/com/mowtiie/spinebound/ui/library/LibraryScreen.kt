@@ -179,6 +179,7 @@ fun LibraryScreen(
                     uiState = uiState,
                     actions = actions,
                     horizontalMargin = horizontalMargin,
+                    isAtLeastMedium = isAtLeastMedium,
                     gridState = gridState,
                     listState = listState
                 )
@@ -236,6 +237,7 @@ private fun LibraryContent(
     uiState: LibraryUiState,
     actions: LibraryActions,
     horizontalMargin: Dp,
+    isAtLeastMedium: Boolean,
     gridState: LazyGridState,
     listState: LazyListState
 ) {
@@ -272,6 +274,7 @@ private fun LibraryContent(
                     onClick = onClick,
                     onLongClick = actions.onSelectionToggled,
                     isCoversOnly = uiState.layout == LibraryLayout.COVERS,
+                    isAtLeastMedium = isAtLeastMedium,
                     state = gridState
                 )
 
@@ -327,6 +330,7 @@ private fun LibraryTopBar(
         scrollBehavior = scrollBehavior,
         title = { AppBarTitle(stringResource(R.string.app_name)) },
         actions = {
+            TooltipIconButton(R.drawable.ic_search, stringResource(R.string.library_search), onClick = onSearchClick)
             TooltipIconButton(
                 icon = if (hasFilters) R.drawable.ic_filter_alt_filled else R.drawable.ic_filter_alt,
                 label = stringResource(
@@ -334,7 +338,6 @@ private fun LibraryTopBar(
                 ),
                 onClick = onFilterClick
             )
-            TooltipIconButton(R.drawable.ic_search, stringResource(R.string.library_search), onClick = onSearchClick)
             TooltipIconButton(
                 R.drawable.ic_settings,
                 stringResource(R.string.library_open_settings),

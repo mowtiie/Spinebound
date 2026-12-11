@@ -52,6 +52,8 @@ import kotlin.math.roundToInt
 
 // Room under the last item so the floating button or toolbar never covers it.
 private val BOTTOM_CLEARANCE = 96.dp
+private val COVERS_MIN_WIDTH = 120.dp
+private const val COVERS_COMPACT_COLUMNS = 3
 
 @Composable
 internal fun BookGrid(
@@ -63,12 +65,20 @@ internal fun BookGrid(
     modifier: Modifier = Modifier,
     // Only covers, closer together: what the cover shows is all that is said about a book.
     isCoversOnly: Boolean = false,
+    isAtLeastMedium: Boolean = false,
     state: LazyGridState = rememberLazyGridState()
 ) {
     val selectLabel = stringResource(R.string.library_select_book)
     LazyVerticalGrid(
         state = state,
-        columns = GridCells.Adaptive(minSize = if (isCoversOnly) 80.dp else 104.dp),
+        columns = when {
+            !isCoversOnly -> GridCells.Adaptive(minSize = 104.dp)
+
+            // Three on a phone however wide it is; wider windows fit as many as are comfortable.
+            isAtLeastMedium -> GridCells.Adaptive(minSize = COVERS_MIN_WIDTH)
+
+            else -> GridCells.Fixed(COVERS_COMPACT_COLUMNS)
+        },
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = horizontalMargin,

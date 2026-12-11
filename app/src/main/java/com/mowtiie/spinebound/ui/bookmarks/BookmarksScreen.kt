@@ -45,7 +45,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -165,7 +168,8 @@ fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifi
 @Composable
 private fun SearchTitle(query: String, isBookPage: Boolean, onQueryChanged: (String) -> Unit) {
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // Not again after a rotation, which would bring the keyboard back for a search already under way.
+    LaunchedEffect(Unit) { if (query.isEmpty()) focusRequester.requestFocus() }
     FilterField(
         value = query,
         onValueChange = onQueryChanged,
@@ -209,10 +213,13 @@ private fun SortMenu(
 
 @Composable
 private fun MenuHeading(title: Int) {
-    DropdownMenuItem(
-        text = { Text(stringResource(title), style = MaterialTheme.typography.labelLarge) },
-        onClick = {},
-        enabled = false
+    Text(
+        text = stringResource(title),
+        modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics { heading() },
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary
     )
 }
 
@@ -222,6 +229,11 @@ private fun SortItem(label: String, isSelected: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label) },
         onClick = onClick,
+        // Said to screen readers, as the check is only seen.
+        modifier = Modifier.semantics {
+            role = Role.RadioButton
+            selected = isSelected
+        },
         leadingIcon = {
             if (isSelected) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
         }
@@ -249,7 +261,7 @@ private fun BookList(
     modifier: Modifier = Modifier
 ) {
     if (uiState.books.isEmpty()) {
-        NoMatches(R.string.bookmarks_no_match_books, modifier)
+        NoMatches(R.string.bookmarks_no_match_books, modifier.padding(top = 48.dp))
         return
     }
     LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -300,12 +312,12 @@ private fun BookmarkPage(
     modifier: Modifier = Modifier
 ) {
     val book = uiState.selectedBook ?: return
-    if (uiState.selectedBookmarks.isEmpty()) {
-        NoMatches(R.string.reader_bookmarks_no_match, modifier)
-        return
-    }
     LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (showsHeader) item(key = "header") { BookHeader(book) }
+        // A search can leave none, which is not the same as having none.
+        if (uiState.selectedBookmarks.isEmpty()) {
+            item(key = "none") { NoMatches(R.string.reader_bookmarks_no_match, Modifier.padding(top = 48.dp)) }
+        }
         items(uiState.selectedBookmarks, key = { it.id }) { bookmark ->
             BookmarkRow(
                 bookmark = bookmark,
@@ -360,7 +372,7 @@ private fun BookHeader(book: Book) {
 @Composable
 private fun NoMatches(message: Int, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
+        modifier = modifier.fillMaxWidth().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -469,6 +481,24 @@ private fun BookmarksBooksPreview() {
 @Preview(name = "A book")
 @Composable
 private fun BookmarksBookPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        val bookmarks = listOf(previewBookmark(1, 0.1f), previewBookmark(2, 0.5f))
+        BookmarksScreen(
+            uiState = BookmarksUiState(
+                isLoading = false,
+                hasBookmarks = true,
+                books = listOf(BookBookmarks(PREVIEW_BOOK, bookmarks)),
+                selectedBook = PREVIEW_BOOK,
+                selectedBookmarks = bookmarks
+            ),
+            actions = BookmarksActions()
+        )
+    }
+}
+
+@Preview(name = "Wide", widthDp = 1300, heightDp = 700)
+@Composable
+private fun BookmarksWidePreview() {
     SpineboundTheme(dynamicColor = false) {
         val bookmarks = listOf(previewBookmark(1, 0.1f), previewBookmark(2, 0.5f))
         BookmarksScreen(

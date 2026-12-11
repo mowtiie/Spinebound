@@ -224,9 +224,9 @@ private fun ChapterList(
     // Starts at the current chapter, with the one before it still in view.
     val listState = rememberLazyListState(((currentChapter ?: 0) - 1).coerceAtLeast(0))
     // Positions in the whole list, so the current chapter is still the one highlighted.
-    val shown = contents.withIndex().toList().let { all ->
+    val shown = remember(contents, query) {
         val kept = contents.chaptersMatching(query).toSet()
-        all.filter { it.value in kept }
+        contents.withIndex().filter { it.value in kept }
     }
     if (shown.isEmpty()) {
         NoMatches(R.string.reader_chapters_no_match, bottomSpace)

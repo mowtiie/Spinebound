@@ -185,6 +185,21 @@ class BookmarksViewModelTest {
     }
 
     @Test
+    fun `a book whose last bookmark goes is no longer shown, and comes back with it`() = runTest {
+        val only = bookmark(1, bookId = 1, progression = 0.2, createdAt = 1)
+        val viewModel = loadedViewModel(only, bookmark(2, bookId = 2, progression = 0.2, createdAt = 2))
+        viewModel.onBookSelected(1)
+        assertEquals(emma, viewModel.uiState.value.selectedBook)
+
+        viewModel.onDelete(only)
+        assertNull(viewModel.uiState.value.selectedBook)
+        assertEquals(listOf(dracula), viewModel.uiState.value.books.map { it.book })
+
+        viewModel.onUndo(listOf(only))
+        assertEquals(emma, viewModel.uiState.value.selectedBook)
+    }
+
+    @Test
     fun `a deleted bookmark can be undone, and expires`() = runTest {
         val first = bookmark(1, bookId = 1, progression = 0.1, createdAt = 1)
         val viewModel = loadedViewModel(first)

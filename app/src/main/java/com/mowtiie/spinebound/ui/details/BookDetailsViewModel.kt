@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // The book is passed in rather than read from the route, so the same screen can be a pane beside the library.
@@ -29,15 +30,22 @@ class BookDetailsViewModel @AssistedInject constructor(
 
     private val locateResult = MutableStateFlow<RelocateResult?>(null)
 
+    private data class CoverView(val isOpen: Boolean = false, val sharp: ByteArray? = null)
+
+    private val coverView = MutableStateFlow(CoverView())
+
     val uiState: StateFlow<BookDetailsUiState> = combine(
         bookRepository.observeBook(bookId),
-        locateResult
-    ) { book, result ->
+        locateResult,
+        coverView
+    ) { book, result, cover ->
         BookDetailsUiState(
             isLoading = false,
             book = book,
             location = book?.let { bookRepository.displayLocation(it.uri) }.orEmpty(),
-            locateResult = result
+            locateResult = result,
+            isCoverOpen = cover.isOpen,
+            fullCover = cover.sharp
         )
     }.stateIn(
         viewModelScope,
@@ -61,6 +69,20 @@ class BookDetailsViewModel @AssistedInject constructor(
 
     fun onFileLocated(uri: String) {
         viewModelScope.launch { locateResult.value = bookRepository.relocate(bookId, uri) }
+    }
+
+    fun onCoverOpened() {
+        if (coverView.value.isOpen) return
+        coverView.value = CoverView(isOpen = true)
+        viewModelScope.launch {
+            val sharp = bookRepository.loadFullCover(bookId)
+            // Closed again meanwhile, or no better copy: nothing to put in.
+            if (sharp != null) coverView.update { if (it.isOpen) it.copy(sharp = sharp) else it }
+        }
+    }
+
+    fun onCoverClosed() {
+        coverView.value = CoverView()
     }
 
     fun onLocateResultShown() {

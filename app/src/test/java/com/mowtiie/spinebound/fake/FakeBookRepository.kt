@@ -11,6 +11,7 @@ class FakeBookRepository : BookRepository {
     private val books = MutableSharedFlow<List<Book>>(replay = 1)
     val calls = mutableListOf<String>()
     var relocateResult = RelocateResult.RELOCATED
+    var fullCover: ByteArray? = null
 
     suspend fun emit(value: List<Book>) = books.emit(value)
 
@@ -34,6 +35,11 @@ class FakeBookRepository : BookRepository {
 
     override suspend fun setFinished(ids: Set<Long>, finished: Boolean) {
         calls += "finished $ids $finished"
+    }
+
+    override suspend fun loadFullCover(id: Long): ByteArray? {
+        calls += "full cover $id"
+        return fullCover
     }
 
     override suspend fun relocate(id: Long, uri: String): RelocateResult {

@@ -78,6 +78,9 @@
     <string name="details_mark_finished">Mark as finished</string>
     <string name="details_finished">Finished</string>
     <string name="details_bookmarks">Bookmarks</string>
+    <string name="details_cover_view">View cover</string>
+    <string name="details_cover_close">Close cover</string>
+    <string name="details_cover_viewer">Cover of %1$s</string>
     <string name="details_about">About this book</string>
     <string name="details_section">Details</string>
     <string name="details_close">Close book details</string>

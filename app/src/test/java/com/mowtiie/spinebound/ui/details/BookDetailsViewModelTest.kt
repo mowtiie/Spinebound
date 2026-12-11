@@ -89,4 +89,32 @@ class BookDetailsViewModelTest {
 
         assertFalse(viewModel.uiState.value.isGone)
     }
+
+    @Test
+    fun `opening the cover asks the book for a sharper one, and closing forgets it`() = runTest {
+        val viewModel = loadedViewModel()
+        books.fullCover = byteArrayOf(1, 2, 3)
+
+        viewModel.onCoverOpened()
+
+        assertTrue(viewModel.uiState.value.isCoverOpen)
+        assertTrue(byteArrayOf(1, 2, 3).contentEquals(viewModel.uiState.value.fullCover))
+        assertTrue("full cover 1" in books.calls)
+
+        viewModel.onCoverClosed()
+
+        assertFalse(viewModel.uiState.value.isCoverOpen)
+        assertNull(viewModel.uiState.value.fullCover)
+    }
+
+    @Test
+    fun `a book that has no sharper cover keeps the stored one showing`() = runTest {
+        val viewModel = loadedViewModel()
+        books.fullCover = null
+
+        viewModel.onCoverOpened()
+
+        assertTrue(viewModel.uiState.value.isCoverOpen)
+        assertNull(viewModel.uiState.value.fullCover)
+    }
 }

@@ -21,6 +21,9 @@ import kotlinx.coroutines.withContext
 
 enum class RelocateResult { RELOCATED, ALREADY_IN_LIBRARY, LIMIT_REACHED, FAILED }
 
+private const val FULL_COVER_WIDTH = 1600
+private const val FULL_COVER_HEIGHT = 2400
+
 interface BookRepository {
     fun observeBooks(): Flow<List<Book>>
 
@@ -39,6 +42,9 @@ interface BookRepository {
     suspend fun setFinished(ids: Set<Long>, finished: Boolean)
 
     suspend fun relocate(id: Long, uri: String): RelocateResult
+
+    // The cover at a size fit for the whole screen, read from the book. Null if the file or cover is not there.
+    suspend fun loadFullCover(id: Long): ByteArray?
 }
 
 class DefaultBookRepository @Inject constructor(
@@ -53,6 +59,11 @@ class DefaultBookRepository @Inject constructor(
     override fun observeBooks(): Flow<List<Book>> = bookDao.observeAll()
         .map { books -> books.map { it.toBook() } }
         .flowOn(dispatcher)
+
+    override suspend fun loadFullCover(id: Long): ByteArray? {
+        val book = bookDao.getById(id)?.takeUnless { it.isRemoved || it.isMissing } ?: return null
+        return metadataReader.readCover(book.uri, FULL_COVER_WIDTH, FULL_COVER_HEIGHT)
+    }
 
     override fun observeBook(id: Long): Flow<Book?> = bookDao.observeById(id).map { it?.toBook() }.flowOn(dispatcher)
 

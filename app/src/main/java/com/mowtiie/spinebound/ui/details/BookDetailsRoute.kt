@@ -45,6 +45,8 @@ fun BookDetailsRoute(
         onRemoveConfirm = viewModel::onRemoveConfirmed,
         onLocateClick = { filePicker.launch(arrayOf("application/epub+zip")) },
         onLocateResultShown = viewModel::onLocateResultShown,
+        onCoverClick = viewModel::onCoverOpened,
+        onCoverClose = viewModel::onCoverClosed,
         modifier = modifier,
         isInPane = isInPane,
         isOpenedFromReader = isOpenedFromReader

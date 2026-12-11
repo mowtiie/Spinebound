@@ -13,6 +13,8 @@ class FakeMetadataReader : PublicationMetadataReader {
 
     // Unknown URIs behave like broken files.
     override suspend fun read(uri: String): PublicationMetadata? = books[uri]
+
+    override suspend fun readCover(uri: String, maxWidth: Int, maxHeight: Int): ByteArray? = books[uri]?.cover
 }
 
 class FakeCoverStore : CoverStore {

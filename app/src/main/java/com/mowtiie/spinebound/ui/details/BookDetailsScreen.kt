@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.ui.details
 import android.content.res.Configuration
 import android.text.format.Formatter
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -98,6 +99,8 @@ fun BookDetailsScreen(
     onRemoveConfirm: () -> Unit,
     onLocateClick: () -> Unit,
     onLocateResultShown: () -> Unit,
+    onCoverClick: () -> Unit,
+    onCoverClose: () -> Unit,
     modifier: Modifier = Modifier,
     isInPane: Boolean = false,
     // Opened over the book being read, which must not be removed from under the reader. Its bookmarks are
@@ -161,7 +164,7 @@ fun BookDetailsScreen(
                     modifier = scrolling.padding(margin),
                     horizontalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    CoverPanel(book, Modifier.width(240.dp))
+                    CoverPanel(book, onCoverClick, Modifier.width(240.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Summary(book)
                         actions()
@@ -173,7 +176,7 @@ fun BookDetailsScreen(
                     modifier = scrolling.padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Header(book, margin)
+                    Header(book, margin, onCoverClick)
                     Column(
                         modifier = Modifier.padding(horizontal = margin),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -184,6 +187,11 @@ fun BookDetailsScreen(
                 }
             }
         }
+    }
+
+    val cover = uiState.book?.coverPath
+    if (uiState.isCoverOpen && cover != null) {
+        CoverViewer(uiState.book.title, cover, uiState.fullCover, onCoverClose)
     }
 
     if (isConfirmingRemoval) {
@@ -208,7 +216,7 @@ fun BookDetailsScreen(
 
 // The cover beside what it is.
 @Composable
-private fun Header(book: Book, margin: Dp) {
+private fun Header(book: Book, margin: Dp, onCoverClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -216,22 +224,34 @@ private fun Header(book: Book, margin: Dp) {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        BookCover(book.title, book.coverPath, Modifier.width(120.dp).sharedCover(book.id))
+        BookCover(book.title, book.coverPath, Modifier.width(120.dp).sharedCover(book.id).viewable(book, onCoverClick))
         Summary(book, Modifier.weight(1f))
     }
 }
 
 // The wide layout's left column.
 @Composable
-private fun CoverPanel(book: Book, modifier: Modifier = Modifier) {
+private fun CoverPanel(book: Book, onCoverClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(MaterialTheme.shapes.extraLarge)
             .background(MaterialTheme.colorScheme.surfaceContainerLow),
         contentAlignment = Alignment.Center
     ) {
-        BookCover(book.title, book.coverPath, Modifier.padding(24.dp).fillMaxWidth().sharedCover(book.id))
+        BookCover(
+            book.title,
+            book.coverPath,
+            Modifier.padding(24.dp).fillMaxWidth().sharedCover(book.id).viewable(book, onCoverClick)
+        )
     }
+}
+
+// A cover there is a picture of opens full screen. Without one, the title on it is all there is to see.
+@Composable
+private fun Modifier.viewable(book: Book, onClick: () -> Unit): Modifier {
+    if (book.coverPath == null) return this
+    val label = stringResource(R.string.details_cover_view)
+    return clip(MaterialTheme.shapes.small).clickable(onClickLabel = label, onClick = onClick)
 }
 
 @Composable
@@ -480,7 +500,9 @@ private fun BookDetailsScreenPreview() {
             onBookmarksClick = {},
             onRemoveConfirm = {},
             onLocateClick = {},
-            onLocateResultShown = {}
+            onLocateResultShown = {},
+            onCoverClick = {},
+            onCoverClose = {}
         )
     }
 }
@@ -512,6 +534,8 @@ private fun PreviewDetails(book: Book, isOpenedFromReader: Boolean = false) {
         onRemoveConfirm = {},
         onLocateClick = {},
         onLocateResultShown = {},
+        onCoverClick = {},
+        onCoverClose = {},
         isOpenedFromReader = isOpenedFromReader
     )
 }

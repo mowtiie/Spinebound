@@ -205,6 +205,7 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - The Add menu's items are "Files" and "Folder".
 - Library search has status filter chips: Reading, Not started, Finished, Missing. Each book has one status, with missing and then finished taking precedence. Several chips widen the choice; Missing is absent while missing books are hidden.
 - The Display settings sheet opens at half the screen and can be dragged up to show every setting.
+- On Book details the cover opens full screen (pinch, drag, double tap). Covers are stored at up to 400×600; the viewer reads a copy of up to 1600×2400 from the book file for it, in memory only, and keeps the stored one if the file is missing or has no cover.
 - The reader's toolbar has a Book details button. Details opened from there has no Remove or Bookmarks, and its reading button, like Back, returns to the page.
 
 ### Accessibility

@@ -7,7 +7,11 @@ data class BookDetailsUiState(
     val isLoading: Boolean = true,
     val book: Book? = null,
     val location: String = "",
-    val locateResult: RelocateResult? = null
+    val locateResult: RelocateResult? = null,
+    // The cover is being viewed full screen.
+    val isCoverOpen: Boolean = false,
+    // A sharper copy read from the book; until it arrives, or if there is none, the stored cover is shown.
+    val fullCover: ByteArray? = null
 ) {
     // The book was removed, so the screen should close.
     val isGone: Boolean get() = !isLoading && book == null

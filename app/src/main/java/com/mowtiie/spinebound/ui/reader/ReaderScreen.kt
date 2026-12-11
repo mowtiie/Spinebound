@@ -136,6 +136,7 @@ fun ReaderScreen(
             ReaderStatus.GONE -> Unit
             ReaderStatus.READING -> Reading(uiState, actions, page, pageTheme, useSidePanel)
         }
+        if (uiState.status == ReaderStatus.READING && !uiState.isPageDrawn) Loading(Modifier.align(Alignment.Center))
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 }

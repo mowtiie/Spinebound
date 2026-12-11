@@ -67,12 +67,22 @@ class ReaderHostFragment : Fragment() {
         fun onEndChanged(atEnd: Boolean)
 
         fun onPageShown(page: ShownPage)
+
+        // False from the moment a navigator is created until its first text is laid out.
+        fun onPageDrawnChanged(isDrawn: Boolean)
     }
 
     @Inject
     lateinit var sessions: ReaderSessionStore
 
+    // Told the current state when set, since the callbacks can arrive after the navigator has started.
     var callbacks: Callbacks? = null
+        set(value) {
+            field = value
+            value?.onPageDrawnChanged(isPageDrawn)
+        }
+    private var isPageDrawn = false
+    private var drawnJob: Job? = null
     private var sessionId: String? = null
     private var appearance = ReaderAppearance()
 
@@ -136,6 +146,7 @@ class ReaderHostFragment : Fragment() {
         screenReaderJob?.cancel()
         reportJob?.cancel()
         jumpJob?.cancel()
+        drawnJob?.cancel()
         observed = null
         super.onDestroyView()
     }
@@ -246,6 +257,7 @@ class ReaderHostFragment : Fragment() {
         val current = navigator ?: return
         if (current === observed) return
         observed = current
+        watchFirstPage(current)
         applyMarks(current)
         hasUserMoved = false
         if (current !== listened) {
@@ -284,6 +296,31 @@ class ReaderHostFragment : Fragment() {
                 }
             }
         }
+    }
+
+    // One request at a time: a page busy laying out answers only when it is done, and asking again meanwhile
+    // would only queue more.
+    private fun watchFirstPage(current: EpubNavigatorFragment) {
+        drawnJob?.cancel()
+        setPageDrawn(false)
+        drawnJob = viewLifecycleOwner.lifecycleScope.launch {
+            // Gives up so a page that can never answer does not keep the indicator on for ever.
+            withTimeoutOrNull(DRAWN_GIVE_UP_MILLIS) {
+                while (true) {
+                    val request = viewLifecycleOwner.lifecycleScope.async {
+                        current.evaluateJavascript(PageDrawn.SCRIPT)
+                    }
+                    if (PageDrawn.isDrawn(request.await())) break
+                    delay(SETTLE_INTERVAL_MILLIS)
+                }
+            }
+            setPageDrawn(true)
+        }
+    }
+
+    private fun setPageDrawn(isDrawn: Boolean) {
+        isPageDrawn = isDrawn
+        callbacks?.onPageDrawnChanged(isDrawn)
     }
 
     // Readium works out the starting page once, and if the columns are not laid out yet, as often just after a
@@ -427,6 +464,7 @@ class ReaderHostFragment : Fragment() {
     private companion object {
         const val SETTLE_INTERVAL_MILLIS = 250L
         const val SETTLE_CHECKS = 24
+        const val DRAWN_GIVE_UP_MILLIS = 300_000L
         const val REPORT_DELAY_MILLIS = 200L
         const val JUMP_INTERVAL_MILLIS = 500L
         const val JUMP_REPEATS = 2

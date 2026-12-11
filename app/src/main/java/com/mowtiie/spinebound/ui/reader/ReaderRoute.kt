@@ -63,6 +63,8 @@ fun ReaderRoute(
             override fun onEndChanged(atEnd: Boolean) = viewModel.onEndChanged(atEnd)
 
             override fun onPageShown(page: ShownPage) = viewModel.onPageShown(page)
+
+            override fun onPageDrawnChanged(isDrawn: Boolean) = viewModel.onPageDrawnChanged(isDrawn)
         }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

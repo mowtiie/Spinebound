@@ -25,6 +25,8 @@ sealed interface ReaderCommand {
 data class ReaderUiState(
     val status: ReaderStatus = ReaderStatus.LOADING,
     val sessionId: String? = null,
+    // False until the navigator has put the first page on screen, which can take long for a huge chapter.
+    val isPageDrawn: Boolean = false,
     val isFixedLayout: Boolean = false,
     val isSearchable: Boolean = false,
     val search: SearchState = SearchState(),

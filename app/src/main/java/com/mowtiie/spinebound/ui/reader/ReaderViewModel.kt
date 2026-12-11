@@ -121,7 +121,7 @@ class ReaderViewModel @Inject constructor(
     private fun reopen() {
         save()
         state.value.sessionId?.let { readingRepository.close(it) }
-        state.update { it.copy(status = ReaderStatus.LOADING, sessionId = null) }
+        state.update { it.copy(status = ReaderStatus.LOADING, sessionId = null, isPageDrawn = false) }
         open()
     }
 
@@ -136,6 +136,7 @@ class ReaderViewModel @Inject constructor(
                         it.copy(
                             status = ReaderStatus.READING,
                             sessionId = result.sessionId,
+                            isPageDrawn = false,
                             isFixedLayout = result.isFixedLayout,
                             isSearchable = result.isSearchable,
                             bookTitle = result.title,
@@ -253,6 +254,8 @@ class ReaderViewModel @Inject constructor(
         savedState[KEY_OPEN_BOOKMARKS] = false
         state.update { it.copy(isContentsOpen = true, contentsTab = ContentsTab.BOOKMARKS) }
     }
+
+    fun onPageDrawnChanged(isDrawn: Boolean) = state.update { it.copy(isPageDrawn = isDrawn) }
 
     fun onPageShown(shownPage: ShownPage) {
         page = shownPage

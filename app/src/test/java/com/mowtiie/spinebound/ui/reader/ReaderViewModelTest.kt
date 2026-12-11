@@ -93,6 +93,31 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `the page counts as not drawn until the host says so, and again after a reopen`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        assertFalse(state(viewModel).isPageDrawn)
+        viewModel.onPageDrawnChanged(true)
+        assertTrue(state(viewModel).isPageDrawn)
+
+        viewModel.onPageDrawnChanged(false)
+        assertFalse(state(viewModel).isPageDrawn)
+    }
+
+    @Test
+    fun `locating a missing file starts again with no page drawn`() = runTest(dispatcher) {
+        reading.result = OpenResult.Missing
+        val viewModel = viewModel()
+        viewModel.onPageDrawnChanged(true)
+        books.relocateResult = RelocateResult.RELOCATED
+        reading.result = OpenResult.Opened("session", "Middlemarch", contents, null)
+
+        viewModel.onFileLocated("content://right")
+
+        assertFalse(state(viewModel).isPageDrawn)
+    }
+
+    @Test
     fun `reports missing, unreadable and removed books`() = runTest(dispatcher) {
         val expected = mapOf(
             OpenResult.Missing to ReaderStatus.MISSING,

@@ -203,7 +203,11 @@ fun LibraryScreen(
                         isAllSelected = uiState.isAllSelected,
                         onRateClick = { isRatingOpen = true },
                         onStatusClick = { isStatusOpen = true },
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+                        // Out of the way of a message, such as the one offering Undo.
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .offset(y = -fabLift)
+                            .padding(16.dp)
                     )
                 }
             }

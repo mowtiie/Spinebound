@@ -141,6 +141,9 @@ class DefaultBookRepository @Inject constructor(
 
     override suspend fun restoreReadingStates(snapshots: List<ReadingSnapshot>) = lock.withLock {
         snapshots.forEach {
+            // A book opened again since is further along than the state being put back.
+            val now = bookDao.getById(it.bookId) ?: return@forEach
+            if (now.lastOpenedAt != null || now.locator != null) return@forEach
             bookDao.setReadingState(it.bookId, it.isFinished, it.lastOpenedAt, it.progression, it.locator)
         }
     }

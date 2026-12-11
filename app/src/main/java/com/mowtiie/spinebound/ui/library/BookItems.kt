@@ -127,7 +127,7 @@ private fun BookGridItem(
         Box {
             BookCover(book.title, book.coverPath, Modifier.fillMaxWidth().sharedCover(book.id))
             if (isSelected) SelectedMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
-            if (book.isFavorite) FavoriteBadge()
+            if (book.isFavorite) FavoriteBadge(stringResource(R.string.library_book_favorite))
         }
         Text(
             text = book.title,
@@ -172,7 +172,8 @@ private fun CoverOnlyItem(book: Book, isSelected: Boolean, isSelecting: Boolean,
                 book.isMissing -> StatusBadge(R.drawable.ic_warning, MaterialTheme.colorScheme.error)
                 book.isFinished -> StatusBadge(R.drawable.ic_check_circle_filled, MaterialTheme.colorScheme.primary)
             }
-            if (book.isFavorite) FavoriteBadge()
+            // Said with the rest of the item.
+            if (book.isFavorite) FavoriteBadge(null)
         }
         LinearProgressIndicator(
             progress = { book.progression },
@@ -184,10 +185,10 @@ private fun CoverOnlyItem(book: Book, isSelected: Boolean, isSelecting: Boolean,
 
 // Top left, opposite the status badge and the selection mark.
 @Composable
-private fun BoxScope.FavoriteBadge() {
+private fun BoxScope.FavoriteBadge(description: String?) {
     Icon(
         painter = painterResource(R.drawable.ic_favorite_filled),
-        contentDescription = null,
+        contentDescription = description,
         modifier = Modifier
             .align(Alignment.TopStart)
             .padding(4.dp)

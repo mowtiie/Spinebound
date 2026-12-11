@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -92,6 +94,8 @@ private fun FilterSheetContent(
     Column(
         modifier = Modifier
             .navigationBarsPadding()
+            // Only when the screen is too short for everything, as in landscape or with a very large font.
+            .verticalScroll(rememberScrollState())
             .padding(start = horizontalMargin, end = horizontalMargin, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {

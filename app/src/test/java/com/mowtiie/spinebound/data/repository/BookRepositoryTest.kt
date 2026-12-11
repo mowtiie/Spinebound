@@ -4,6 +4,7 @@ import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.DatabaseTest
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.importer.PermissionResult
+import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.fake.FakeCoverStore
 import com.mowtiie.spinebound.fake.FakeDocumentSource
 import com.mowtiie.spinebound.fake.FakeMetadataReader
@@ -56,6 +57,38 @@ class BookRepositoryTest : DatabaseTest() {
         assertEquals(emptyList<String>(), covers.deleted)
         assertEquals(listOf("picker:a"), documents.released)
     }
+
+    @Test
+    fun `reading status sets the flags, and undoing a reset puts the place back unless the book was read since`() =
+        runTest {
+            val dao = database.bookDao()
+            val a = dao.insert(book(uri = "picker:a"))
+            val b = dao.insert(book(uri = "picker:b"))
+            for (id in listOf(a, b)) dao.updatePosition(id, locator(0.4f), 0.4f, openedAt = 9)
+
+            val before = repository.setReadingStatus(setOf(a, b), BookStatus.NOT_STARTED)
+
+            assertEquals(setOf(a, b), before.map { it.bookId }.toSet())
+            assertEquals(null, dao.getById(a)?.lastOpenedAt)
+            assertEquals(null, dao.getById(a)?.locator)
+            // Read again before Undo.
+            dao.updatePosition(b, locator(0.9f), 0.9f, openedAt = 20)
+
+            repository.restoreReadingStates(before)
+
+            assertEquals(0.4f, dao.getById(a)?.progression)
+            assertEquals(9L, dao.getById(a)?.lastOpenedAt)
+            assertEquals(0.9f, dao.getById(b)?.progression)
+
+            repository.setReadingStatus(setOf(a), BookStatus.FINISHED)
+            assertEquals(true, dao.getById(a)?.isFinished)
+            repository.setReadingStatus(setOf(a), BookStatus.READING)
+            assertEquals(false, dao.getById(a)?.isFinished)
+            assertEquals(9L, dao.getById(a)?.lastOpenedAt)
+            // Missing is not a status to set.
+            repository.setReadingStatus(setOf(a), BookStatus.MISSING)
+            assertEquals(false, dao.getById(a)?.isMissing)
+        }
 
     @Test
     fun `relocating can take the file of a removed book`() = runTest {

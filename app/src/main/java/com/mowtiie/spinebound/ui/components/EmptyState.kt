@@ -27,7 +27,8 @@ fun EmptyState(
     @StringRes title: Int,
     horizontalMargin: Dp,
     modifier: Modifier = Modifier,
-    @StringRes body: Int? = null
+    @StringRes body: Int? = null,
+    action: (@Composable () -> Unit)? = null
 ) {
     Column(
         modifier = modifier
@@ -57,5 +58,6 @@ fun EmptyState(
                 textAlign = TextAlign.Center
             )
         }
+        action?.invoke()
     }
 }

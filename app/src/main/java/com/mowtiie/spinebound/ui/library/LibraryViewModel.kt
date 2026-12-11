@@ -58,16 +58,20 @@ class LibraryViewModel @Inject constructor(
             it == BookStatus.MISSING && settings.missingBooksBehavior == MissingBooksBehavior.REMOVE
         }
         val filters = availableFilters.filter { it.name in filterNames }.toSet()
+        val libraryFilters = settings.libraryFilters.intersect(availableFilters.toSet())
+        val shown = sorted.withStatus(libraryFilters)
         LibraryUiState(
             isLoading = false,
-            books = sorted,
-            continueReading = books.continueReading(),
+            books = shown,
+            isLibraryEmpty = books.isEmpty(),
+            libraryFilters = libraryFilters,
             sort = settings.librarySort,
             layout = settings.libraryLayout,
             searchResults = sorted.matching(interaction.query).withStatus(filters),
             searchFilters = filters,
             availableFilters = availableFilters,
-            selectedIds = interaction.selectedIds.intersect(books.map { it.id }.toSet()),
+            // Only books on the shelf can stay selected, so a filter change never acts on hidden ones.
+            selectedIds = interaction.selectedIds.intersect(shown.map { it.id }.toSet()),
             removedIds = interaction.removedIds,
             importState = importState
         )
@@ -79,6 +83,16 @@ class LibraryViewModel @Inject constructor(
 
     fun onLayoutSelected(layout: LibraryLayout) {
         viewModelScope.launch { appPreferencesRepository.setLibraryLayout(layout) }
+    }
+
+    fun onFilterToggled(status: BookStatus) {
+        val current = uiState.value.libraryFilters
+        val filters = if (status in current) current - status else current + status
+        viewModelScope.launch { appPreferencesRepository.setLibraryFilters(filters) }
+    }
+
+    fun onFiltersCleared() {
+        viewModelScope.launch { appPreferencesRepository.setLibraryFilters(emptySet()) }
     }
 
     fun onQueryChanged(query: String) = interaction.update { it.copy(query = query) }

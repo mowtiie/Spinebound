@@ -169,7 +169,7 @@ private fun FilterChips(available: List<BookStatus>, selected: Set<BookStatus>, 
     }
 }
 
-private fun BookStatus.label(): Int = when (this) {
+internal fun BookStatus.label(): Int = when (this) {
     BookStatus.READING -> R.string.library_filter_reading
     BookStatus.NOT_STARTED -> R.string.library_filter_not_started
     BookStatus.FINISHED -> R.string.library_filter_finished

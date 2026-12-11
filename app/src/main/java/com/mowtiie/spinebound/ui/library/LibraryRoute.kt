@@ -12,7 +12,6 @@ import com.mowtiie.spinebound.ui.components.rememberTouchExploration
 @Composable
 fun LibraryRoute(
     onBookClick: (Long) -> Unit,
-    onContinueReadingClick: (Long) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     // Books open next to the library rather than over it.
@@ -31,12 +30,13 @@ fun LibraryRoute(
         uiState = uiState,
         actions = LibraryActions(
             onBookClick = onBookClick,
-            onContinueReadingClick = onContinueReadingClick,
             onSettingsClick = onSettingsClick,
             onAddFilesClick = { filePicker.launch(arrayOf("application/epub+zip")) },
             onAddFolderClick = { folderPicker.launch(null) },
             onSortSelected = viewModel::onSortSelected,
             onLayoutSelected = viewModel::onLayoutSelected,
+            onFilterToggled = viewModel::onFilterToggled,
+            onFiltersCleared = viewModel::onFiltersCleared,
             onQueryChanged = viewModel::onQueryChanged,
             onSearchFilterToggled = viewModel::onSearchFilterToggled,
             onSelectionToggled = viewModel::onSelectionToggled,

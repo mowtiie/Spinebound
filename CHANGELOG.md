@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A button while reading that opens the book's details.
 - A loading indicator while a book's first page is being laid out.
 - Books with a very long chapter open in scrolling mode, with a note, instead of taking minutes to appear. Paginated can still be chosen while reading.
+- A "Filter and sort" sheet beside the grid/list switch, with status filters and the sort, both remembered.
+- Tooltips that name icon buttons on long press.
 - Adding a large folder is faster, and no longer slows down as the library grows.
 - Add EPUB files or whole folders. Books are read where they are, and watched folders are checked for changes
   when you open the app.
@@ -36,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are shown, and the license.
 - Watched folders: see and add folders, and stop watching one while keeping or removing its books.
 - Reading EPUB books page by page, with tap zones, a position slider, the table of contents and a way to jump
-  back. Your place is saved, and the books you are reading appear at the top of the library.
+  back. Your place is saved.
 - Books whose files have disappeared are marked as missing and can be located again.
 - On large screens, book details open beside the library, and settings show categories beside their options.
 - Screen reader support while reading: the controls stay on screen, with buttons to turn pages. Better

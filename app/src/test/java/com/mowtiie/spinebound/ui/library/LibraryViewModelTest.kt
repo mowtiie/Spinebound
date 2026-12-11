@@ -215,4 +215,59 @@ class LibraryViewModelTest {
 
         assertEquals(setOf(BookStatus.FINISHED), restored.uiState.value.searchFilters)
     }
+
+    @Test
+    fun `library filters narrow the shelf, are saved, and keep the sort`() = runTest {
+        val viewModel = loadedViewModel()
+        val reading = testBook(id = 3, title = "Walden", lastOpenedAt = 10)
+        val finished = testBook(id = 4, title = "Persuasion", isFinished = true)
+        books.emit(listOf(dracula, reading, finished))
+        viewModel.onSortSelected(BookSort.TITLE)
+
+        viewModel.onFilterToggled(BookStatus.READING)
+        viewModel.onFilterToggled(BookStatus.FINISHED)
+
+        assertEquals(listOf(finished, reading), viewModel.uiState.value.books)
+        assertEquals(setOf(BookStatus.READING, BookStatus.FINISHED), viewModel.uiState.value.libraryFilters)
+        // The search still looks through every book.
+        assertEquals(3, viewModel.uiState.value.searchResults.size)
+
+        viewModel.onFiltersCleared()
+        assertEquals(3, viewModel.uiState.value.books.size)
+    }
+
+    @Test
+    fun `filters that leave nothing are told apart from an empty library`() = runTest {
+        val viewModel = loadedViewModel()
+
+        viewModel.onFilterToggled(BookStatus.FINISHED)
+
+        assertTrue(viewModel.uiState.value.isFilteredOut)
+        assertFalse(viewModel.uiState.value.isEmpty)
+    }
+
+    @Test
+    fun `a selected book hidden by a filter is no longer selected`() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.onSelectionToggled(dracula.id)
+        books.emit(listOf(dracula.copy(isFinished = true), emma))
+
+        viewModel.onFilterToggled(BookStatus.NOT_STARTED)
+
+        assertEquals(emptySet<Long>(), viewModel.uiState.value.selectedIds)
+    }
+
+    @Test
+    fun `a missing filter is ignored while missing books are hidden`() = runTest {
+        val viewModel = loadedViewModel()
+        books.emit(listOf(dracula.copy(isMissing = true), emma))
+        viewModel.onFilterToggled(BookStatus.MISSING)
+
+        preferences.emit(
+            AppSettings(missingBooksBehavior = MissingBooksBehavior.REMOVE, libraryFilters = setOf(BookStatus.MISSING))
+        )
+
+        assertEquals(emptySet<BookStatus>(), viewModel.uiState.value.libraryFilters)
+        assertEquals(listOf(emma), viewModel.uiState.value.books)
+    }
 }

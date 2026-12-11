@@ -21,20 +21,6 @@ class BookSortingTest {
     }
 
     @Test
-    fun `continue reading lists up to ten opened books, newest first`() {
-        val opened = (1..12L).map { testBook(id = it, lastOpenedAt = it) }
-        val excluded = listOf(
-            testBook(id = 20),
-            testBook(id = 21, lastOpenedAt = 99, isFinished = true),
-            testBook(id = 22, lastOpenedAt = 99).copy(isMissing = true)
-        )
-
-        val row = (opened + excluded).continueReading()
-
-        assertEquals((12 downTo 3).map { it.toLong() }, row.map { it.id })
-    }
-
-    @Test
     fun `matches title or author`() {
         assertEquals(listOf(emma), books.matching(" AUSTEN "))
         assertEquals(listOf(dracula), books.matching("drac"))

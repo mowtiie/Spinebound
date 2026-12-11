@@ -8,8 +8,11 @@ import com.mowtiie.spinebound.domain.model.LibraryLayout
 
 data class LibraryUiState(
     val isLoading: Boolean = true,
+    // What the shelf shows: the library after its filters.
     val books: List<Book> = emptyList(),
-    val continueReading: List<Book> = emptyList(),
+    val isLibraryEmpty: Boolean = false,
+    // Statuses the shelf is narrowed to; none means all books.
+    val libraryFilters: Set<BookStatus> = emptySet(),
     val sort: BookSort = BookSort.RECENTLY_READ,
     val layout: LibraryLayout = LibraryLayout.GRID,
     val searchResults: List<Book> = emptyList(),
@@ -21,6 +24,9 @@ data class LibraryUiState(
     val removedIds: Set<Long> = emptySet(),
     val importState: ImportState = ImportState()
 ) {
-    val isEmpty: Boolean get() = !isLoading && books.isEmpty()
+    val isEmpty: Boolean get() = !isLoading && isLibraryEmpty
+
+    // There are books, but the filters leave none of them.
+    val isFilteredOut: Boolean get() = !isLoading && !isLibraryEmpty && books.isEmpty()
     val isSelecting: Boolean get() = selectedIds.isNotEmpty()
 }

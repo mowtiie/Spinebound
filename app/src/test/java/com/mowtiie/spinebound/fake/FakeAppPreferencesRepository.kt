@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.fake
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
+import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
@@ -24,6 +25,8 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
     override suspend fun setLibrarySort(sort: BookSort) = emit(current.copy(librarySort = sort))
 
     override suspend fun setLibraryLayout(layout: LibraryLayout) = emit(current.copy(libraryLayout = layout))
+
+    override suspend fun setLibraryFilters(filters: Set<BookStatus>) = emit(current.copy(libraryFilters = filters))
 
     override suspend fun setThemeMode(themeMode: ThemeMode) = emit(current.copy(themeMode = themeMode))
 

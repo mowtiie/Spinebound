@@ -31,43 +31,28 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.ui.components.Tooltip
+import com.mowtiie.spinebound.ui.components.TooltipIconButton
 
 @Composable
 internal fun LibraryControls(
-    sort: BookSort,
     layout: LibraryLayout,
-    onSortSelected: (BookSort) -> Unit,
+    hasFilters: Boolean,
+    onFilterClick: () -> Unit,
     onLayoutSelected: (LibraryLayout) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        var isMenuOpen by remember { mutableStateOf(false) }
-        Box {
-            FilterChip(
-                selected = true,
-                onClick = { isMenuOpen = true },
-                label = { Text(stringResource(sort.label())) },
-                trailingIcon = { Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null) }
-            )
-            DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                BookSort.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(option.label())) },
-                        leadingIcon = {
-                            if (option == sort) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
-                        },
-                        onClick = {
-                            isMenuOpen = false
-                            onSortSelected(option)
-                        }
-                    )
-                }
-            }
-        }
+        TooltipIconButton(
+            icon = if (hasFilters) R.drawable.ic_filter_alt_filled else R.drawable.ic_filter_alt,
+            label = stringResource(
+                if (hasFilters) R.string.library_filter_sort_active else R.string.library_filter_sort
+            ),
+            onClick = onFilterClick
+        )
 
         // Connected button group: segmented buttons are deprecated in Expressive.
         Row(
@@ -115,7 +100,7 @@ internal fun LibraryControls(
 }
 
 @StringRes
-private fun BookSort.label(): Int = when (this) {
+internal fun BookSort.label(): Int = when (this) {
     BookSort.TITLE -> R.string.library_sort_title
     BookSort.AUTHOR -> R.string.library_sort_author
     BookSort.RECENTLY_READ -> R.string.library_sort_recently_read

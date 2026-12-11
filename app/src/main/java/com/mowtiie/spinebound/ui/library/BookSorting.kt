@@ -28,12 +28,6 @@ fun List<Book>.sortedFor(sort: BookSort): List<Book> {
     }
 }
 
-private const val CONTINUE_READING_LIMIT = 10
-
-fun List<Book>.continueReading(): List<Book> = filter { it.lastOpenedAt != null && !it.isFinished && !it.isMissing }
-    .sortedByDescending { it.lastOpenedAt }
-    .take(CONTINUE_READING_LIMIT)
-
 fun List<Book>.matching(query: String): List<Book> {
     val text = query.trim()
     if (text.isEmpty()) return this

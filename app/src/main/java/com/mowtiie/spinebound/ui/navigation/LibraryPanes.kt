@@ -60,7 +60,6 @@ fun LibraryPanes(
             CompositionLocalProvider(LocalAnimatedVisibilityScope provides coverScope) {
                 LibraryRoute(
                     onBookClick = { if (isWide) selected = it else onOpenDetails(it) },
-                    onContinueReadingClick = onRead,
                     onSettingsClick = onSettingsClick,
                     opensBeside = isWide
                 )

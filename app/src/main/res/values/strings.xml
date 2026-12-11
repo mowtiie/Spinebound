@@ -161,12 +161,17 @@
     <string name="display_reset">Reset to defaults</string>
     <string name="display_publisher_styles_off">Publisher styles turned off so this setting can apply</string>
 
-    <string name="library_continue_reading">Continue reading</string>
     <string name="library_select_book">Select</string>
     <string name="library_filter_reading">Reading</string>
     <string name="library_filter_not_started">Not started</string>
     <string name="library_filter_finished">Finished</string>
     <string name="library_filter_missing">Missing</string>
+    <string name="library_filter_sort">Filter and sort</string>
+    <string name="library_filter_sort_active">Filter and sort, filters on</string>
+    <string name="library_filter_show">Show</string>
+    <string name="library_filter_clear">Clear filters</string>
+    <string name="library_sort_by">Sort by</string>
+    <string name="library_filtered_empty">No books match these filters</string>
     <string name="details_start_reading">Start reading</string>
     <string name="details_continue_reading">Continue reading</string>
     <string name="settings_title">Settings</string>

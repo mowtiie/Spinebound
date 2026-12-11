@@ -94,7 +94,7 @@ com.mowtiie.spinebound
 | cover_path | String? | cached cover file in app storage |
 | file_size | Long | bytes |
 | added_at | Long | epoch millis |
-| last_opened_at | Long? | indexed (Continue reading) |
+| last_opened_at | Long? | indexed (Recently read sort) |
 | progression | Float | 0..1, for library cards |
 | locator_json | String? | Readium `Locator` |
 | is_finished | Boolean | |
@@ -158,7 +158,6 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 
 - The saved `Locator` in the database is the source of truth: saved about once a second while reading and on stop.
 - A book is marked finished once its last page has stayed on screen for about a second; dragging the slider past it does not count.
-- Continue reading lists up to 10 opened books, newest first, leaving out finished and missing ones; the row is hidden when empty.
 - Reader settings apply to all books. The Auto theme follows the app's light or dark theme; the page theme changes only the page.
 - Changing line spacing or alignment turns publisher styles off, with a notice, because Readium ignores both while they are on.
 - The Day/Night button switches to the opposite of what is showing; Auto and Sepia are chosen in the settings sheet.
@@ -196,7 +195,7 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - The library has the whole width until a book is picked; details then open beside it, with a close button. A window made narrower shows them as the Book details screen. There is no shared-element transition into the pane.
 - Settings lists its four categories beside the chosen one's settings. Watched folders and License stay full screens.
 - Settings has a small top app bar. In About, Author opens the author's GitHub page, and seven taps on Version show a greeting.
-- Continue reading has no "Show all": every book in it is also in the library below, in the same order under the default sort.
+- The library has no Continue reading row. A "Filter and sort" button beside the grid/list switch opens a sheet with status filters (Not started, Reading, Finished, and Missing while missing books are shown) and the sort. Both are saved; the filters narrow the shelf only, not the search. Filters that leave no books show "No books match these filters" with "Clear filters".
 - The library's top bar takes a tint once content is scrolled under it. The Add button hides while scrolling down and returns on the way up; it stays while a screen reader is on.
 - The Add menu's items are "Files" and "Folder".
 - Library search has status filter chips: Reading, Not started, Finished, Missing. Each book has one status, with missing and then finished taking precedence. Several chips widen the choice; Missing is absent while missing books are hidden.
@@ -214,7 +213,7 @@ Each milestone ends with a building app and passing unit tests.
    *Done when:* app launches to the Library empty state in light and dark, edge-to-edge, on Android 10 and 14+.
 2. **Import & library**: file picker and folder picking with persistable permissions, metadata + cover extraction via Readium, grid/list, sort, search, remove with undo, missing-file detection, WorkManager folder rescan, Book details screen (single pane; the reading and Bookmarks buttons come with milestones 3 and 5).
    *Done when:* importing a folder of 20 EPUBs shows progress, covers and metadata; duplicates are skipped; a deleted file shows as missing.
-3. **Basic reader**: open EPUB, paginated reading, tap zones, controls toggle, progress slider, TOC sheet, save/restore `Locator` (incl. rotation and process death), Continue reading row, Book details "Start/Continue reading" button.
+3. **Basic reader**: open EPUB, paginated reading, tap zones, controls toggle, progress slider, TOC sheet, save/restore `Locator` (incl. rotation and process death), Book details "Start/Continue reading" button.
    *Done when:* reopening a book returns to the exact position; rotation keeps the position.
 4. **Reader customization**: display settings sheet backed by DataStore + `EpubPreferences`, Auto/Day/Sepia/Night, scroll mode, two-page spread on wide screens.
    *Done when:* every setting applies live and persists across launches.

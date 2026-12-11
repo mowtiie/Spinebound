@@ -7,12 +7,13 @@ import com.mowtiie.spinebound.domain.model.LibraryLayout
 // The screen's events, grouped so previews can omit them.
 data class LibraryActions(
     val onBookClick: (Long) -> Unit = {},
-    val onContinueReadingClick: (Long) -> Unit = {},
     val onSettingsClick: () -> Unit = {},
     val onAddFilesClick: () -> Unit = {},
     val onAddFolderClick: () -> Unit = {},
     val onSortSelected: (BookSort) -> Unit = {},
     val onLayoutSelected: (LibraryLayout) -> Unit = {},
+    val onFilterToggled: (BookStatus) -> Unit = {},
+    val onFiltersCleared: () -> Unit = {},
     val onQueryChanged: (String) -> Unit = {},
     val onSearchFilterToggled: (BookStatus) -> Unit = {},
     val onSelectionToggled: (Long) -> Unit = {},

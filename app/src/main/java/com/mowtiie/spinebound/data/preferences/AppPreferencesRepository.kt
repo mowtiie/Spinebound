@@ -5,8 +5,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
+import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
@@ -28,6 +30,8 @@ interface AppPreferencesRepository {
     suspend fun setLibrarySort(sort: BookSort)
 
     suspend fun setLibraryLayout(layout: LibraryLayout)
+
+    suspend fun setLibraryFilters(filters: Set<BookStatus>)
 
     suspend fun setKeepScreenOn(enabled: Boolean)
 
@@ -54,6 +58,13 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     override suspend fun setLibraryLayout(layout: LibraryLayout) = set(LIBRARY_LAYOUT, layout.name)
 
+    override suspend fun setLibraryFilters(filters: Set<BookStatus>) = set(
+        LIBRARY_FILTERS,
+        filters.map {
+            it.name
+        }.toSet()
+    )
+
     override suspend fun setKeepScreenOn(enabled: Boolean) = set(KEEP_SCREEN_ON, enabled)
 
     override suspend fun setVolumeKeysTurnPages(enabled: Boolean) = set(VOLUME_KEYS_TURN_PAGES, enabled)
@@ -75,6 +86,10 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             contrastLevel = enum(CONTRAST_LEVEL, defaults.contrastLevel),
             librarySort = enum(LIBRARY_SORT, defaults.librarySort),
             libraryLayout = enum(LIBRARY_LAYOUT, defaults.libraryLayout),
+            // A name this version does not know is dropped, not a reason to fail.
+            libraryFilters = this[LIBRARY_FILTERS].orEmpty()
+                .mapNotNull { name -> BookStatus.entries.firstOrNull { it.name == name } }
+                .toSet(),
             keepScreenOn = this[KEEP_SCREEN_ON] ?: defaults.keepScreenOn,
             volumeKeysTurnPages = this[VOLUME_KEYS_TURN_PAGES] ?: defaults.volumeKeysTurnPages,
             tapZonesEnabled = this[TAP_ZONES_ENABLED] ?: defaults.tapZonesEnabled,
@@ -88,6 +103,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_CONTRAST_LEVEL = "contrast_level"
         const val KEY_LIBRARY_SORT = "library_sort"
         const val KEY_LIBRARY_LAYOUT = "library_layout"
+        const val KEY_LIBRARY_FILTERS = "library_filters"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_VOLUME_KEYS_TURN_PAGES = "volume_keys_turn_pages"
         const val KEY_TAP_ZONES_ENABLED = "tap_zones_enabled"
@@ -98,6 +114,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         private val CONTRAST_LEVEL = stringPreferencesKey(KEY_CONTRAST_LEVEL)
         private val LIBRARY_SORT = stringPreferencesKey(KEY_LIBRARY_SORT)
         private val LIBRARY_LAYOUT = stringPreferencesKey(KEY_LIBRARY_LAYOUT)
+        private val LIBRARY_FILTERS = stringSetPreferencesKey(KEY_LIBRARY_FILTERS)
         private val KEEP_SCREEN_ON = booleanPreferencesKey(KEY_KEEP_SCREEN_ON)
         private val VOLUME_KEYS_TURN_PAGES = booleanPreferencesKey(KEY_VOLUME_KEYS_TURN_PAGES)
         private val TAP_ZONES_ENABLED = booleanPreferencesKey(KEY_TAP_ZONES_ENABLED)

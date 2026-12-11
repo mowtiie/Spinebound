@@ -29,6 +29,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -87,6 +88,7 @@ fun LibraryScreen(
     val horizontalMargin = if (isAtLeastMedium) 24.dp else 16.dp
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var isAddMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var isFilterSheetOpen by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val searchText = rememberTextFieldState()
     // Tints the top bar once the books are scrolled under it.
@@ -166,12 +168,26 @@ fun LibraryScreen(
                     actions = actions,
                     horizontalMargin = horizontalMargin,
                     gridState = gridState,
-                    listState = listState
+                    listState = listState,
+                    onFilterClick = { isFilterSheetOpen = true }
                 )
                 if (uiState.isSelecting) {
                     SelectionToolbar(actions, Modifier.align(Alignment.BottomCenter).padding(16.dp))
                 }
             }
+        }
+
+        if (isFilterSheetOpen) {
+            LibraryFilterSheet(
+                available = uiState.availableFilters,
+                filters = uiState.libraryFilters,
+                sort = uiState.sort,
+                horizontalMargin = horizontalMargin,
+                onFilterToggle = actions.onFilterToggled,
+                onFiltersClear = actions.onFiltersCleared,
+                onSortSelect = actions.onSortSelected,
+                onDismiss = { isFilterSheetOpen = false }
+            )
         }
 
         if (isSearchOpen) {
@@ -200,7 +216,8 @@ private fun LibraryContent(
     actions: LibraryActions,
     horizontalMargin: Dp,
     gridState: LazyGridState,
-    listState: LazyListState
+    listState: LazyListState,
+    onFilterClick: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         uiState.importState.progress?.let { ImportIndicator(it, horizontalMargin) }
@@ -212,21 +229,27 @@ private fun LibraryContent(
             )
         } else if (!uiState.isLoading) {
             val header: @Composable () -> Unit = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (uiState.continueReading.isNotEmpty()) {
-                        ContinueReading(
-                            books = uiState.continueReading,
-                            // Selecting books must not be interrupted by opening one.
-                            onClick = { if (!uiState.isSelecting) actions.onContinueReadingClick(it) }
-                        )
+                LibraryControls(
+                    layout = uiState.layout,
+                    hasFilters = uiState.libraryFilters.isNotEmpty(),
+                    onFilterClick = onFilterClick,
+                    onLayoutSelected = actions.onLayoutSelected
+                )
+            }
+            if (uiState.isFilteredOut) {
+                // The controls stay, so the filters that hid everything can be changed.
+                Column(Modifier.padding(horizontal = horizontalMargin)) { header() }
+                EmptyState(
+                    illustration = R.drawable.ic_filter_alt,
+                    title = R.string.library_filtered_empty,
+                    horizontalMargin = horizontalMargin,
+                    action = {
+                        TextButton(onClick = actions.onFiltersCleared) {
+                            Text(stringResource(R.string.library_filter_clear))
+                        }
                     }
-                    LibraryControls(
-                        sort = uiState.sort,
-                        layout = uiState.layout,
-                        onSortSelected = actions.onSortSelected,
-                        onLayoutSelected = actions.onLayoutSelected
-                    )
-                }
+                )
+                return@Column
             }
             val onClick: (Long) -> Unit = { id ->
                 if (uiState.isSelecting) actions.onSelectionToggled(id) else actions.onBookClick(id)

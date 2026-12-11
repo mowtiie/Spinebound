@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
@@ -16,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 
+enum class TooltipIconButtonStyle { STANDARD, FILLED_TONAL }
+
 // An icon-only button names itself in a tooltip on long press or hover, with the same words a screen reader
 // says.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -26,11 +29,19 @@ fun TooltipIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colors: IconButtonColors = IconButtonDefaults.iconButtonColors()
+    style: TooltipIconButtonStyle = TooltipIconButtonStyle.STANDARD,
+    colors: IconButtonColors = when (style) {
+        TooltipIconButtonStyle.STANDARD -> IconButtonDefaults.iconButtonColors()
+        TooltipIconButtonStyle.FILLED_TONAL -> IconButtonDefaults.filledTonalIconButtonColors()
+    }
 ) {
     Tooltip(label, modifier) {
-        IconButton(onClick = onClick, enabled = enabled, colors = colors) {
-            Icon(painterResource(icon), contentDescription = label)
+        val glyph: @Composable () -> Unit = { Icon(painterResource(icon), contentDescription = label) }
+        when (style) {
+            TooltipIconButtonStyle.STANDARD -> IconButton(onClick, enabled = enabled, colors = colors, content = glyph)
+
+            TooltipIconButtonStyle.FILLED_TONAL ->
+                FilledTonalIconButton(onClick, enabled = enabled, colors = colors, content = glyph)
         }
     }
 }

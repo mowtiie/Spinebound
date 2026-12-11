@@ -33,6 +33,7 @@ import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -76,6 +77,7 @@ import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.SettingRow
 import com.mowtiie.spinebound.ui.components.SettingsGroup
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.TooltipIconButtonStyle
 import com.mowtiie.spinebound.ui.components.sharedCover
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -133,7 +135,13 @@ fun BookDetailsScreen(
                             icon = R.drawable.ic_delete,
                             label = stringResource(R.string.details_remove),
                             onClick = { isConfirmingRemoval = true },
-                            enabled = uiState.book != null
+                            enabled = uiState.book != null,
+                            style = TooltipIconButtonStyle.FILLED_TONAL,
+                            // Destructive, but a tonal button is quiet enough for the bar.
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            )
                         )
                     }
                 },

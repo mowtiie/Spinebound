@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.details
 
+import android.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -10,8 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,30 +22,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import coil3.compose.AsyncImage
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.TooltipIconButtonStyle
 import java.io.File
 
 private const val MIN_ZOOM = 1f
 private const val MAX_ZOOM = 5f
 private const val DOUBLE_TAP_ZOOM = 2.5f
+private const val LIGHT_SURFACE_LUMINANCE = 0.5f
 
 // The cover on its own, as large as the screen allows. Pinch to zoom, drag to move, double tap to zoom in and out.
 // The stored cover shows at once; a sharper copy, when there is one, replaces it.
 @Composable
 internal fun CoverViewer(title: String, coverPath: String, sharpCover: ByteArray?, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
         var zoom by remember { mutableFloatStateOf(MIN_ZOOM) }
         var pan by remember { mutableStateOf(Offset.Zero) }
         var size by remember { mutableStateOf(IntSize.Zero) }
@@ -59,10 +69,11 @@ internal fun CoverViewer(title: String, coverPath: String, sharpCover: ByteArray
             pan = clamped(pan + panChange, zoom)
         }
         val description = stringResource(R.string.details_cover_viewer, title)
+        BarIconsFollowTheme()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
+                .background(MaterialTheme.colorScheme.surface)
                 .onSizeChanged { size = it }
                 .pointerInput(Unit) {
                     detectTapGestures(onDoubleTap = {
@@ -103,8 +114,25 @@ internal fun CoverViewer(title: String, coverPath: String, sharpCover: ByteArray
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(8.dp),
-                colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White)
+                style = TooltipIconButtonStyle.FILLED_TONAL
             )
+        }
+    }
+}
+
+// A dialog has a window of its own, whose status and navigation bar icons would otherwise stay light on a light page.
+@Composable
+private fun BarIconsFollowTheme() {
+    val view = LocalView.current
+    val isLight = MaterialTheme.colorScheme.surface.luminance() > LIGHT_SURFACE_LUMINANCE
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        // The page runs under the bars, which show through.
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = isLight
+            isAppearanceLightNavigationBars = isLight
         }
     }
 }

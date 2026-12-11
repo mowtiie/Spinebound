@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Bookmark
@@ -39,12 +40,21 @@ import java.util.Date
 import kotlin.math.roundToInt
 
 @Composable
-internal fun BookmarksList(bookmarks: List<Bookmark>, onSelected: (Bookmark) -> Unit, onDelete: (Bookmark) -> Unit) {
+internal fun BookmarksList(
+    bookmarks: List<Bookmark>,
+    bottomSpace: Dp,
+    onSelected: (Bookmark) -> Unit,
+    onDelete: (Bookmark) -> Unit
+) {
     if (bookmarks.isEmpty()) {
-        NoBookmarks()
+        NoBookmarks(bottomSpace)
         return
     }
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = listPadding(bottomSpace),
+        verticalArrangement = Arrangement.spacedBy(ROW_GAP)
+    ) {
         items(bookmarks, key = { it.id }) { bookmark ->
             BookmarkRow(bookmark, onSelected, onDelete, Modifier.animateItem())
         }
@@ -121,14 +131,15 @@ private fun BookmarkRow(
     }
 }
 
-// At the top, because the sheet opens at half height.
+// In the middle of the part of the sheet that can be seen, which at half height is not the sheet's middle.
 @Composable
-private fun NoBookmarks() {
+private fun NoBookmarks(bottomSpace: Dp) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
+            .padding(bottom = bottomSpace)
             .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(

@@ -166,7 +166,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 - A page is bookmarked when a bookmark's spot is on screen, whatever layout it was made in. The button removes every bookmark on the screen, with Undo; nothing marks the page while the controls are hidden.
 - Right-to-left and vertical-text books cannot be measured yet: a bookmark shows there only at nearly the same position, so after a layout change the button may not be filled.
 - Bookmarks are listed in reading order with chapter, the first words at the top of the screen, percentage and date. Going to one shows the page that contains it and offers "Jump back".
-- The toolbar opens the sheet on Contents; "Bookmarks" in Book details opens the reader on the Bookmarks tab, and is hidden while the file is missing.
+- The toolbar opens the sheet on Chapters; "Bookmarks" in Book details opens the reader on the Bookmarks tab, and is hidden while the file is missing.
 - Search ignores case and accents. It runs as you type from two characters, or on the keyboard's search button for one; results keep arriving chapter by chapter and stop at 500. The query, results and list place are kept until the reader is left; if Android ends the app in the background, search starts empty.
 - Results are headed by the first contents entry of their file, so a file holding several chapters shows them all under the first.
 - Opening a result goes to the matched text, marks it for a few seconds and offers "Jump back". Fixed-layout books have no search.
@@ -200,6 +200,7 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - Library messages (books added, removed with Undo) show at the bottom, under the Add button, which moves up while one shows.
 - The Add menu's items are "Files" and "Folder".
 - Library search has status filter chips: Reading, Not started, Finished, Missing. Each book has one status, with missing and then finished taking precedence. Several chips widen the choice; Missing is absent while missing books are hidden.
+- The Display settings sheet opens at half the screen and can be dragged up to show every setting.
 - The reader's toolbar has a Book details button. Details opened from there has no Remove or Bookmarks, and its reading button, like Back, returns to the page.
 
 ### Accessibility
@@ -214,7 +215,7 @@ Each milestone ends with a building app and passing unit tests.
    *Done when:* app launches to the Library empty state in light and dark, edge-to-edge, on Android 10 and 14+.
 2. **Import & library**: file picker and folder picking with persistable permissions, metadata + cover extraction via Readium, grid/list, sort, search, remove with undo, missing-file detection, WorkManager folder rescan, Book details screen (single pane; the reading and Bookmarks buttons come with milestones 3 and 5).
    *Done when:* importing a folder of 20 EPUBs shows progress, covers and metadata; duplicates are skipped; a deleted file shows as missing.
-3. **Basic reader**: open EPUB, paginated reading, tap zones, controls toggle, progress slider, TOC sheet, save/restore `Locator` (incl. rotation and process death), Book details "Start/Continue reading" button.
+3. **Basic reader**: open EPUB, paginated reading, tap zones, controls toggle, progress slider, chapters sheet, save/restore `Locator` (incl. rotation and process death), Book details "Start/Continue reading" button.
    *Done when:* reopening a book returns to the exact position; rotation keeps the position.
 4. **Reader customization**: display settings sheet backed by DataStore + `EpubPreferences`, Auto/Day/Sepia/Night, scroll mode, two-page spread on wide screens.
    *Done when:* every setting applies live and persists across launches.

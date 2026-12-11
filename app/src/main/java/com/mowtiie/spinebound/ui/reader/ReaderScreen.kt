@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -97,7 +96,6 @@ import kotlinx.coroutines.flow.filter
 private const val LOADING_DELAY_MILLIS = 200L
 
 private val PAGE_MARGIN = 16.dp
-private val DRAG_HANDLE_HEIGHT = 48.dp
 private const val JUMP_BACK_MILLIS = 10_000L
 
 // As faint as small text can be and still reach 4.5:1 on every page color.
@@ -154,20 +152,19 @@ private fun Reading(
     pageTheme: PageTheme,
     useSidePanel: Boolean
 ) {
-    // The sheet is either away or open. With no peek height there is no half-way position to rest in.
+    // The sheet opens at half the screen, so the page stays in view, and can be dragged up to show every
+    // setting at once.
     val scaffoldState = rememberBottomSheetScaffoldState(
         rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
         )
     )
     val sheetState = scaffoldState.bottomSheetState
-    // The sheet is to open at no more than half the screen, drag handle included.
-    val maxSheetHeight =
-        with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() } - DRAG_HANDLE_HEIGHT
+    val halfScreen = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() }
     val currentOnDismiss by rememberUpdatedState(actions.onSettingsDismiss)
     LaunchedEffect(uiState.isSettingsOpen) {
-        if (uiState.isSettingsOpen) sheetState.expand() else sheetState.hide()
+        if (uiState.isSettingsOpen) sheetState.partialExpand() else sheetState.hide()
     }
     // Dragging the sheet away closes it.
     LaunchedEffect(sheetState) {
@@ -188,10 +185,8 @@ private fun Reading(
 
     BottomSheetScaffold(
         scaffoldState = scaffoldState,
-        sheetPeekHeight = 0.dp,
-        sheetContent = {
-            DisplaySettings(uiState.settings, actions.display, Modifier.heightIn(max = maxSheetHeight))
-        },
+        sheetPeekHeight = halfScreen,
+        sheetContent = { DisplaySettings(uiState.settings, actions.display) },
         containerColor = pageTheme.background()
     ) {
         // The scaffold's padding is ignored: the page must not move when the sheet does.
@@ -442,7 +437,7 @@ private fun ReaderToolbar(actions: ReaderActions, pageTheme: PageTheme) {
     ) {
         TooltipIconButton(
             R.drawable.ic_list,
-            stringResource(R.string.reader_contents),
+            stringResource(R.string.reader_chapters),
             onClick = actions.onContentsClick
         )
         TooltipIconButton(R.drawable.ic_info, stringResource(R.string.reader_book_info), onClick = actions.onInfoClick)

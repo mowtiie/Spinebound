@@ -250,7 +250,7 @@ class ReaderViewModel @Inject constructor(
 
     fun onCommandHandled(id: Long) = state.update { if (it.command?.id == id) it.copy(command = null) else it }
 
-    fun onContentsClick() = state.update { it.copy(isContentsOpen = true, contentsTab = ContentsTab.CONTENTS) }
+    fun onContentsClick() = state.update { it.copy(isContentsOpen = true, contentsTab = ContentsTab.CHAPTERS) }
 
     fun onContentsTabSelected(tab: ContentsTab) = state.update { it.copy(contentsTab = tab) }
 

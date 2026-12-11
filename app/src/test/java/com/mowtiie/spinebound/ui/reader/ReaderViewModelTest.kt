@@ -759,7 +759,7 @@ class ReaderViewModelTest {
 
         viewModel.onContentsClick()
 
-        assertEquals(ContentsTab.CONTENTS, state(viewModel).contentsTab)
+        assertEquals(ContentsTab.CHAPTERS, state(viewModel).contentsTab)
     }
 
     @Test

@@ -9,7 +9,7 @@ import org.readium.r2.shared.publication.Locator
 
 enum class ReaderStatus { LOADING, READING, MISSING, UNREADABLE, GONE }
 
-enum class ContentsTab { CONTENTS, BOOKMARKS }
+enum class ContentsTab { CHAPTERS, BOOKMARKS }
 
 // Something the navigator has to do once. id tells two identical requests apart.
 sealed interface ReaderCommand {
@@ -41,7 +41,7 @@ data class ReaderUiState(
     val contents: List<TocEntry> = emptyList(),
     val currentChapter: Int? = null,
     val isContentsOpen: Boolean = false,
-    val contentsTab: ContentsTab = ContentsTab.CONTENTS,
+    val contentsTab: ContentsTab = ContentsTab.CHAPTERS,
     val bookmarks: List<Bookmark> = emptyList(),
     // The bookmarks on the screen being shown.
     val pageBookmarks: List<Bookmark> = emptyList(),

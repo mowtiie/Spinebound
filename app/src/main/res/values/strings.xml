@@ -94,10 +94,10 @@
     <string name="details_locate_duplicate">That file is already in your library</string>
     <string name="details_locate_failed">Couldn\'t open this book</string>
 
-    <string name="reader_contents">Contents</string>
+    <string name="reader_chapters">Chapters</string>
     <string name="reader_book_info">Book details</string>
-    <string name="reader_contents_empty">This book has no table of contents</string>
-    <string name="reader_contents_close">Close contents</string>
+    <string name="reader_chapters_empty">This book has no list of chapters</string>
+    <string name="reader_chapters_close">Close chapters</string>
     <string name="reader_search">Search in book</string>
     <string name="reader_search_close">Close search</string>
     <string name="reader_search_clear">Clear search</string>

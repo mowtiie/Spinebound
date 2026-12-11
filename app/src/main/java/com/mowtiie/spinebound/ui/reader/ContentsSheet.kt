@@ -9,9 +9,11 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +49,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
@@ -60,7 +63,7 @@ import kotlin.math.roundToInt
 internal fun ContentsSheet(uiState: ReaderUiState, actions: ReaderActions, useSidePanel: Boolean) {
     if (useSidePanel) {
         SidePanel(uiState.isContentsOpen, actions.onContentsDismiss) {
-            Tabs(uiState, actions)
+            Tabs(uiState, actions, bottomSpace = 0.dp)
             if (uiState.isContentsOpen) {
                 RemovalSnackbar(uiState.removedBookmarks, actions, Modifier.align(Alignment.BottomCenter))
             }
@@ -79,7 +82,8 @@ internal fun ContentsSheet(uiState: ReaderUiState, actions: ReaderActions, useSi
                             (it.positionInWindow().y.roundToInt() + it.size.height - visibleHeight).coerceAtLeast(0)
                     }
             ) {
-                Tabs(uiState, actions)
+                // Lists keep their last rows, and the empty state its middle, within what can be seen.
+                Tabs(uiState, actions, bottomSpace = with(LocalDensity.current) { hidden.toDp() })
                 RemovalSnackbar(
                     uiState.removedBookmarks,
                     actions,
@@ -94,7 +98,7 @@ internal fun ContentsSheet(uiState: ReaderUiState, actions: ReaderActions, useSi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Tabs(uiState: ReaderUiState, actions: ReaderActions) {
+private fun Tabs(uiState: ReaderUiState, actions: ReaderActions, bottomSpace: Dp) {
     Column(Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = uiState.contentsTab.ordinal, containerColor = Color.Transparent) {
             ContentsTab.entries.forEach { tab ->
@@ -106,7 +110,7 @@ private fun Tabs(uiState: ReaderUiState, actions: ReaderActions) {
                         Text(
                             stringResource(
                                 when (tab) {
-                                    ContentsTab.CONTENTS -> R.string.reader_contents
+                                    ContentsTab.CHAPTERS -> R.string.reader_chapters
                                     ContentsTab.BOOKMARKS -> R.string.reader_bookmarks
                                 }
                             )
@@ -116,11 +120,11 @@ private fun Tabs(uiState: ReaderUiState, actions: ReaderActions) {
             }
         }
         when (uiState.contentsTab) {
-            ContentsTab.CONTENTS ->
-                ContentsList(uiState.contents, uiState.currentChapter, actions.onChapterSelected)
+            ContentsTab.CHAPTERS ->
+                ChapterList(uiState.contents, uiState.currentChapter, bottomSpace, actions.onChapterSelected)
 
             ContentsTab.BOOKMARKS ->
-                BookmarksList(uiState.bookmarks, actions.onBookmarkSelect, actions.onBookmarkDelete)
+                BookmarksList(uiState.bookmarks, bottomSpace, actions.onBookmarkSelect, actions.onBookmarkDelete)
         }
     }
 }
@@ -128,13 +132,19 @@ private fun Tabs(uiState: ReaderUiState, actions: ReaderActions) {
 // Keeps rows and their highlight off the edges of the sheet.
 internal val LIST_MARGIN = 12.dp
 
+// Between rows, so each highlight stands on its own; and above the first one, clear of the tabs.
+internal val ROW_GAP = 2.dp
+internal val LIST_TOP = 8.dp
+
+internal fun listPadding(bottomSpace: Dp) = PaddingValues(top = LIST_TOP, bottom = LIST_TOP + bottomSpace)
+
 // Material 3 for Compose has no side sheet, so this builds one.
 @Composable
 private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     BackHandler(enabled = isOpen, onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = isOpen, enter = fadeIn(), exit = fadeOut()) {
-            val close = stringResource(R.string.reader_contents_close)
+            val close = stringResource(R.string.reader_chapters_close)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -167,28 +177,38 @@ private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composab
 }
 
 @Composable
-private fun ContentsList(contents: List<TocEntry>, currentChapter: Int?, onChapterSelected: (TocEntry) -> Unit) {
-    Column {
-        if (contents.isEmpty()) {
-            Text(stringResource(R.string.reader_contents_empty), Modifier.padding(24.dp))
-            return@Column
-        }
-        // Starts at the current chapter, with the one before it still in view.
-        val listState = rememberLazyListState(((currentChapter ?: 0) - 1).coerceAtLeast(0))
-        LazyColumn(state = listState) {
-            itemsIndexed(contents) { index, entry ->
-                ListItem(
-                    selected = index == currentChapter,
-                    onClick = { onChapterSelected(entry) },
-                    modifier = Modifier.padding(start = LIST_MARGIN + (entry.depth * 16).dp, end = LIST_MARGIN),
-                    colors = ListItemDefaults.colors(
-                        containerColor = Color.Transparent,
-                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer
-                    )
-                ) {
-                    Text(entry.title)
-                }
+private fun ChapterList(
+    contents: List<TocEntry>,
+    currentChapter: Int?,
+    bottomSpace: Dp,
+    onChapterSelected: (TocEntry) -> Unit
+) {
+    if (contents.isEmpty()) {
+        Text(stringResource(R.string.reader_chapters_empty), Modifier.padding(24.dp))
+        return
+    }
+    // Starts at the current chapter, with the one before it still in view.
+    val listState = rememberLazyListState(((currentChapter ?: 0) - 1).coerceAtLeast(0))
+    LazyColumn(
+        state = listState,
+        contentPadding = listPadding(bottomSpace),
+        verticalArrangement = Arrangement.spacedBy(ROW_GAP)
+    ) {
+        itemsIndexed(contents) { index, entry ->
+            ListItem(
+                selected = index == currentChapter,
+                onClick = { onChapterSelected(entry) },
+                modifier = Modifier.padding(horizontal = LIST_MARGIN),
+                colors = ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+            ) {
+                // Only the words are indented, so every highlight spans the same width.
+                Text(entry.title, Modifier.padding(start = (entry.depth * SUB_CHAPTER_INDENT).dp))
             }
         }
     }
 }
+
+private const val SUB_CHAPTER_INDENT = 16

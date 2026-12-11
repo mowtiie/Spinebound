@@ -165,8 +165,6 @@ private fun <T> ConnectedButtons(
     options: List<T>,
     selected: T,
     onSelected: (T) -> Unit,
-    // For options shown only as icons, which need their name in a tooltip.
-    tooltip: (@Composable (T) -> String)? = null,
     label: @Composable (T) -> Unit
 ) {
     // With a large font the words no longer fit side by side, and would break apart.
@@ -180,26 +178,18 @@ private fun <T> ConnectedButtons(
         verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
     ) {
         options.forEachIndexed { index, option ->
-            val button: @Composable (Modifier) -> Unit = { modifier ->
-                ToggleButton(
-                    checked = option == selected,
-                    onCheckedChange = { onSelected(option) },
-                    modifier = modifier.semantics { role = Role.RadioButton },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    shapes = when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    }
-                ) {
-                    label(option)
+            ToggleButton(
+                checked = option == selected,
+                onCheckedChange = { onSelected(option) },
+                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 }
-            }
-            val name = tooltip?.invoke(option)
-            if (name == null) {
-                button(Modifier.weight(1f))
-            } else {
-                Tooltip(name, Modifier.weight(1f)) { button(Modifier.fillMaxWidth()) }
+            ) {
+                label(option)
             }
         }
     }

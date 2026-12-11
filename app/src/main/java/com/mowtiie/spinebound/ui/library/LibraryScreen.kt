@@ -65,6 +65,7 @@ import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
+import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -291,18 +292,12 @@ private fun LibraryTopBar(
         scrollBehavior = scrollBehavior,
         title = { AppBarTitle(stringResource(R.string.app_name)) },
         actions = {
-            IconButton(onClick = onSearchClick) {
-                Icon(
-                    painterResource(R.drawable.ic_search),
-                    contentDescription = stringResource(R.string.library_search)
-                )
-            }
-            IconButton(onClick = onSettingsClick) {
-                Icon(
-                    painterResource(R.drawable.ic_settings),
-                    contentDescription = stringResource(R.string.library_open_settings)
-                )
-            }
+            TooltipIconButton(R.drawable.ic_search, stringResource(R.string.library_search), onClick = onSearchClick)
+            TooltipIconButton(
+                R.drawable.ic_settings,
+                stringResource(R.string.library_open_settings),
+                onClick = onSettingsClick
+            )
         }
     )
 }
@@ -314,12 +309,7 @@ private fun SelectionTopBar(count: Int, onClose: () -> Unit, scrollBehavior: Top
         scrollBehavior = scrollBehavior,
         title = { AppBarTitle(pluralStringResource(R.plurals.library_selection_count, count, count)) },
         navigationIcon = {
-            IconButton(onClick = onClose) {
-                Icon(
-                    painterResource(R.drawable.ic_close),
-                    contentDescription = stringResource(R.string.library_selection_clear)
-                )
-            }
+            TooltipIconButton(R.drawable.ic_close, stringResource(R.string.library_selection_clear), onClick = onClose)
         }
     )
 }
@@ -333,15 +323,16 @@ private fun SelectionToolbar(actions: LibraryActions, modifier: Modifier = Modif
         // Standard colors match the list rows behind it.
         colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
     ) {
-        IconButton(onClick = actions.onRemoveSelected) {
-            Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.library_remove))
-        }
-        IconButton(onClick = actions.onMarkSelectedFinished) {
-            Icon(
-                painterResource(R.drawable.ic_check_circle),
-                contentDescription = stringResource(R.string.library_mark_finished)
-            )
-        }
+        TooltipIconButton(
+            R.drawable.ic_delete,
+            stringResource(R.string.library_remove),
+            onClick = actions.onRemoveSelected
+        )
+        TooltipIconButton(
+            R.drawable.ic_check_circle,
+            stringResource(R.string.library_mark_finished),
+            onClick = actions.onMarkSelectedFinished
+        )
     }
 }
 

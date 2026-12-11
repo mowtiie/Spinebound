@@ -84,6 +84,8 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.ui.components.AppBarTitle
+import com.mowtiie.spinebound.ui.components.Tooltip
+import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlin.math.roundToInt
@@ -235,13 +237,14 @@ private fun Reading(
 
 @Composable
 private fun BookmarkToggle(isMarked: Boolean, onToggle: () -> Unit) {
-    IconToggleButton(checked = isMarked, onCheckedChange = { onToggle() }) {
-        Icon(
-            painter = painterResource(if (isMarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark),
-            contentDescription = stringResource(
-                if (isMarked) R.string.reader_bookmark_remove else R.string.reader_bookmark_add
+    val label = stringResource(if (isMarked) R.string.reader_bookmark_remove else R.string.reader_bookmark_add)
+    Tooltip(label) {
+        IconToggleButton(checked = isMarked, onCheckedChange = { onToggle() }) {
+            Icon(
+                painter = painterResource(if (isMarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark),
+                contentDescription = label
             )
-        )
+        }
     }
 }
 
@@ -311,22 +314,20 @@ private fun BoxScope.Controls(
             modifier = Modifier.onSizeChanged { onTopBarHeight(it.height) },
             title = { AppBarTitle(uiState.chapterTitle ?: uiState.bookTitle) },
             navigationIcon = {
-                IconButton(onClick = actions.onBackClick) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = stringResource(R.string.navigate_back)
-                    )
-                }
+                TooltipIconButton(
+                    R.drawable.ic_arrow_back,
+                    stringResource(R.string.navigate_back),
+                    onClick = actions.onBackClick
+                )
             },
             actions = {
                 BookmarkToggle(uiState.pageBookmarks.isNotEmpty(), actions.onBookmarkToggle)
                 if (uiState.isSearchable) {
-                    IconButton(onClick = actions.onSearchClick) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_search),
-                            contentDescription = stringResource(R.string.reader_search)
-                        )
-                    }
+                    TooltipIconButton(
+                        R.drawable.ic_search,
+                        stringResource(R.string.reader_search),
+                        onClick = actions.onSearchClick
+                    )
                 }
             }
         )
@@ -439,34 +440,27 @@ private fun ReaderToolbar(actions: ReaderActions, pageTheme: PageTheme) {
         expanded = true,
         colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
     ) {
-        IconButton(onClick = actions.onContentsClick) {
-            Icon(
-                painter = painterResource(R.drawable.ic_list),
-                contentDescription = stringResource(R.string.reader_contents)
-            )
-        }
-        IconButton(onClick = actions.onInfoClick) {
-            Icon(
-                painter = painterResource(R.drawable.ic_info),
-                contentDescription = stringResource(R.string.reader_book_info)
-            )
-        }
+        TooltipIconButton(
+            R.drawable.ic_list,
+            stringResource(R.string.reader_contents),
+            onClick = actions.onContentsClick
+        )
+        TooltipIconButton(R.drawable.ic_info, stringResource(R.string.reader_book_info), onClick = actions.onInfoClick)
         val settingsDescription = stringResource(R.string.reader_display_settings)
-        IconButton(
-            onClick = actions.onSettingsClick,
-            modifier = Modifier.semantics { contentDescription = settingsDescription }
-        ) {
-            Text(stringResource(R.string.reader_display_settings_symbol))
+        Tooltip(settingsDescription) {
+            IconButton(
+                onClick = actions.onSettingsClick,
+                modifier = Modifier.semantics { contentDescription = settingsDescription }
+            ) {
+                Text(stringResource(R.string.reader_display_settings_symbol))
+            }
         }
-        IconButton(onClick = actions.onDayNightToggle) {
-            val isNight = pageTheme == PageTheme.NIGHT
-            Icon(
-                painter = painterResource(if (isNight) R.drawable.ic_light_mode else R.drawable.ic_dark_mode),
-                contentDescription = stringResource(
-                    if (isNight) R.string.reader_switch_to_day else R.string.reader_switch_to_night
-                )
-            )
-        }
+        val isNight = pageTheme == PageTheme.NIGHT
+        TooltipIconButton(
+            icon = if (isNight) R.drawable.ic_light_mode else R.drawable.ic_dark_mode,
+            label = stringResource(if (isNight) R.string.reader_switch_to_day else R.string.reader_switch_to_night),
+            onClick = actions.onDayNightToggle
+        )
     }
 }
 

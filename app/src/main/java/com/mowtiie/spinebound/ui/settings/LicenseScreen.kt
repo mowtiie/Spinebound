@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.ui.components.AppBarTitle
+import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,12 +64,11 @@ fun LicenseScreen(paragraphs: List<String>, onBackClick: () -> Unit, modifier: M
             TopAppBar(
                 title = { AppBarTitle(stringResource(R.string.settings_license)) },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.navigate_back)
-                        )
-                    }
+                    TooltipIconButton(
+                        R.drawable.ic_arrow_back,
+                        stringResource(R.string.navigate_back),
+                        onClick = onBackClick
+                    )
                 }
             )
         }

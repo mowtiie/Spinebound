@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.ui.components.Tooltip
 
 @Composable
 internal fun LibraryControls(
@@ -73,31 +74,41 @@ internal fun LibraryControls(
             modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
         ) {
-            ToggleButton(
-                checked = layout == LibraryLayout.GRID,
-                onCheckedChange = { onLayoutSelected(LibraryLayout.GRID) },
-                shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                modifier = Modifier.semantics { role = Role.RadioButton }
-            ) {
-                Icon(
-                    painter = painterResource(
-                        if (layout == LibraryLayout.GRID) R.drawable.ic_grid_view_filled else R.drawable.ic_grid_view
-                    ),
-                    contentDescription = stringResource(R.string.library_layout_grid),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+            Tooltip(stringResource(R.string.library_layout_grid)) {
+                ToggleButton(
+                    checked = layout == LibraryLayout.GRID,
+                    onCheckedChange = { onLayoutSelected(LibraryLayout.GRID) },
+                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    modifier = Modifier.semantics { role = Role.RadioButton }
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (layout ==
+                                LibraryLayout.GRID
+                            ) {
+                                R.drawable.ic_grid_view_filled
+                            } else {
+                                R.drawable.ic_grid_view
+                            }
+                        ),
+                        contentDescription = stringResource(R.string.library_layout_grid),
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
             }
-            ToggleButton(
-                checked = layout == LibraryLayout.LIST,
-                onCheckedChange = { onLayoutSelected(LibraryLayout.LIST) },
-                shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                modifier = Modifier.semantics { role = Role.RadioButton }
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_list),
-                    contentDescription = stringResource(R.string.library_layout_list),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+            Tooltip(stringResource(R.string.library_layout_list)) {
+                ToggleButton(
+                    checked = layout == LibraryLayout.LIST,
+                    onCheckedChange = { onLayoutSelected(LibraryLayout.LIST) },
+                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    modifier = Modifier.semantics { role = Role.RadioButton }
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_list),
+                        contentDescription = stringResource(R.string.library_layout_list),
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
             }
         }
     }

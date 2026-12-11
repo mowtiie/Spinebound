@@ -70,6 +70,7 @@ import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.CoverBackdrop
 import com.mowtiie.spinebound.ui.components.SettingRow
 import com.mowtiie.spinebound.ui.components.SettingsGroup
+import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.sharedCover
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -113,23 +114,20 @@ fun BookDetailsScreen(
             TopAppBar(
                 title = { AppBarTitle(stringResource(R.string.details_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            painter = painterResource(if (isInPane) R.drawable.ic_close else R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(
-                                if (isInPane) R.string.details_close else R.string.navigate_back
-                            )
-                        )
-                    }
+                    TooltipIconButton(
+                        icon = if (isInPane) R.drawable.ic_close else R.drawable.ic_arrow_back,
+                        label = stringResource(if (isInPane) R.string.details_close else R.string.navigate_back),
+                        onClick = onBackClick
+                    )
                 },
                 actions = {
                     if (!isOpenedFromReader) {
-                        IconButton(onClick = { isConfirmingRemoval = true }, enabled = uiState.book != null) {
-                            Icon(
-                                painterResource(R.drawable.ic_delete),
-                                contentDescription = stringResource(R.string.details_remove)
-                            )
-                        }
+                        TooltipIconButton(
+                            icon = R.drawable.ic_delete,
+                            label = stringResource(R.string.details_remove),
+                            onClick = { isConfirmingRemoval = true },
+                            enabled = uiState.book != null
+                        )
                     }
                 },
                 scrollBehavior = scrollBehavior

@@ -57,6 +57,7 @@ import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.WatchedFolder
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
+import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -90,12 +91,11 @@ fun WatchedFoldersScreen(
             TopAppBar(
                 title = { AppBarTitle(stringResource(R.string.watched_folders_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.navigate_back)
-                        )
-                    }
+                    TooltipIconButton(
+                        R.drawable.ic_arrow_back,
+                        stringResource(R.string.navigate_back),
+                        onClick = onBackClick
+                    )
                 }
             )
         },
@@ -185,12 +185,16 @@ private fun Folders(folders: List<WatchedFolder>, padding: PaddingValues, onRemo
                     }
                 },
                 trailingContent = {
-                    IconButton(onClick = { onRemoveClick(folder.id) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_delete),
-                            contentDescription = stringResource(R.string.watched_folders_remove, folder.displayName)
-                        )
-                    }
+                    TooltipIconButton(
+                        R.drawable.ic_delete,
+                        stringResource(
+                            R.string.watched_folders_remove,
+                            folder.displayName
+                        ),
+                        onClick = {
+                            onRemoveClick(folder.id)
+                        }
+                    )
                 }
             ) { Text(folder.displayName) }
         }

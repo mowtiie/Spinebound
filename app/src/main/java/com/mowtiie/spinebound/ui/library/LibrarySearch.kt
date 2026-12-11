@@ -53,6 +53,7 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.searchBottomInset
 
 // Full screen on compact windows, docked under the app bar on wider ones.
@@ -85,23 +86,19 @@ internal fun LibrarySearch(
             modifier = Modifier.focusRequester(focusRequester),
             placeholder = { Text(stringResource(R.string.library_search_hint)) },
             leadingIcon = {
-                IconButton(onClick = onClose) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = stringResource(R.string.library_search_close)
-                    )
-                }
+                TooltipIconButton(
+                    R.drawable.ic_arrow_back,
+                    stringResource(R.string.library_search_close),
+                    onClick = onClose
+                )
             },
             trailingIcon = if (textFieldState.text.isEmpty()) {
                 null
             } else {
                 {
-                    IconButton(onClick = { textFieldState.clearText() }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_close),
-                            contentDescription = stringResource(R.string.library_search_clear)
-                        )
-                    }
+                    TooltipIconButton(R.drawable.ic_close, stringResource(R.string.library_search_clear), onClick = {
+                        textFieldState.clearText()
+                    })
                 }
             }
         )

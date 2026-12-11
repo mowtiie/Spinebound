@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.SearchHit
+import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.searchBottomInset
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import kotlinx.coroutines.delay
@@ -100,26 +101,24 @@ internal fun SearchOverlay(
             modifier = Modifier.focusRequester(focusRequester),
             placeholder = { Text(stringResource(R.string.reader_search)) },
             leadingIcon = {
-                IconButton(onClick = actions.onSearchDismiss) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = stringResource(R.string.reader_search_close)
-                    )
-                }
+                TooltipIconButton(
+                    R.drawable.ic_arrow_back,
+                    stringResource(R.string.reader_search_close),
+                    onClick = actions.onSearchDismiss
+                )
             },
             trailingIcon = if (textFieldState.text.isEmpty()) {
                 null
             } else {
                 {
-                    IconButton(onClick = {
-                        textFieldState.clearText()
-                        focusRequester.requestFocus()
-                    }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_close),
-                            contentDescription = stringResource(R.string.reader_search_clear)
-                        )
-                    }
+                    TooltipIconButton(
+                        icon = R.drawable.ic_close,
+                        label = stringResource(R.string.reader_search_clear),
+                        onClick = {
+                            textFieldState.clearText()
+                            focusRequester.requestFocus()
+                        }
+                    )
                 }
             }
         )

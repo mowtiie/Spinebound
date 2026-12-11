@@ -50,6 +50,7 @@ import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.ChoiceDialog
 import com.mowtiie.spinebound.ui.components.SettingRow
 import com.mowtiie.spinebound.ui.components.SettingsGroup
+import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import com.mowtiie.spinebound.ui.components.message
@@ -85,12 +86,11 @@ fun SettingsScreen(
             TopAppBar(
                 title = { AppBarTitle(stringResource(R.string.settings_title)) },
                 navigationIcon = {
-                    IconButton(onClick = actions.onBackClick) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.navigate_back)
-                        )
-                    }
+                    TooltipIconButton(
+                        R.drawable.ic_arrow_back,
+                        stringResource(R.string.navigate_back),
+                        onClick = actions.onBackClick
+                    )
                 },
                 scrollBehavior = scrollBehavior
             )

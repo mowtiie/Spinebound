@@ -49,6 +49,7 @@ import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
+import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import kotlin.math.roundToInt
 
@@ -191,12 +192,14 @@ private fun FontSize(size: Float, onChanged: (Float) -> Unit) {
     LaunchedEffect(size) { sliderState.value = size }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val smaller = stringResource(R.string.display_font_smaller)
-        IconButton(
-            onClick = { onChanged(size - FONT_SIZE_STEP) },
-            enabled = size > MIN_FONT_SIZE,
-            modifier = Modifier.semantics { contentDescription = smaller }
-        ) {
-            Symbol(R.string.display_font_smaller_symbol, MaterialTheme.typography.titleSmall)
+        Tooltip(smaller) {
+            IconButton(
+                onClick = { onChanged(size - FONT_SIZE_STEP) },
+                enabled = size > MIN_FONT_SIZE,
+                modifier = Modifier.semantics { contentDescription = smaller }
+            ) {
+                Symbol(R.string.display_font_smaller_symbol, MaterialTheme.typography.titleSmall)
+            }
         }
         val description = stringResource(R.string.display_font_size)
         Slider(
@@ -214,12 +217,14 @@ private fun FontSize(size: Float, onChanged: (Float) -> Unit) {
                 .semantics { contentDescription = description }
         )
         val larger = stringResource(R.string.display_font_larger)
-        IconButton(
-            onClick = { onChanged(size + FONT_SIZE_STEP) },
-            enabled = size < MAX_FONT_SIZE,
-            modifier = Modifier.semantics { contentDescription = larger }
-        ) {
-            Symbol(R.string.display_font_larger_symbol, MaterialTheme.typography.titleLarge)
+        Tooltip(larger) {
+            IconButton(
+                onClick = { onChanged(size + FONT_SIZE_STEP) },
+                enabled = size < MAX_FONT_SIZE,
+                modifier = Modifier.semantics { contentDescription = larger }
+            ) {
+                Symbol(R.string.display_font_larger_symbol, MaterialTheme.typography.titleLarge)
+            }
         }
     }
 }

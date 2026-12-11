@@ -9,6 +9,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,7 @@ class BookDetailsViewModel @AssistedInject constructor(
     private data class CoverView(val isOpen: Boolean = false, val sharp: ByteArray? = null)
 
     private val coverView = MutableStateFlow(CoverView())
+    private var coverJob: Job? = null
 
     val uiState: StateFlow<BookDetailsUiState> = combine(
         bookRepository.observeBook(bookId),
@@ -74,7 +76,7 @@ class BookDetailsViewModel @AssistedInject constructor(
     fun onCoverOpened() {
         if (coverView.value.isOpen) return
         coverView.value = CoverView(isOpen = true)
-        viewModelScope.launch {
+        coverJob = viewModelScope.launch {
             val sharp = bookRepository.loadFullCover(bookId)
             // Closed again meanwhile, or no better copy: nothing to put in.
             if (sharp != null) coverView.update { if (it.isOpen) it.copy(sharp = sharp) else it }
@@ -82,6 +84,7 @@ class BookDetailsViewModel @AssistedInject constructor(
     }
 
     fun onCoverClosed() {
+        coverJob?.cancel()
         coverView.value = CoverView()
     }
 

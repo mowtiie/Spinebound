@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.library
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -46,8 +48,6 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.sharedCover
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
-import java.text.DateFormat
-import java.util.Date
 import kotlin.math.roundToInt
 
 // Room under the last item so the floating button or toolbar never covers it.
@@ -291,9 +291,19 @@ private fun BookDetailLines(book: Book) {
     }
     val lastRead = when {
         book.isMissing -> stringResource(R.string.library_book_missing)
+
         book.isFinished -> stringResource(R.string.library_book_finished)
+
         book.lastOpenedAt == null -> stringResource(R.string.library_not_started)
-        else -> stringResource(R.string.library_last_read, DateFormat.getDateInstance().format(Date(book.lastOpenedAt)))
+
+        else -> stringResource(
+            R.string.library_last_read,
+            DateUtils.formatDateTime(
+                LocalContext.current,
+                book.lastOpenedAt,
+                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+            )
+        )
     }
     Column {
         book.author?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }

@@ -438,6 +438,30 @@ private fun LibraryScreenEmptyPreview() {
     }
 }
 
+@Preview(name = "Covers only")
+@Preview(name = "Covers only dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun LibraryScreenCoversPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        LibraryScreen(
+            uiState = LibraryUiState(isLoading = false, books = PREVIEW_BOOKS, layout = LibraryLayout.COVERS),
+            actions = LibraryActions()
+        )
+    }
+}
+
+@Preview(name = "Detailed list")
+@Preview(name = "Detailed list dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun LibraryScreenDetailsPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        LibraryScreen(
+            uiState = LibraryUiState(isLoading = false, books = PREVIEW_BOOKS, layout = LibraryLayout.DETAILS),
+            actions = LibraryActions()
+        )
+    }
+}
+
 @Preview(name = "Books light")
 @Preview(name = "Books dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Books wide", widthDp = 900, heightDp = 600)

@@ -24,9 +24,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -46,16 +46,24 @@ internal fun CoverViewer(title: String, coverPath: String, sharpCover: ByteArray
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         var zoom by remember { mutableFloatStateOf(MIN_ZOOM) }
         var pan by remember { mutableStateOf(Offset.Zero) }
+        var size by remember { mutableStateOf(IntSize.Zero) }
+
+        // The picture can be moved only as far as its edges reach the screen's, so it cannot be lost off it.
+        fun clamped(offset: Offset, atZoom: Float): Offset {
+            val reachX = size.width * (atZoom - 1f) / 2f
+            val reachY = size.height * (atZoom - 1f) / 2f
+            return Offset(offset.x.coerceIn(-reachX, reachX), offset.y.coerceIn(-reachY, reachY))
+        }
         val transformState = rememberTransformableState { zoomChange, panChange, _ ->
             zoom = (zoom * zoomChange).coerceIn(MIN_ZOOM, MAX_ZOOM)
-            // Nothing to move while the whole cover is in view.
-            pan = if (zoom == MIN_ZOOM) Offset.Zero else pan + panChange
+            pan = clamped(pan + panChange, zoom)
         }
         val description = stringResource(R.string.details_cover_viewer, title)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .onSizeChanged { size = it }
                 .pointerInput(Unit) {
                     detectTapGestures(onDoubleTap = {
                         zoom = if (zoom > MIN_ZOOM) MIN_ZOOM else DOUBLE_TAP_ZOOM
@@ -64,20 +72,29 @@ internal fun CoverViewer(title: String, coverPath: String, sharpCover: ByteArray
                 }
                 .transformable(transformState)
         ) {
+            val picture = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = zoom
+                    scaleY = zoom
+                    translationX = pan.x
+                    translationY = pan.y
+                }
+            // The stored cover stays underneath, so nothing goes blank while the sharper one is decoded.
             AsyncImage(
-                model = sharpCover ?: File(coverPath),
+                model = File(coverPath),
                 contentDescription = description,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .semantics { contentDescription = description }
-                    .graphicsLayer {
-                        scaleX = zoom
-                        scaleY = zoom
-                        translationX = pan.x
-                        translationY = pan.y
-                    },
+                modifier = picture,
                 contentScale = ContentScale.Fit
             )
+            if (sharpCover != null) {
+                AsyncImage(
+                    model = sharpCover,
+                    contentDescription = null,
+                    modifier = picture,
+                    contentScale = ContentScale.Fit
+                )
+            }
             TooltipIconButton(
                 icon = R.drawable.ic_close,
                 label = stringResource(R.string.details_cover_close),

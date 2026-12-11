@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.settings
 
 import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportState
@@ -13,6 +14,7 @@ import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
+import com.mowtiie.spinebound.fake.FakeBackupRepository
 import com.mowtiie.spinebound.fake.FakeImportRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -36,9 +38,10 @@ class SettingsViewModelTest {
     private val app = FakeAppPreferencesRepository()
     private val reader = FakeReaderPreferencesRepository()
     private val imports = FakeImportRepository()
+    private val backups = FakeBackupRepository()
 
     private suspend fun TestScope.loadedViewModel(): SettingsViewModel {
-        val viewModel = SettingsViewModel(app, reader, imports)
+        val viewModel = SettingsViewModel(app, reader, imports, backups)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         app.emit(AppSettings())
         return viewModel
@@ -46,7 +49,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `is loading until the settings are read, then shows them`() = runTest {
-        assertTrue(SettingsViewModel(app, reader, imports).uiState.value.isLoading)
+        assertTrue(SettingsViewModel(app, reader, imports, backups).uiState.value.isLoading)
 
         val state = loadedViewModel().uiState.value
 
@@ -126,5 +129,22 @@ class SettingsViewModelTest {
         val text = "   TITLE\r\n  Version 3\r\n\r\n  Everyone is permitted\r\nto copy.\n\n\n"
 
         assertEquals(listOf("TITLE Version 3", "Everyone is permitted to copy."), text.toParagraphs())
+    }
+
+    @Test
+    fun `export and import pass the picked file on and report how it went once`() = runTest {
+        val viewModel = loadedViewModel()
+
+        viewModel.onExportPicked("content://backup")
+        assertEquals(BackupOutcome.Exported, viewModel.uiState.value.backupOutcome)
+        viewModel.onBackupOutcomeShown()
+
+        backups.outcome = BackupOutcome.Imported(books = 2, bookmarks = 3)
+        viewModel.onImportPicked("content://backup")
+
+        assertEquals(BackupOutcome.Imported(2, 3), viewModel.uiState.value.backupOutcome)
+        assertEquals(listOf("export content://backup", "import content://backup"), backups.calls)
+        viewModel.onBackupOutcomeShown()
+        assertEquals(null, viewModel.uiState.value.backupOutcome)
     }
 }

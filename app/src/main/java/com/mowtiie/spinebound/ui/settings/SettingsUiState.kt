@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.settings
 
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.ReaderSettings
@@ -14,5 +15,9 @@ data class SettingsUiState(
     val isScanning: Boolean = false,
     val scanProgress: ImportProgress? = null,
     // What the last one came to, until shown. Empty means nothing new was found.
-    val scanResult: ImportSummary? = null
+    val scanResult: ImportSummary? = null,
+    // An export or import is under way, so another cannot be started.
+    val isBackupRunning: Boolean = false,
+    // How the last one went, until shown.
+    val backupOutcome: BackupOutcome? = null
 )

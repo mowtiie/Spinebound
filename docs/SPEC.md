@@ -143,6 +143,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 
 ### Backup and release
 
+- Settings → Library has "Export library" and "Import library". Export writes one JSON file (format `spinebound-library`, version 1) with the app and reader settings and every book that is not removed: its file URI, title, author, other metadata, size, dates, progress, place and finished flag, with its bookmarks and notes. Watched folders and covers are not included. Import matches books the way the importer does (document, then size, title and author): a matched book takes the newer place, stays finished if either copy is, and gains the bookmarks it lacks; any other book is added as missing and relinks when its file is added. Settings in the file replace the current ones. A file of another kind, or from a newer version, is refused.
 - Android backup holds the database and preferences only. A restored library shows its books as missing until the folder or files are added again, which brings back places and bookmarks.
 - Debug builds use the application ID suffix `.debug`, so they install beside a release.
 - Release builds are shrunk with R8 and signed from `keystore.properties` when it exists. CI builds them unsigned.

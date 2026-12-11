@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
@@ -79,6 +80,7 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var choice by rememberSaveable { mutableStateOf(Choice.NONE) }
     ScanResultSnackbar(uiState, snackbarHostState, actions.onScanResultShown)
+    BackupSnackbar(uiState.backupOutcome, snackbarHostState, actions.onBackupOutcomeShown)
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -270,6 +272,18 @@ private fun libraryRows(uiState: SettingsUiState, actions: SettingsActions, open
             stringResource(R.string.settings_missing_books),
             stringResource(uiState.app.missingBooksBehavior.label()),
             onClick = { open(Choice.MISSING_BOOKS) }
+        ),
+        SettingRow.Entry(
+            stringResource(R.string.settings_export),
+            stringResource(R.string.settings_export_summary),
+            onClick = actions.onExportClick,
+            isEnabled = !uiState.isBackupRunning
+        ),
+        SettingRow.Entry(
+            stringResource(R.string.settings_import),
+            stringResource(R.string.settings_import_summary),
+            onClick = actions.onImportClick,
+            isEnabled = !uiState.isBackupRunning
         )
     )
 }
@@ -365,6 +379,30 @@ private fun ScanResultSnackbar(uiState: SettingsUiState, hostState: SnackbarHost
             resources.getString(R.string.settings_rescan_nothing)
         } else {
             result.message(resources)
+        }
+        hostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        currentOnShown()
+    }
+}
+
+@Composable
+private fun BackupSnackbar(outcome: BackupOutcome?, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val resources = LocalResources.current
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(outcome) {
+        val result = outcome ?: return@LaunchedEffect
+        val message = when (result) {
+            BackupOutcome.Exported -> resources.getString(R.string.settings_export_done)
+
+            is BackupOutcome.Imported -> resources.getQuantityString(
+                R.plurals.settings_import_done,
+                result.books,
+                result.books
+            )
+
+            BackupOutcome.NotABackup -> resources.getString(R.string.settings_import_not_backup)
+
+            BackupOutcome.Failed -> resources.getString(R.string.settings_backup_failed)
         }
         hostState.showSnackbar(message, duration = SnackbarDuration.Short)
         currentOnShown()

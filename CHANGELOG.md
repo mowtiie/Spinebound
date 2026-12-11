@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A "Filter and sort" sheet beside the grid/list switch, with status filters and the sort, both remembered.
 - Tooltips that name icon buttons on long press.
 - An optional note when bookmarking a page, shown in the bookmarks list.
+- Export your library (settings, books, places, bookmarks) to a file, and import it again, on this or another device.
 - Adding a large folder is faster, and no longer slows down as the library grows.
 - Add EPUB files or whole folders. Books are read where they are, and watched folders are checked for changes
   when you open the app.

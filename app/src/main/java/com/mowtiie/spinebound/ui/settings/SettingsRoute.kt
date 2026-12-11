@@ -2,6 +2,8 @@ package com.mowtiie.spinebound.ui.settings
 
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -15,8 +17,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.spinebound.BuildConfig
 import com.mowtiie.spinebound.R
+import java.time.LocalDate
 
 private const val EASTER_EGG_TAPS = 7
+private const val BACKUP_TYPE = "application/json"
 
 @Composable
 fun SettingsRoute(
@@ -33,6 +37,14 @@ fun SettingsRoute(
     val context = LocalContext.current
     val greeting = stringResource(R.string.settings_easter_egg)
     var versionTaps by remember { mutableIntStateOf(0) }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_TYPE)) { uri ->
+        uri?.let { viewModel.onExportPicked(it.toString()) }
+    }
+    // Some file managers do not know the JSON type, so any file can be chosen and is checked when read.
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.onImportPicked(it.toString()) }
+    }
+    val backupName = stringResource(R.string.settings_backup_file_name, LocalDate.now().toString())
 
     SettingsScreen(
         uiState = uiState,
@@ -51,6 +63,9 @@ fun SettingsRoute(
             onRescanClick = viewModel::onRescanClick,
             onScanResultShown = viewModel::onScanResultShown,
             onMissingBooksSelected = viewModel::onMissingBooksSelected,
+            onExportClick = { exportPicker.launch(backupName) },
+            onImportClick = { importPicker.launch(arrayOf(BACKUP_TYPE, "*/*")) },
+            onBackupOutcomeShown = viewModel::onBackupOutcomeShown,
             onVersionClick = {
                 versionTaps++
                 if (versionTaps == EASTER_EGG_TAPS) {

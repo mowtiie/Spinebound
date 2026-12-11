@@ -15,6 +15,10 @@ interface BookmarkDao {
     )
     fun observeForBook(bookId: Long): Flow<List<BookmarkEntity>>
 
+    // Every book's, for a backup.
+    @Query("SELECT * FROM ${BookmarkEntity.TABLE_NAME}")
+    suspend fun getAll(): List<BookmarkEntity>
+
     @Insert
     suspend fun insert(bookmark: BookmarkEntity): Long
 

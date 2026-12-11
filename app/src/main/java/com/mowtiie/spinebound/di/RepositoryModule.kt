@@ -1,5 +1,9 @@
 package com.mowtiie.spinebound.di
 
+import com.mowtiie.spinebound.data.backup.BackupFiles
+import com.mowtiie.spinebound.data.backup.BackupRepository
+import com.mowtiie.spinebound.data.backup.DefaultBackupRepository
+import com.mowtiie.spinebound.data.backup.SafBackupFiles
 import com.mowtiie.spinebound.data.crash.CrashReportStore
 import com.mowtiie.spinebound.data.crash.FileCrashReportStore
 import com.mowtiie.spinebound.data.importer.CoverStore
@@ -71,4 +75,10 @@ interface RepositoryModule {
 
     @Binds
     fun bindMetadataReader(reader: ReadiumMetadataReader): PublicationMetadataReader
+
+    @Binds
+    fun bindBackupRepository(repository: DefaultBackupRepository): BackupRepository
+
+    @Binds
+    fun bindBackupFiles(files: SafBackupFiles): BackupFiles
 }

@@ -1,0 +1,74 @@
+package com.mowtiie.spinebound.data.backup
+
+import kotlinx.serialization.Serializable
+
+// The backup file. Settings are kept as names, so a file from another version still imports what it can.
+// The format and version have no defaults: a file without them is not a backup.
+@Serializable
+data class LibraryBackup(
+    val format: String,
+    val version: Int,
+    val exportedAt: Long,
+    val app: AppSettingsBackup,
+    val reader: ReaderSettingsBackup,
+    val books: List<BookBackup>
+) {
+    companion object {
+        const val FORMAT = "spinebound-library"
+        const val VERSION = 1
+    }
+}
+
+@Serializable
+data class AppSettingsBackup(
+    val themeMode: String? = null,
+    val dynamicColor: Boolean? = null,
+    val contrastLevel: String? = null,
+    val librarySort: String? = null,
+    val libraryLayout: String? = null,
+    val libraryFilters: List<String>? = null,
+    val keepScreenOn: Boolean? = null,
+    val volumeKeysTurnPages: Boolean? = null,
+    val tapZonesEnabled: Boolean? = null,
+    val missingBooksBehavior: String? = null
+)
+
+@Serializable
+data class ReaderSettingsBackup(
+    val theme: String? = null,
+    val fontSize: Float? = null,
+    val font: String? = null,
+    val lineSpacing: String? = null,
+    val pageMargins: String? = null,
+    val textAlignment: String? = null,
+    val readingMode: String? = null,
+    val publisherStyles: Boolean? = null
+)
+
+@Serializable
+data class BookBackup(
+    val uri: String,
+    val title: String,
+    val author: String? = null,
+    val description: String? = null,
+    val publisher: String? = null,
+    val language: String? = null,
+    val fileSize: Long,
+    val addedAt: Long,
+    val lastOpenedAt: Long? = null,
+    val progression: Float = 0f,
+    // Readium's Locator JSON, as it is stored in the database.
+    val locator: String? = null,
+    val isFinished: Boolean = false,
+    val bookmarks: List<BookmarkBackup> = emptyList()
+)
+
+@Serializable
+data class BookmarkBackup(
+    val locator: String,
+    val chapterTitle: String? = null,
+    val snippet: String? = null,
+    val progression: Float,
+    val createdAt: Long,
+    val note: String? = null
+)

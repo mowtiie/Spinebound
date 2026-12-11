@@ -33,30 +33,42 @@ class BookImporter @Inject constructor(
         isNewFolder: Boolean = false,
         onEach: (index: Int) -> Unit = {}
     ): List<ImportOutcome> {
-        val pending = mutableListOf<BookEntity>()
-        val outcomes = ArrayList<ImportOutcome>(documents.size)
-        var index: BookIndex? = null
-        var folderWatched = true
-        var folderCheckedAt = Long.MIN_VALUE
+        val batch = Batch()
+        var isFolderWatched = true
+        var folderCheckedAt: Long? = null
         try {
             for ((position, document) in documents.withIndex()) {
                 onEach(position)
-                outcomes += lock.withLock {
+                batch.outcomes += lock.withLock {
                     // The folder may have stopped being watched while its scan was still going.
-                    if (folderId != null && clock.now() - folderCheckedAt >= FOLDER_CHECK_INTERVAL_MILLIS) {
-                        folderWatched = isWatched(folderId)
+                    val checkedAt = folderCheckedAt
+                    if (folderId != null &&
+                        (checkedAt == null || clock.now() - checkedAt >= FOLDER_CHECK_INTERVAL_MILLIS)
+                    ) {
+                        isFolderWatched = isWatched(folderId)
                         folderCheckedAt = clock.now()
                     }
-                    if (!folderWatched) return@withLock ImportOutcome.DUPLICATE
-                    val bookIndex = index ?: BookIndex(bookDao.getAll(), documentSource).also { index = it }
-                    importOne(document, folderId, isNewFolder, bookIndex, pending)
+                    if (!isFolderWatched) return@withLock ImportOutcome.DUPLICATE
+                    importOne(document, folderId, isNewFolder, batch)
                 }
-                if (pending.size >= WRITE_GROUP_SIZE) lock.withLock { flush(pending, folderId) }
+                if (batch.pending.size >= WRITE_GROUP_SIZE) lock.withLock { flush(batch, folderId) }
             }
         } finally {
-            withContext(NonCancellable) { lock.withLock { flush(pending, folderId) } }
+            withContext(NonCancellable) { lock.withLock { flush(batch, folderId) } }
         }
-        return outcomes
+        return batch.outcomes
+    }
+
+    // A new book waits here, with the place of its outcome, until the group is written.
+    private class PendingBook(val slot: Int, val book: BookEntity)
+
+    private class Batch {
+        val outcomes = mutableListOf<ImportOutcome>()
+        val pending = mutableListOf<PendingBook>()
+        var index: BookIndex? = null
+
+        // How many rows the library had when last looked at, to notice another writer.
+        var knownCount = 0
     }
 
     private suspend fun isWatched(folderId: Long) = folderDao.getAll().any { it.id == folderId }
@@ -65,9 +77,9 @@ class BookImporter @Inject constructor(
         document: DocumentInfo,
         folderId: Long?,
         isNewFolder: Boolean,
-        index: BookIndex,
-        pending: MutableList<BookEntity>
+        batch: Batch
     ): ImportOutcome {
+        val index = batch.index ?: buildIndex(batch)
         val key = documentSource.documentKey(document.uri)
         index.findByKey(key)?.let { entry ->
             if (entry.isPending) return ImportOutcome.DUPLICATE
@@ -104,22 +116,50 @@ class BookImporter @Inject constructor(
             addedAt = clock.now(),
             folderId = folderId
         )
-        pending += book
+        batch.pending += PendingBook(slot = batch.outcomes.size, book = book)
         index.add(book, isPending = true)
         return ImportOutcome.ADDED
     }
 
+    private suspend fun buildIndex(batch: Batch): BookIndex {
+        val books = bookDao.getAll()
+        batch.knownCount = books.size
+        return BookIndex(books, documentSource).also { batch.index = it }
+    }
+
     // Called under the lock.
-    private suspend fun flush(pending: MutableList<BookEntity>, folderId: Long?) {
-        if (pending.isEmpty()) return
-        val books = pending.toList()
-        pending.clear()
+    private suspend fun flush(batch: Batch, folderId: Long?) {
+        if (batch.pending.isEmpty()) return
+        val waiting = batch.pending.toList()
+        batch.pending.clear()
         // Writing a book for a folder removed meanwhile would break its foreign key.
         if (folderId != null && !isWatched(folderId)) {
-            books.forEach { book -> book.coverPath?.let { coverStore.delete(it) } }
+            discard(waiting, batch)
             return
         }
-        bookDao.insertAll(books)
+        // Someone else may have added books since the index was built, such as the same file picked by hand
+        // during a scan. The count tells cheaply whether they did.
+        var toWrite = waiting
+        val count = bookDao.count()
+        if (count != batch.knownCount) {
+            val fresh = BookIndex(bookDao.getAll(), documentSource)
+            val (duplicates, new) = waiting.partition {
+                fresh.findByKey(documentSource.documentKey(it.book.uri)) != null ||
+                    fresh.findBySignature(it.book.fileSize, it.book.title, it.book.author) != null
+            }
+            discard(duplicates, batch)
+            toWrite = new
+        }
+        val inserted = bookDao.insertAll(toWrite.map { it.book }).count { it > 0 }
+        batch.knownCount = count + inserted
+    }
+
+    // What was reported as added was not, so the outcome is corrected.
+    private suspend fun discard(books: List<PendingBook>, batch: Batch) {
+        for (pending in books) {
+            batch.outcomes[pending.slot] = ImportOutcome.DUPLICATE
+            pending.book.coverPath?.let { coverStore.delete(it) }
+        }
     }
 
     private suspend fun reuse(
@@ -129,6 +169,8 @@ class BookImporter @Inject constructor(
         isNewFolder: Boolean,
         index: BookIndex
     ): ImportOutcome {
+        // The folder check is not made for every file, and a book cannot be moved into a folder that is gone.
+        if (folderId != null && !isWatched(folderId)) return ImportOutcome.DUPLICATE
         val outcome = when {
             // Removed by hand, only adding by hand brings a book back. Removed with its folder, adding a folder
             // does too, but a later scan of one already watched must not.

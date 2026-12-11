@@ -131,4 +131,57 @@ class BookImporterTest : ImporterTest() {
         assertEquals(readsForFive, reads)
         assertEquals(65, books().size)
     }
+
+    @Test
+    fun `books waiting to be written are dropped, and reported so, when their folder is removed`() = runTest {
+        val folderId = database.watchedFolderDao().insert(folder())
+        val batch =
+            listOf(epub("tree:a", title = "Emma"), epub("tree:b", title = "Dracula"), epub("tree:c", title = "Ulysses"))
+
+        val outcomes = importer.importAll(batch, folderId = folderId) { position ->
+            if (position == 2) runBlocking { removeFolder(folderId) }
+        }
+
+        assertEquals(List(3) { ImportOutcome.DUPLICATE }, outcomes)
+        assertTrue(books().isEmpty())
+    }
+
+    @Test
+    fun `a missing book is not relinked into a folder removed since the last check`() = runTest {
+        importer.import(epub("picker:old", title = "Emma"), folderId = null)
+        database.bookDao().update(books().single().copy(isMissing = true))
+        val folderId = database.watchedFolderDao().insert(folder())
+        val batch = listOf(epub("tree:other", title = "Dracula"), epub("picker:new", title = "Emma"))
+
+        val outcomes = importer.importAll(batch, folderId = folderId) { position ->
+            if (position == 1) runBlocking { removeFolder(folderId) }
+        }
+
+        assertEquals(ImportOutcome.DUPLICATE, outcomes[1])
+        assertTrue(books().single { it.title == "Emma" }.isMissing)
+    }
+
+    @Test
+    fun `a book another writer added during the batch is not added again`() = runTest {
+        val batch = listOf(epub("tree:a", title = "Emma"), epub("tree:b", title = "Dracula"))
+
+        val outcomes = importer.importAll(batch, folderId = null) { position ->
+            if (position == 1) {
+                // The same book, picked by hand from another place while the batch ran.
+                runBlocking {
+                    database.bookDao().insert(
+                        book(uri = "other:emma-copy").copy(title = "Emma", fileSize = 100, author = "George Eliot")
+                    )
+                }
+            }
+        }
+
+        assertEquals(listOf(ImportOutcome.DUPLICATE, ImportOutcome.ADDED), outcomes)
+        assertEquals(setOf("other:emma-copy", "tree:b"), books().map { it.uri }.toSet())
+    }
+
+    private suspend fun removeFolder(id: Long) {
+        val folderDao = database.watchedFolderDao()
+        folderDao.delete(folderDao.getAll().first { it.id == id })
+    }
 }

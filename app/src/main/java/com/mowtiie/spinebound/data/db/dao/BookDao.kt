@@ -28,6 +28,9 @@ interface BookDao {
     @Query("SELECT * FROM ${BookEntity.TABLE_NAME}")
     suspend fun getAll(): List<BookEntity>
 
+    @Query("SELECT COUNT(*) FROM ${BookEntity.TABLE_NAME}")
+    suspend fun count(): Int
+
     @Query("SELECT * FROM ${BookEntity.TABLE_NAME} WHERE ${BookEntity.COLUMN_ID} = :id")
     suspend fun getById(id: Long): BookEntity?
 

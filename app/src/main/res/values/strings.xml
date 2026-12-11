@@ -127,6 +127,7 @@
     <string name="reader_jump_back">Jump back</string>
     <string name="reader_position">Position in book</string>
     <string name="reader_loading">Opening book</string>
+    <string name="reader_long_chapters_scrolling">This book has very long chapters, so it opens in scrolling mode.</string>
     <string name="reader_display_settings">Display settings</string>
     <string name="reader_display_settings_symbol">Aa</string>
     <string name="reader_switch_to_day">Switch to day</string>

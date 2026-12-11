@@ -120,6 +120,7 @@ fun ReaderRoute(
             onSettingsDismiss = viewModel::onSettingsDismissed,
             onDayNightToggle = { viewModel.onDayNightToggled(appearance.theme == PageTheme.NIGHT) },
             onNoticeShown = viewModel::onNoticeShown,
+            onLongChaptersNoticeShown = viewModel::onLongChaptersNoticeShown,
             onSearchClick = viewModel::onSearchClick,
             onSearchDismiss = viewModel::onSearchDismissed,
             onSearchQueryChange = viewModel::onSearchQueryChanged,

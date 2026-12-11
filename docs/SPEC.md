@@ -173,6 +173,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED }`
 - Opening a result goes to the matched text, marks it for a few seconds and offers "Jump back". Fixed-layout books have no search.
 - "Jump back" is offered after a jump for about 10 seconds, longer if Android's accessibility timeout says so.
 - In scroll mode any tap shows or hides the controls, sideways swipes change chapter, and volume keys are left to the system. Fixed-layout books are never scrolled.
+- A reflowable book with a single HTML file over 1 MB (uncompressed) opens in scroll mode even when Paginated is chosen, because laying out one huge file in pages takes minutes. A snackbar says so once. The reading mode buttons show the mode in use, and choosing Paginated there applies until the reader is closed; it is not saved per book and the saved setting is never changed by this.
 - After rotation the navigator is reopened at the saved position rather than restored, and the shown page is checked against it. Only positions the reader moved to are saved, so rotating cannot creep the position.
 - The page is padded for the display cutout only; system bars and controls lie over it, so showing them never reflows the text.
 

@@ -22,6 +22,7 @@ data class ReaderActions(
     val onSettingsDismiss: () -> Unit = {},
     val onDayNightToggle: () -> Unit = {},
     val onNoticeShown: () -> Unit = {},
+    val onLongChaptersNoticeShown: () -> Unit = {},
     val onSearchClick: () -> Unit = {},
     val onSearchDismiss: () -> Unit = {},
     val onSearchQueryChange: (String) -> Unit = {},

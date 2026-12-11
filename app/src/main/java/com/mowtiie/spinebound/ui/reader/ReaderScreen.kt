@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.reader
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -175,6 +176,12 @@ private fun Reading(
     }
     BackHandler(enabled = uiState.isSettingsOpen, onBack = actions.onSettingsDismiss)
     PublisherStylesNotice(uiState.showPublisherStylesNotice, scaffoldState.snackbarHostState, actions.onNoticeShown)
+    Notice(
+        uiState.showLongChaptersNotice,
+        R.string.reader_long_chapters_scrolling,
+        scaffoldState.snackbarHostState,
+        actions.onLongChaptersNoticeShown
+    )
     JumpBackTimeout(uiState, actions.onJumpBackExpired)
 
     BottomSheetScaffold(
@@ -258,12 +265,16 @@ private fun JumpBackTimeout(uiState: ReaderUiState, onExpired: () -> Unit) {
 }
 
 @Composable
-private fun PublisherStylesNotice(isDue: Boolean, hostState: SnackbarHostState, onShown: () -> Unit) {
+private fun PublisherStylesNotice(isDue: Boolean, hostState: SnackbarHostState, onShown: () -> Unit) =
+    Notice(isDue, R.string.display_publisher_styles_off, hostState, onShown)
+
+@Composable
+private fun Notice(isDue: Boolean, @StringRes message: Int, hostState: SnackbarHostState, onShown: () -> Unit) {
     val resources = LocalResources.current
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(isDue) {
         if (!isDue) return@LaunchedEffect
-        hostState.showSnackbar(resources.getString(R.string.display_publisher_styles_off))
+        hostState.showSnackbar(resources.getString(message))
         currentOnShown()
     }
 }

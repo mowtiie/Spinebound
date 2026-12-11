@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.ui.reader
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.ReaderSettings
+import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.TocEntry
 import org.readium.r2.shared.publication.Locator
 
@@ -59,6 +60,13 @@ data class ReaderUiState(
     val isSettingsOpen: Boolean = false,
     // Tells the reader that publisher styles were switched off for them.
     val showPublisherStylesNotice: Boolean = false,
+    // Tells the reader that this book opened in scrolling mode because of its very long chapters.
+    val showLongChaptersNotice: Boolean = false,
+    // A book with a very long chapter opens scrolled. What the reader picks in the sheet for such a book lasts
+    // until the reader is closed; neither is saved as the reading mode setting.
+    val hasVeryLongChapter: Boolean = false,
+    val isLongChaptersNoticeGiven: Boolean = false,
+    val readingModeOverride: ReadingMode? = null,
     val locateResult: RelocateResult? = null
 ) {
     val showsControls: Boolean get() = areControlsVisible || isScreenReaderOn

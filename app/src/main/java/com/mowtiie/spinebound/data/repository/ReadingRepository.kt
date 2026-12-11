@@ -41,7 +41,9 @@ sealed interface OpenResult {
         // Pages drawn by the book itself, such as comics, which are never scrolled.
         val isFixedLayout: Boolean = false,
         // False for books without searchable text.
-        val isSearchable: Boolean = false
+        val isSearchable: Boolean = false,
+        // A reflowable book with a file so large that laying it out in pages takes minutes.
+        val hasVeryLongChapter: Boolean = false
     ) : OpenResult
 
     data object Missing : OpenResult
@@ -70,6 +72,8 @@ interface ReadingRepository {
 }
 
 // Short enough on the left that the match is not pushed out of a three line snippet.
+// Pages of one file this size take about seven seconds to lay out, and several times that for larger ones.
+const val VERY_LONG_CHAPTER_BYTES = 1_000_000L
 private const val CONTEXT_BEFORE = 40
 private const val CONTEXT_AFTER = 100
 private val WHITESPACE = Regex("\\s+")
@@ -104,6 +108,7 @@ class DefaultReadingRepository @Inject constructor(
             val sessionId = sessions.add(ReaderSession(publication, book.locator))
             val isFixedLayout = publication.metadata.layout == Layout.FIXED
             val isSearchable = publication.isSearchable && !isFixedLayout
+            val hasVeryLongChapter = !isFixedLayout && withContext(dispatcher) { publication.hasVeryLongChapter() }
             return OpenResult.Opened(
                 sessionId,
                 book.title,
@@ -111,7 +116,8 @@ class DefaultReadingRepository @Inject constructor(
                 book.locator,
                 readingOrder,
                 isFixedLayout,
-                isSearchable
+                isSearchable,
+                hasVeryLongChapter
             )
         } catch (e: Throwable) {
             // Until the session owns it, leaving the reader while it opens must not leak the publication.
@@ -183,6 +189,17 @@ class DefaultReadingRepository @Inject constructor(
     }
 
     override fun close(sessionId: String) = sessions.close(sessionId)
+
+    // The size comes from the archive's index, so the file is not read.
+    private suspend fun Publication.hasVeryLongChapter(): Boolean = readingOrder.any { link ->
+        if (link.mediaType?.isHtml != true) return@any false
+        val resource = get(link) ?: return@any false
+        try {
+            (resource.length().getOrNull() ?: 0L) > VERY_LONG_CHAPTER_BYTES
+        } finally {
+            resource.close()
+        }
+    }
 
     private fun Publication.contents(): List<TocEntry> {
         fun flatten(links: List<Link>, depth: Int): List<TocEntry> = links.flatMap { link ->

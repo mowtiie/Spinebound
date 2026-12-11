@@ -117,6 +117,62 @@ class ReaderViewModelTest {
         assertFalse(state(viewModel).isPageDrawn)
     }
 
+    private fun TestScope.openLongChapterViewModel(): ReaderViewModel {
+        reading.result = OpenResult.Opened("session", "Middlemarch", contents, null, hasVeryLongChapter = true)
+        return viewModel()
+    }
+
+    @Test
+    fun `a book with a very long chapter opens scrolled, says so once, and leaves the saved setting alone`() =
+        runTest(dispatcher) {
+            val viewModel = openLongChapterViewModel()
+
+            val state = state(viewModel)
+            assertEquals(ReadingMode.SCROLL, state.settings.readingMode)
+            assertTrue(state.showLongChaptersNotice)
+            assertEquals(ReadingMode.PAGINATED, readerPreferences.settings.value.readingMode)
+
+            viewModel.onLongChaptersNoticeShown()
+            assertFalse(state(viewModel).showLongChaptersNotice)
+        }
+
+    @Test
+    fun `choosing paginated in a very long chapter book lasts for the session only`() = runTest(dispatcher) {
+        val viewModel = openLongChapterViewModel()
+
+        viewModel.onReadingModeSelected(ReadingMode.PAGINATED)
+
+        val state = state(viewModel)
+        assertEquals(ReadingMode.PAGINATED, state.settings.readingMode)
+        assertFalse(state.showLongChaptersNotice)
+        assertEquals(ReadingMode.PAGINATED, readerPreferences.settings.value.readingMode)
+
+        // A new reader for the same book starts scrolled again.
+        assertEquals(ReadingMode.SCROLL, state(openLongChapterViewModel()).settings.readingMode)
+    }
+
+    @Test
+    fun `a very long chapter book changes nothing when the saved mode is already scrolling`() = runTest(dispatcher) {
+        readerPreferences.settings.value = ReaderSettings(readingMode = ReadingMode.SCROLL)
+
+        val state = state(openLongChapterViewModel())
+
+        assertEquals(ReadingMode.SCROLL, state.settings.readingMode)
+        assertFalse(state.showLongChaptersNotice)
+    }
+
+    @Test
+    fun `an ordinary book follows the saved reading mode`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onReadingModeSelected(ReadingMode.SCROLL)
+
+        val state = state(viewModel)
+        assertEquals(ReadingMode.SCROLL, state.settings.readingMode)
+        assertFalse(state.showLongChaptersNotice)
+        assertEquals(ReadingMode.SCROLL, readerPreferences.settings.value.readingMode)
+    }
+
     @Test
     fun `reports missing, unreadable and removed books`() = runTest(dispatcher) {
         val expected = mapOf(

@@ -67,6 +67,8 @@ class ReaderViewModel @Inject constructor(
     private val state = MutableStateFlow(ReaderUiState())
     private var settings = AppSettings()
     private var readerSettings = ReaderSettings()
+    private val readingMode: ReadingMode
+        get() = effectiveReadingMode(state.value, readerSettings)
 
     // Where the page is, whoever moved it: the place a jump returns to.
     private var shown: Locator? = null
@@ -91,7 +93,10 @@ class ReaderViewModel @Inject constructor(
         current.copy(
             keepScreenOn = app.keepScreenOn,
             volumeKeysTurnPages = app.volumeKeysTurnPages,
-            settings = reader
+            // Said once, and only when the saved setting would have paged the book.
+            showLongChaptersNotice = current.hasVeryLongChapter && !current.isLongChaptersNoticeGiven &&
+                current.readingModeOverride == null && reader.readingMode == ReadingMode.PAGINATED,
+            settings = reader.copy(readingMode = effectiveReadingMode(current, reader))
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReaderUiState())
 
@@ -137,6 +142,7 @@ class ReaderViewModel @Inject constructor(
                             status = ReaderStatus.READING,
                             sessionId = result.sessionId,
                             isPageDrawn = false,
+                            hasVeryLongChapter = result.hasVeryLongChapter,
                             isFixedLayout = result.isFixedLayout,
                             isSearchable = result.isSearchable,
                             bookTitle = result.title,
@@ -215,7 +221,7 @@ class ReaderViewModel @Inject constructor(
             return
         }
         // Scrolled pages have nothing to turn, so any tap is for the controls.
-        val isScrolling = readerSettings.readingMode == ReadingMode.SCROLL && !state.value.isFixedLayout
+        val isScrolling = readingMode == ReadingMode.SCROLL && !state.value.isFixedLayout
         val zones = settings.tapZonesEnabled && !isScrolling
         // A screen reader taps wherever the text it is reading happens to be, which must not turn the page.
         if (state.value.isScreenReaderOn) return
@@ -342,13 +348,23 @@ class ReaderViewModel @Inject constructor(
         if (alignment != readerSettings.textAlignment) changeIgnoredByPublisherStyles { setTextAlignment(alignment) }
     }
 
-    fun onReadingModeSelected(mode: ReadingMode) = change { setReadingMode(mode) }
+    fun onReadingModeSelected(mode: ReadingMode) {
+        if (!state.value.hasVeryLongChapter) {
+            change { setReadingMode(mode) }
+            return
+        }
+        // The page is about to reflow, and the new layout is opened at the position saved now.
+        save()
+        state.update { it.copy(readingModeOverride = mode) }
+    }
 
     fun onPublisherStylesChanged(enabled: Boolean) = change { setPublisherStyles(enabled) }
 
     fun onSettingsReset() = change { resetToDefaults() }
 
     fun onNoticeShown() = state.update { it.copy(showPublisherStylesNotice = false) }
+
+    fun onLongChaptersNoticeShown() = state.update { it.copy(isLongChaptersNoticeGiven = true) }
 
     private fun change(write: suspend ReaderPreferencesRepository.() -> Unit) {
         // The page is about to reflow, and the new layout is opened at the position saved now.
@@ -539,3 +555,6 @@ internal fun List<TocEntry>.indexOfChapter(locator: Locator, readingOrder: List<
     val starts = indices.associateWith { readingOrder.indexOf(this[it].locator.href.removeFragment()) }
     return indices.reversed().filter { starts.getValue(it) in 0 until current }.maxByOrNull { starts.getValue(it) }
 }
+
+private fun effectiveReadingMode(state: ReaderUiState, saved: ReaderSettings): ReadingMode =
+    state.readingModeOverride ?: if (state.hasVeryLongChapter) ReadingMode.SCROLL else saved.readingMode

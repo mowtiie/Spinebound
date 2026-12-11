@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After a crash, a report you can view, copy or export. Nothing is sent automatically.
 - Search filters for books you are reading, have not started, have finished, or whose file is missing.
 - A button while reading that opens the book's details.
+- A loading indicator while a book's first page is being laid out.
+- Books with a very long chapter open in scrolling mode, with a note, instead of taking minutes to appear. Paginated can still be chosen while reading.
 - Add EPUB files or whole folders. Books are read where they are, and watched folders are checked for changes
   when you open the app.
 - Grid and list views, sorting, and search by title or author.

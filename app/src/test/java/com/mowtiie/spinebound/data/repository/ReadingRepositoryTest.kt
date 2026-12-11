@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -48,9 +49,9 @@ class ReadingRepositoryTest : DatabaseTest() {
         )
     }
 
-    private suspend fun addBook(readable: Boolean = true, valid: Boolean = true): Long {
+    private suspend fun addBook(readable: Boolean = true, valid: Boolean = true, firstPage: String? = null): Long {
         val file = temporaryFolder.newFile()
-        if (valid) writeTestEpub(file) else file.writeText("not a zip")
+        if (valid) writeTestEpub(file, firstPage = firstPage) else file.writeText("not a zip")
         val uri = Uri.fromFile(file).toString()
         if (readable) documents.file(uri)
         return database.bookDao().insert(book(uri = uri))
@@ -72,6 +73,15 @@ class ReadingRepositoryTest : DatabaseTest() {
 
         repository.close(result.sessionId)
         assertNull(sessions.get(result.sessionId))
+    }
+
+    @Test
+    fun `a file over the size limit marks the book as having a very long chapter`() = runTest {
+        val long = addBook(firstPage = "<p>x</p>".repeat((VERY_LONG_CHAPTER_BYTES / 8).toInt() + 1))
+        val ordinary = addBook()
+
+        assertTrue((repository.open(long) as OpenResult.Opened).hasVeryLongChapter)
+        assertFalse((repository.open(ordinary) as OpenResult.Opened).hasVeryLongChapter)
     }
 
     @Test

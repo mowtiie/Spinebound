@@ -100,6 +100,8 @@ fun LibraryScreen(
     uiState: LibraryUiState,
     actions: LibraryActions,
     modifier: Modifier = Modifier,
+    // Opens the navigation drawer; null while the drawer is always open.
+    onMenuClick: (() -> Unit)? = null,
     opensBeside: Boolean = false,
     isScreenReaderOn: Boolean = false
 ) {
@@ -167,7 +169,7 @@ fun LibraryScreen(
                         hasFilters = uiState.isAnyFilterOn,
                         onFilterClick = { isFilterSheetOpen = true },
                         onSearchClick = { isSearchOpen = true },
-                        onSettingsClick = actions.onSettingsClick,
+                        onMenuClick = onMenuClick,
                         scrollBehavior = scrollBehavior
                     )
                 }
@@ -373,12 +375,17 @@ private fun LibraryTopBar(
     hasFilters: Boolean,
     onFilterClick: () -> Unit,
     onSearchClick: () -> Unit,
-    onSettingsClick: () -> Unit,
+    onMenuClick: (() -> Unit)?,
     scrollBehavior: TopAppBarScrollBehavior
 ) {
     TopAppBar(
         scrollBehavior = scrollBehavior,
-        title = { AppBarTitle(stringResource(R.string.app_name)) },
+        title = { AppBarTitle(stringResource(R.string.library_title)) },
+        navigationIcon = {
+            if (onMenuClick != null) {
+                TooltipIconButton(R.drawable.ic_menu, stringResource(R.string.nav_open), onClick = onMenuClick)
+            }
+        },
         actions = {
             TooltipIconButton(R.drawable.ic_search, stringResource(R.string.library_search), onClick = onSearchClick)
             TooltipIconButton(
@@ -387,11 +394,6 @@ private fun LibraryTopBar(
                     if (hasFilters) R.string.library_filter_sort_active else R.string.library_filter_sort
                 ),
                 onClick = onFilterClick
-            )
-            TooltipIconButton(
-                R.drawable.ic_settings,
-                stringResource(R.string.library_open_settings),
-                onClick = onSettingsClick
             )
         }
     )

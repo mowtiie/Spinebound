@@ -62,7 +62,7 @@ internal fun BookmarksList(
 }
 
 @Composable
-private fun BookmarkRow(
+internal fun BookmarkRow(
     bookmark: Bookmark,
     onSelected: (Bookmark) -> Unit,
     onDelete: (Bookmark) -> Unit,

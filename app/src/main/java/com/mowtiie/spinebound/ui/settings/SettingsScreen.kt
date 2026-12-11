@@ -88,11 +88,9 @@ fun SettingsScreen(
             TopAppBar(
                 title = { AppBarTitle(stringResource(R.string.settings_title)) },
                 navigationIcon = {
-                    TooltipIconButton(
-                        R.drawable.ic_arrow_back,
-                        stringResource(R.string.navigate_back),
-                        onClick = actions.onBackClick
-                    )
+                    actions.onMenuClick?.let {
+                        TooltipIconButton(R.drawable.ic_menu, stringResource(R.string.nav_open), onClick = it)
+                    }
                 },
                 scrollBehavior = scrollBehavior
             )

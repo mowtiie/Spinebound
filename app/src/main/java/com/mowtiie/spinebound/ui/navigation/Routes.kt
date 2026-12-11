@@ -9,7 +9,14 @@ data object Library
 data class BookDetails(val bookId: Long, val fromReader: Boolean = false)
 
 @Serializable
-data class Reader(val bookId: Long, val openBookmarks: Boolean = false)
+// bookmarkId: open at that bookmark's page instead of the saved place.
+data class Reader(val bookId: Long, val openBookmarks: Boolean = false, val bookmarkId: Long? = null)
+
+@Serializable
+data object Bookmarks
+
+@Serializable
+data object History
 
 @Serializable
 data object Settings

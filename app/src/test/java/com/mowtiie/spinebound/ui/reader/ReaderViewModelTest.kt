@@ -71,9 +71,12 @@ class ReaderViewModelTest {
         return viewModel
     }
 
-    private fun TestScope.openViewModel(settings: AppSettings = AppSettings()): ReaderViewModel {
+    private fun TestScope.openViewModel(
+        settings: AppSettings = AppSettings(),
+        handle: SavedStateHandle = SavedStateHandle(mapOf(ReaderViewModel.KEY_BOOK_ID to 7L))
+    ): ReaderViewModel {
         reading.result = OpenResult.Opened("session", "Middlemarch", contents, testLocator(progression = 0.2))
-        return viewModel(settings)
+        return viewModel(settings, handle)
     }
 
     private fun TestScope.state(viewModel: ReaderViewModel): ReaderUiState {
@@ -786,6 +789,28 @@ class ReaderViewModelTest {
 
         assertFalse(state(viewModel(handle = handle)).isContentsOpen)
     }
+
+    @Test
+    fun `coming from the Bookmarks screen goes to that bookmark once, and ignores a deleted one`() =
+        runTest(dispatcher) {
+            val target = testLocator("c1.xhtml", 0.5)
+            bookmarks.add(7, target, "Two", null)
+            val id = bookmarks.bookmarks.value.single().id
+            val handle = SavedStateHandle(
+                mapOf(ReaderViewModel.KEY_BOOK_ID to 7L, ReaderViewModel.KEY_BOOKMARK_ID to id)
+            )
+
+            val command = state(openViewModel(handle = handle)).command
+            assertTrue(command is ReaderCommand.GoTo && command.locator == target)
+            // Rotation or process death must not jump again.
+            assertFalse(handle.contains(ReaderViewModel.KEY_BOOKMARK_ID))
+
+            bookmarks.delete(bookmarks.bookmarks.value)
+            val deleted = SavedStateHandle(
+                mapOf(ReaderViewModel.KEY_BOOK_ID to 7L, ReaderViewModel.KEY_BOOKMARK_ID to id)
+            )
+            assertNull(state(openViewModel(handle = deleted)).command)
+        }
 
     @Test
     fun `the contents button always opens on contents`() = runTest(dispatcher) {

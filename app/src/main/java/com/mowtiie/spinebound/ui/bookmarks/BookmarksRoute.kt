@@ -1,0 +1,28 @@
+package com.mowtiie.spinebound.ui.bookmarks
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+@Composable
+fun BookmarksRoute(
+    onBookmarkClick: (bookId: Long, bookmarkId: Long) -> Unit,
+    onMenuClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    viewModel: BookmarksViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    BookmarksScreen(
+        uiState = uiState,
+        actions = BookmarksActions(
+            onMenuClick = onMenuClick,
+            onBookmarkClick = onBookmarkClick,
+            onDelete = viewModel::onDelete,
+            onUndo = viewModel::onUndo,
+            onUndoExpired = viewModel::onUndoExpired
+        ),
+        modifier = modifier
+    )
+}

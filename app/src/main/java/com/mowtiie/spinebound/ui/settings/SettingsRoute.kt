@@ -24,7 +24,7 @@ private const val BACKUP_TYPE = "application/json"
 
 @Composable
 fun SettingsRoute(
-    onBackClick: () -> Unit,
+    onMenuClick: (() -> Unit)?,
     onWatchedFoldersClick: () -> Unit,
     onLicenseClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -49,7 +49,7 @@ fun SettingsRoute(
     SettingsScreen(
         uiState = uiState,
         actions = SettingsActions(
-            onBackClick = onBackClick,
+            onMenuClick = onMenuClick,
             onThemeModeSelected = viewModel::onThemeModeSelected,
             onDynamicColorChanged = viewModel::onDynamicColorChanged,
             onContrastSelected = viewModel::onContrastSelected,

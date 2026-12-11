@@ -1,0 +1,22 @@
+package com.mowtiie.spinebound.ui.history
+
+import com.mowtiie.spinebound.domain.model.Book
+import java.time.YearMonth
+
+// How long ago a group of books was last read.
+sealed interface HistoryPeriod {
+    data object Today : HistoryPeriod
+
+    data object Yesterday : HistoryPeriod
+
+    data object ThisWeek : HistoryPeriod
+
+    // Anything older, by the month it was read in.
+    data class Month(val month: YearMonth) : HistoryPeriod
+}
+
+data class HistoryGroup(val period: HistoryPeriod, val books: List<Book>)
+
+data class HistoryUiState(val isLoading: Boolean = true, val groups: List<HistoryGroup> = emptyList()) {
+    val isEmpty: Boolean get() = !isLoading && groups.isEmpty()
+}

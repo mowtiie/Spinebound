@@ -15,6 +15,9 @@ interface BookmarkRepository {
     // In reading order.
     fun observe(bookId: Long): Flow<List<Bookmark>>
 
+    // Every book's, in no set order.
+    fun observeAll(): Flow<List<Bookmark>>
+
     suspend fun add(bookId: Long, locator: Locator, chapterTitle: String?, snippet: String?, note: String? = null)
 
     suspend fun delete(bookmarks: List<Bookmark>)
@@ -32,6 +35,9 @@ class DefaultBookmarkRepository @Inject constructor(private val bookmarkDao: Boo
         bookmarkDao.observeForBook(bookId).map { entities ->
             entities.mapNotNull { it.toBookmark() }.sortedWith(READING_ORDER)
         }
+
+    override fun observeAll(): Flow<List<Bookmark>> =
+        bookmarkDao.observeAll().map { entities -> entities.mapNotNull { it.toBookmark() } }
 
     override suspend fun add(bookId: Long, locator: Locator, chapterTitle: String?, snippet: String?, note: String?) {
         bookmarkDao.insert(

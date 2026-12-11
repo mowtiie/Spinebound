@@ -1,0 +1,13 @@
+package com.mowtiie.spinebound.ui.bookmarks
+
+import com.mowtiie.spinebound.domain.model.Bookmark
+
+// The screen's events, grouped so previews can omit them.
+data class BookmarksActions(
+    // Opens the navigation drawer; null while the drawer is always open.
+    val onMenuClick: (() -> Unit)? = null,
+    val onBookmarkClick: (bookId: Long, bookmarkId: Long) -> Unit = { _, _ -> },
+    val onDelete: (Bookmark) -> Unit = {},
+    val onUndo: (List<Bookmark>) -> Unit = {},
+    val onUndoExpired: (List<Bookmark>) -> Unit = {}
+)

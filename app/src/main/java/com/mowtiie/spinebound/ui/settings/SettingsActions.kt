@@ -9,7 +9,8 @@ import com.mowtiie.spinebound.domain.model.ThemeMode
 
 // The screen's events, grouped so previews can omit them.
 data class SettingsActions(
-    val onBackClick: () -> Unit = {},
+    // Opens the navigation drawer; null while the drawer is always open.
+    val onMenuClick: (() -> Unit)? = null,
     val onThemeModeSelected: (ThemeMode) -> Unit = {},
     val onDynamicColorChanged: (Boolean) -> Unit = {},
     val onContrastSelected: (ContrastLevel) -> Unit = {},

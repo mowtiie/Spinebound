@@ -196,12 +196,14 @@ Key names are `const val`s in the repository companion objects.
 
 ## 5. Navigation
 
-Routes (`@Serializable`): `Library`, `BookDetails(bookId: Long)`, `Reader(bookId: Long, openBookmarks: Boolean = false)`, `Settings`, `License`, `WatchedFolders`.
+Routes (`@Serializable`): `Library`, `Bookmarks`, `History`, `Settings` (the four drawer destinations), `BookDetails(bookId: Long)`, `Reader(bookId: Long, openBookmarks: Boolean = false, bookmarkId: Long? = null)`, `License`, `WatchedFolders`.
 On expanded+ windows (840dp and wider, whatever the height), Library + BookDetails and Settings + category render in `ListDetailPaneScaffold`.
 - The library has the whole width until a book is picked; details then open beside it, with a close button. A window made narrower shows them as the Book details screen. There is no shared-element transition into the pane.
 - Settings lists its four categories beside the chosen one's settings. Watched folders and License stay full screens.
+- A navigation drawer (modal below 840dp, permanent from 840dp) leads to Library, Bookmarks, History and Settings, and shows only on those screens. The Library's title is "Library".
+- Bookmarks lists every bookmark grouped by book, newest first; tapping one opens the book at that page, and a bookmark can be removed with Undo. History lists books that were opened, newest first, grouped by Today, Yesterday, This week and month; it is read-only.
 - Settings has a small top app bar. In About, Author opens the author's GitHub page, and seven taps on Version show a greeting.
-- The library has no Continue reading row and no controls row. A funnel button ("Library Filter") in the top app bar, between Search and Settings, opens a sheet with Filter by (status chips: Not started, Reading, Finished, and Missing while missing books are shown), Sort by (chips) and, last, Layout (grid, covers only, list, detailed list). The covers-only grid has 3 columns on a phone. Filters and sort are saved; the filters narrow the shelf only, not the search. Filters that leave no books show "No books match these filters" with "Clear filters".
+- The library has no Continue reading row and no controls row. A funnel button ("Library Filter") in the top app bar, after Search, opens a sheet with Filter by (status chips: Not started, Reading, Finished, and Missing while missing books are shown), Sort by (chips) and, last, Layout (grid, covers only, list, detailed list). The covers-only grid has 3 columns on a phone. Filters and sort are saved; the filters narrow the shelf only, not the search. Filters that leave no books show "No books match these filters" with "Clear filters".
 - The library's top bar takes a tint once content is scrolled under it. The Add button hides while scrolling down and returns on the way up; it stays while a screen reader is on.
 - Library messages (books added, removed with Undo) show at the bottom, under the Add button, which moves up while one shows.
 - The Add menu's items are "Files" and "Folder".

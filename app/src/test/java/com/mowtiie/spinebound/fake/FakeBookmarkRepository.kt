@@ -16,6 +16,8 @@ class FakeBookmarkRepository : BookmarkRepository {
     override fun observe(bookId: Long): Flow<List<Bookmark>> =
         bookmarks.map { all -> all.filter { it.bookId == bookId }.sortedWith(READING_ORDER) }
 
+    override fun observeAll(): Flow<List<Bookmark>> = bookmarks
+
     override suspend fun add(bookId: Long, locator: Locator, chapterTitle: String?, snippet: String?, note: String?) {
         val progression = locator.locations.totalProgression?.toFloat() ?: 0f
         val added = Bookmark(++lastId, bookId, locator, chapterTitle, snippet, progression, createdAt = 1, note = note)

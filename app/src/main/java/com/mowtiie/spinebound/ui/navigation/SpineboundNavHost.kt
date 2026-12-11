@@ -13,10 +13,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.mowtiie.spinebound.ui.bookmarks.BookmarksRoute
 import com.mowtiie.spinebound.ui.components.LocalAnimatedVisibilityScope
 import com.mowtiie.spinebound.ui.components.LocalSharedTransitionScope
 import com.mowtiie.spinebound.ui.details.BookDetailsRoute
 import com.mowtiie.spinebound.ui.folders.WatchedFoldersRoute
+import com.mowtiie.spinebound.ui.history.HistoryRoute
 import com.mowtiie.spinebound.ui.reader.ReaderRoute
 import com.mowtiie.spinebound.ui.settings.LicenseRoute
 import com.mowtiie.spinebound.ui.settings.SettingsRoute
@@ -26,57 +28,74 @@ import com.mowtiie.spinebound.ui.settings.SettingsRoute
 fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostController = rememberNavController()) {
     SharedTransitionLayout(modifier = modifier) {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-            NavHost(navController = navController, startDestination = Library) {
-                composable<Library> { entry ->
-                    CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
-                        LibraryPanes(
-                            onOpenDetails = { navController.navigateFrom(entry, BookDetails(it)) },
-                            onRead = { navController.navigateFrom(entry, Reader(it)) },
-                            onBookmarks = { navController.navigateFrom(entry, Reader(it, openBookmarks = true)) },
-                            onSettingsClick = dropUnlessResumed { navController.navigate(Settings) }
-                        )
+            AppDrawer(navController) { onMenuClick ->
+                NavHost(navController = navController, startDestination = Library) {
+                    composable<Library> { entry ->
+                        CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                            LibraryPanes(
+                                onOpenDetails = { navController.navigateFrom(entry, BookDetails(it)) },
+                                onRead = { navController.navigateFrom(entry, Reader(it)) },
+                                onBookmarks = { navController.navigateFrom(entry, Reader(it, openBookmarks = true)) },
+                                onMenuClick = onMenuClick
+                            )
+                        }
                     }
-                }
-                composable<BookDetails> { entry ->
-                    CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
-                        val details = entry.toRoute<BookDetails>()
-                        BookDetailsRoute(
-                            bookId = details.bookId,
-                            isOpenedFromReader = details.fromReader,
-                            onBackClick = dropUnlessResumed { navController.popBackStack() },
-                            onReadClick = {
-                                // The book is already open underneath, so reading means going back to it.
-                                if (details.fromReader) {
-                                    navController.popFrom(entry)
-                                } else {
-                                    navController.navigateFrom(entry, Reader(it))
+                    composable<BookDetails> { entry ->
+                        CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                            val details = entry.toRoute<BookDetails>()
+                            BookDetailsRoute(
+                                bookId = details.bookId,
+                                isOpenedFromReader = details.fromReader,
+                                onBackClick = dropUnlessResumed { navController.popBackStack() },
+                                onReadClick = {
+                                    // The book is already open underneath, so reading means going back to it.
+                                    if (details.fromReader) {
+                                        navController.popFrom(entry)
+                                    } else {
+                                        navController.navigateFrom(entry, Reader(it))
+                                    }
+                                },
+                                onBookmarksClick = {
+                                    navController.navigateFrom(entry, Reader(it, openBookmarks = true))
                                 }
-                            },
-                            onBookmarksClick = {
-                                navController.navigateFrom(entry, Reader(it, openBookmarks = true))
-                            }
+                            )
+                        }
+                    }
+                    composable<Reader> { entry ->
+                        val bookId = entry.toRoute<Reader>().bookId
+                        ReaderRoute(
+                            onBackClick = dropUnlessResumed { navController.popBackStack() },
+                            onInfoClick = { navController.navigateFrom(entry, BookDetails(bookId, fromReader = true)) }
                         )
                     }
-                }
-                composable<Reader> { entry ->
-                    val bookId = entry.toRoute<Reader>().bookId
-                    ReaderRoute(
-                        onBackClick = dropUnlessResumed { navController.popBackStack() },
-                        onInfoClick = { navController.navigateFrom(entry, BookDetails(bookId, fromReader = true)) }
-                    )
-                }
-                composable<Settings> { entry ->
-                    SettingsRoute(
-                        onBackClick = dropUnlessResumed { navController.popBackStack() },
-                        onWatchedFoldersClick = { navController.navigateFrom(entry, WatchedFolders) },
-                        onLicenseClick = { navController.navigateFrom(entry, License) }
-                    )
-                }
-                composable<License> {
-                    LicenseRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })
-                }
-                composable<WatchedFolders> {
-                    WatchedFoldersRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })
+                    composable<Bookmarks> { entry ->
+                        BookmarksRoute(
+                            onBookmarkClick = { bookId, bookmarkId ->
+                                navController.navigateFrom(entry, Reader(bookId, bookmarkId = bookmarkId))
+                            },
+                            onMenuClick = onMenuClick
+                        )
+                    }
+                    composable<History> { entry ->
+                        HistoryRoute(
+                            onReadClick = { navController.navigateFrom(entry, Reader(it)) },
+                            onDetailsClick = { navController.navigateFrom(entry, BookDetails(it)) },
+                            onMenuClick = onMenuClick
+                        )
+                    }
+                    composable<Settings> { entry ->
+                        SettingsRoute(
+                            onMenuClick = onMenuClick,
+                            onWatchedFoldersClick = { navController.navigateFrom(entry, WatchedFolders) },
+                            onLicenseClick = { navController.navigateFrom(entry, License) }
+                        )
+                    }
+                    composable<License> {
+                        LicenseRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })
+                    }
+                    composable<WatchedFolders> {
+                        WatchedFoldersRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })
+                    }
                 }
             }
         }

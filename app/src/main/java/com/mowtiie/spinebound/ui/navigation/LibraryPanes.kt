@@ -30,7 +30,7 @@ fun LibraryPanes(
     onOpenDetails: (Long) -> Unit,
     onRead: (Long) -> Unit,
     onBookmarks: (Long) -> Unit,
-    onSettingsClick: () -> Unit,
+    onMenuClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val isWide = hasRoomForTwoPanes()
@@ -60,7 +60,7 @@ fun LibraryPanes(
             CompositionLocalProvider(LocalAnimatedVisibilityScope provides coverScope) {
                 LibraryRoute(
                     onBookClick = { if (isWide) selected = it else onOpenDetails(it) },
-                    onSettingsClick = onSettingsClick,
+                    onMenuClick = onMenuClick,
                     opensBeside = isWide
                 )
             }

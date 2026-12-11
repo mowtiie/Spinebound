@@ -9,7 +9,6 @@ import com.mowtiie.spinebound.domain.model.SearchField
 // The screen's events, grouped so previews can omit them.
 data class LibraryActions(
     val onBookClick: (Long) -> Unit = {},
-    val onSettingsClick: () -> Unit = {},
     val onAddFilesClick: () -> Unit = {},
     val onAddFolderClick: () -> Unit = {},
     val onSortSelected: (BookSort) -> Unit = {},

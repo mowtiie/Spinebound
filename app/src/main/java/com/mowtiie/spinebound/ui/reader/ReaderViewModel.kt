@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
@@ -155,6 +156,7 @@ class ReaderViewModel @Inject constructor(
                     }
                     markPage()
                     showRequestedBookmarks()
+                    openAtRequestedBookmark()
                 }
 
                 OpenResult.Missing -> state.update { it.copy(status = ReaderStatus.MISSING) }
@@ -260,6 +262,13 @@ class ReaderViewModel @Inject constructor(
         if (savedState.get<Boolean>(KEY_OPEN_BOOKMARKS) != true) return
         savedState[KEY_OPEN_BOOKMARKS] = false
         state.update { it.copy(isContentsOpen = true, contentsTab = ContentsTab.BOOKMARKS) }
+    }
+
+    // Opened from the Bookmarks screen: goes to that bookmark, once. One since deleted is ignored.
+    private suspend fun openAtRequestedBookmark() {
+        val id = savedState.get<Long>(KEY_BOOKMARK_ID) ?: return
+        savedState.remove<Long>(KEY_BOOKMARK_ID)
+        bookmarkRepository.observe(bookId).first().firstOrNull { it.id == id }?.let(::onBookmarkSelected)
     }
 
     fun onPageDrawnChanged(isDrawn: Boolean) = state.update { it.copy(isPageDrawn = isDrawn) }
@@ -575,6 +584,7 @@ class ReaderViewModel @Inject constructor(
         // Must match the property name in the Reader route.
         const val KEY_BOOK_ID = "bookId"
         const val KEY_OPEN_BOOKMARKS = "openBookmarks"
+        const val KEY_BOOKMARK_ID = "bookmarkId"
     }
 }
 

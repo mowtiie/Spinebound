@@ -7,6 +7,7 @@ import com.mowtiie.spinebound.core.Traces
 import com.mowtiie.spinebound.core.traced
 import com.mowtiie.spinebound.data.db.dao.BookDao
 import com.mowtiie.spinebound.data.importer.DocumentSource
+import com.mowtiie.spinebound.data.readium.BookFacts
 import com.mowtiie.spinebound.data.readium.PublicationProvider
 import com.mowtiie.spinebound.data.readium.ReaderSession
 import com.mowtiie.spinebound.data.readium.ReaderSessionStore
@@ -16,6 +17,7 @@ import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -31,6 +33,8 @@ import org.readium.r2.shared.publication.services.positions
 import org.readium.r2.shared.publication.services.search.isSearchable
 import org.readium.r2.shared.publication.services.search.search
 import org.readium.r2.shared.util.Url
+import org.readium.r2.shared.util.data.Container
+import org.readium.r2.shared.util.resource.Resource
 
 sealed interface OpenResult {
     data class Opened(
@@ -95,17 +99,26 @@ class DefaultReadingRepository @Inject constructor(
     override suspend fun open(bookId: Long): OpenResult {
         val book = traced(Traces.LOOKUP) { bookDao.getById(bookId) }?.takeUnless { it.isRemoved }
             ?: return OpenResult.Gone
-        if (traced(Traces.FILE_CHECK) { documentSource.info(book.uri) } == null) {
+        val file = traced(Traces.FILE_CHECK) { documentSource.info(book.uri) }
+        if (file == null) {
             bookDao.setMissing(listOf(bookId), true)
             return OpenResult.Missing
         }
-        val publication = traced(Traces.PARSE) { publicationProvider.openEpub(book.uri) }
+        // Left a moment ago and the file is as it was: nothing needs to be read again.
+        val key = bookId to file
+        sessions.take(key)?.let { kept -> return reopened(bookId, book.title, book.locator, kept) }
+        sessions.releaseKept()
+        val epub = traced(Traces.PARSE) { publicationProvider.openForReading(book.uri) }
             ?: return OpenResult.Unreadable
+        val publication = epub.publication
         try {
             // Computed here, off the main thread: the navigator would otherwise do it while being created.
+            // Counted while the contents are read: in a long book each takes a while.
             val contents = withContext(dispatcher) {
-                traced(Traces.POSITIONS) { publication.positions() }
-                traced(Traces.CONTENTS) { publication.contents() }
+                val positions = async { traced(Traces.POSITIONS) { publication.positions() } }
+                val contents = traced(Traces.CONTENTS) { publication.contents() }
+                positions.await()
+                contents
             }
             traced(Traces.WRITES) {
                 bookDao.setMissing(listOf(bookId), false)
@@ -116,24 +129,37 @@ class DefaultReadingRepository @Inject constructor(
             val isSearchable = publication.isSearchable && !isFixedLayout
             // Before the session exists: this can be cancelled or fail, and nothing would close the session.
             val hasVeryLongChapter = !isFixedLayout &&
-                traced(Traces.LONG_CHAPTER) { withContext(dispatcher) { publication.hasVeryLongChapter() } }
-            val sessionId = sessions.add(ReaderSession(publication, book.locator))
-            return OpenResult.Opened(
-                sessionId,
-                book.title,
-                contents,
-                book.locator,
-                readingOrder,
-                isFixedLayout,
-                isSearchable,
-                hasVeryLongChapter
-            )
+                traced(Traces.LONG_CHAPTER) { withContext(dispatcher) { publication.hasVeryLongChapter(epub.files) } }
+            val facts = BookFacts(contents, readingOrder, isFixedLayout, isSearchable, hasVeryLongChapter)
+            val sessionId = sessions.add(ReaderSession(publication, book.locator, key, facts))
+            return opened(sessionId, book.title, book.locator, facts)
         } catch (e: Throwable) {
             // Until the session owns it, leaving the reader while it opens must not leak the publication.
             publication.close()
             throw e
         }
     }
+
+    private suspend fun reopened(bookId: Long, title: String, position: Locator?, kept: ReaderSession): OpenResult {
+        val facts = checkNotNull(kept.facts)
+        traced(Traces.WRITES) {
+            bookDao.setMissing(listOf(bookId), false)
+            bookDao.markOpened(bookId, clock.now())
+        }
+        val sessionId = sessions.add(ReaderSession(kept.publication, position, kept.key, facts))
+        return opened(sessionId, title, position, facts)
+    }
+
+    private fun opened(sessionId: String, title: String, position: Locator?, facts: BookFacts) = OpenResult.Opened(
+        sessionId,
+        title,
+        facts.contents,
+        position,
+        facts.readingOrder,
+        facts.isFixedLayout,
+        facts.isSearchable,
+        facts.hasVeryLongChapter
+    )
 
     override suspend fun locate(sessionId: String, progression: Float): Locator? =
         sessions.get(sessionId)?.publication?.locateProgression(progression.toDouble())
@@ -199,10 +225,11 @@ class DefaultReadingRepository @Inject constructor(
 
     override fun close(sessionId: String) = sessions.close(sessionId)
 
-    // The size comes from the archive's index, so the file is not read.
-    private suspend fun Publication.hasVeryLongChapter(): Boolean = readingOrder.any { link ->
+    // The size comes from the archive's index, so the file is not read. It is asked of the files as stored: a page
+    // that is changed as it is read only knows its size once all of it has been read and changed.
+    private suspend fun Publication.hasVeryLongChapter(files: Container<Resource>): Boolean = readingOrder.any { link ->
         if (link.mediaType?.isHtml != true) return@any false
-        val resource = get(link) ?: return@any false
+        val resource = files[link.url()] ?: return@any false
         try {
             (resource.length().getOrNull() ?: 0L) > VERY_LONG_CHAPTER_BYTES
         } finally {

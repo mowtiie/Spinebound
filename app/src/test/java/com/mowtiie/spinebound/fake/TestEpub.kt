@@ -12,7 +12,9 @@ fun writeTestEpub(
     creators: String = "<dc:creator>George Eliot</dc:creator>",
     // Extra files, listed in the manifest by their extension. None is declared as a cover.
     images: Map<String, ByteArray> = emptyMap(),
-    firstPage: String? = null
+    firstPage: String? = null,
+    // The pages' head element, which they do without unless a test needs one.
+    head: String = ""
 ): File {
     ZipOutputStream(file.outputStream()).use { zip ->
         // The mimetype entry has to come first and be stored uncompressed.
@@ -70,7 +72,7 @@ fun writeTestEpub(
         chapters.indices.forEach {
             val text = "<p>Some words to read.</p>".repeat(200)
             val body = if (it == 0 && firstPage != null) firstPage else text
-            entry("c$it.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body>$body</body></html>""")
+            entry("c$it.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml">$head<body>$body</body></html>""")
         }
     }
     return file

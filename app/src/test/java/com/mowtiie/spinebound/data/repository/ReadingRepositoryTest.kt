@@ -16,7 +16,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -31,7 +33,7 @@ class ReadingRepositoryTest : DatabaseTest() {
     val temporaryFolder = TemporaryFolder()
 
     private val documents = FakeDocumentSource()
-    private val sessions = ReaderSessionStore()
+    private val sessions = ReaderSessionStore(CoroutineScope(Dispatchers.Unconfined))
 
     private val repository by lazy {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -49,9 +51,14 @@ class ReadingRepositoryTest : DatabaseTest() {
         )
     }
 
-    private suspend fun addBook(readable: Boolean = true, valid: Boolean = true, firstPage: String? = null): Long {
+    private suspend fun addBook(
+        readable: Boolean = true,
+        valid: Boolean = true,
+        firstPage: String? = null,
+        head: String = ""
+    ): Long {
         val file = temporaryFolder.newFile()
-        if (valid) writeTestEpub(file, firstPage = firstPage) else file.writeText("not a zip")
+        if (valid) writeTestEpub(file, firstPage = firstPage, head = head) else file.writeText("not a zip")
         val uri = Uri.fromFile(file).toString()
         if (readable) documents.file(uri)
         return database.bookDao().insert(book(uri = uri))
@@ -82,6 +89,41 @@ class ReadingRepositoryTest : DatabaseTest() {
 
         assertTrue((repository.open(long) as OpenResult.Opened).hasVeryLongChapter)
         assertFalse((repository.open(ordinary) as OpenResult.Opened).hasVeryLongChapter)
+    }
+
+    @Test
+    fun `a book just closed is opened again without reading it again, until it is let go`() = runTest {
+        val id = addBook()
+        val other = addBook()
+        val first = repository.open(id) as OpenResult.Opened
+        val publication = checkNotNull(sessions.get(first.sessionId)).publication
+        repository.close(first.sessionId)
+
+        val again = repository.open(id) as OpenResult.Opened
+        assertSame(publication, checkNotNull(sessions.get(again.sessionId)).publication)
+        assertEquals(first.contents, again.contents)
+        repository.close(again.sessionId)
+
+        sessions.releaseKept()
+        val later = repository.open(id) as OpenResult.Opened
+        val reread = checkNotNull(sessions.get(later.sessionId)).publication
+        assertNotSame(publication, reread)
+
+        // Another book takes its place.
+        repository.close(later.sessionId)
+        repository.close((repository.open(other) as OpenResult.Opened).sessionId)
+        val afterOther = repository.open(id) as OpenResult.Opened
+        assertNotSame(reread, checkNotNull(sessions.get(afterOther.sessionId)).publication)
+    }
+
+    @Test
+    fun `a page is changed for night pictures once, not once for each time the book is set up`() = runTest {
+        val result = repository.open(addBook(head = "<head><title>Page</title></head>")) as OpenResult.Opened
+        val publication = checkNotNull(sessions.get(result.sessionId)).publication
+
+        val page = checkNotNull(publication.get(publication.readingOrder.first())?.read()?.getOrNull())
+
+        assertEquals(1, page.toString(Charsets.UTF_8).split("<sb:style").size - 1)
     }
 
     @Test

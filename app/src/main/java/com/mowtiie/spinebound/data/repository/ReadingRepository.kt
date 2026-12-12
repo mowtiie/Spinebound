@@ -3,6 +3,8 @@ package com.mowtiie.spinebound.data.repository
 import com.mowtiie.spinebound.core.ApplicationScope
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.core.DefaultDispatcher
+import com.mowtiie.spinebound.core.Traces
+import com.mowtiie.spinebound.core.traced
 import com.mowtiie.spinebound.data.db.dao.BookDao
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.readium.PublicationProvider
@@ -91,25 +93,30 @@ class DefaultReadingRepository @Inject constructor(
     @param:ApplicationScope private val scope: CoroutineScope
 ) : ReadingRepository {
     override suspend fun open(bookId: Long): OpenResult {
-        val book = bookDao.getById(bookId)?.takeUnless { it.isRemoved } ?: return OpenResult.Gone
-        if (documentSource.info(book.uri) == null) {
+        val book = traced(Traces.LOOKUP) { bookDao.getById(bookId) }?.takeUnless { it.isRemoved }
+            ?: return OpenResult.Gone
+        if (traced(Traces.FILE_CHECK) { documentSource.info(book.uri) } == null) {
             bookDao.setMissing(listOf(bookId), true)
             return OpenResult.Missing
         }
-        val publication = publicationProvider.openEpub(book.uri) ?: return OpenResult.Unreadable
+        val publication = traced(Traces.PARSE) { publicationProvider.openEpub(book.uri) }
+            ?: return OpenResult.Unreadable
         try {
             // Computed here, off the main thread: the navigator would otherwise do it while being created.
             val contents = withContext(dispatcher) {
-                publication.positions()
-                publication.contents()
+                traced(Traces.POSITIONS) { publication.positions() }
+                traced(Traces.CONTENTS) { publication.contents() }
             }
-            bookDao.setMissing(listOf(bookId), false)
-            bookDao.markOpened(bookId, clock.now())
+            traced(Traces.WRITES) {
+                bookDao.setMissing(listOf(bookId), false)
+                bookDao.markOpened(bookId, clock.now())
+            }
             val readingOrder = publication.readingOrder.map { it.url() }
             val isFixedLayout = publication.metadata.layout == Layout.FIXED
             val isSearchable = publication.isSearchable && !isFixedLayout
             // Before the session exists: this can be cancelled or fail, and nothing would close the session.
-            val hasVeryLongChapter = !isFixedLayout && withContext(dispatcher) { publication.hasVeryLongChapter() }
+            val hasVeryLongChapter = !isFixedLayout &&
+                traced(Traces.LONG_CHAPTER) { withContext(dispatcher) { publication.hasVeryLongChapter() } }
             val sessionId = sessions.add(ReaderSession(publication, book.locator))
             return OpenResult.Opened(
                 sessionId,

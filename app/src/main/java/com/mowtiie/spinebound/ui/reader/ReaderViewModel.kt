@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
+import com.mowtiie.spinebound.core.Traces
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.data.repository.BookRepository
@@ -89,6 +90,7 @@ class ReaderViewModel @Inject constructor(
     private var commandCount = 0L
     private var isFinishReported = false
     private var knownBook: Book? = null
+    private var openTrace: Int? = null
 
     val uiState: StateFlow<ReaderUiState> = combine(
         state,
@@ -144,6 +146,8 @@ class ReaderViewModel @Inject constructor(
     }
 
     private fun open() {
+        // From asking for the book until its first page is on screen.
+        openTrace = Traces.begin(Traces.OPEN_BOOK)
         viewModelScope.launch {
             when (val result = readingRepository.open(bookId)) {
                 is OpenResult.Opened -> {
@@ -315,7 +319,13 @@ class ReaderViewModel @Inject constructor(
         highlightRepository.observe(bookId).first().firstOrNull { it.id == id }?.let(::onHighlightSelected)
     }
 
-    fun onPageDrawnChanged(isDrawn: Boolean) = state.update { it.copy(isPageDrawn = isDrawn) }
+    fun onPageDrawnChanged(isDrawn: Boolean) {
+        if (isDrawn) {
+            openTrace?.let { Traces.end(Traces.OPEN_BOOK, it) }
+            openTrace = null
+        }
+        state.update { it.copy(isPageDrawn = isDrawn) }
+    }
 
     fun onPageShown(shownPage: ShownPage) {
         page = shownPage

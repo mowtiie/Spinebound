@@ -2,6 +2,8 @@ package com.mowtiie.spinebound.data.readium
 
 import android.net.Uri
 import com.mowtiie.spinebound.core.IoDispatcher
+import com.mowtiie.spinebound.core.Traces
+import com.mowtiie.spinebound.core.traced
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -66,7 +68,7 @@ class PublicationProvider @Inject constructor(
     private fun withPictureColors(manifest: Manifest, container: Container<Resource>): Container<Resource> =
         TransformingContainer(container) { url, resource ->
             if (manifest.linkWithHref(url)?.mediaType?.isHtml == true) {
-                resource.map { Try.success(keepPictureColors(it)) }
+                resource.map { page -> traced(Traces.PICTURE_COLORS) { Try.success(keepPictureColors(page)) } }
             } else {
                 resource
             }

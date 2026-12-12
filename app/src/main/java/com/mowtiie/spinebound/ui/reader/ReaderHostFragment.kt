@@ -23,6 +23,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.core.Traces
+import com.mowtiie.spinebound.core.traced
 import com.mowtiie.spinebound.data.readium.ReaderSession
 import com.mowtiie.spinebound.data.readium.ReaderSessionStore
 import com.mowtiie.spinebound.domain.model.HighlightStyle
@@ -99,6 +101,7 @@ class ReaderHostFragment : Fragment() {
         }
     private var isPageDrawn = false
     private var drawnJob: Job? = null
+    private var navigatorTrace: Int? = null
     private var sessionId: String? = null
     private var appearance = ReaderAppearance()
 
@@ -296,6 +299,8 @@ class ReaderHostFragment : Fragment() {
         if (!isShown || view == null || childFragmentManager.isStateSaved) return
         val session = sessions.get(id) ?: return
         if (navigator == null) {
+            // Until the navigator reports where it is.
+            navigatorTrace = Traces.begin(Traces.NAVIGATOR)
             childFragmentManager.fragmentFactory = factory(session)
             childFragmentManager.commitNow {
                 add(R.id.reader_navigator_container, EpubNavigatorFragment::class.java, Bundle(), NAVIGATOR_TAG)
@@ -340,6 +345,8 @@ class ReaderHostFragment : Fragment() {
         positionJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 current.currentLocator.collect { locator ->
+                    navigatorTrace?.let { Traces.end(Traces.NAVIGATOR, it) }
+                    navigatorTrace = null
                     callbacks?.onPositionChanged(locator, hasUserMoved)
                     report(current)
                     // Fixed-layout books report no pagination; each of their files is one page.
@@ -369,6 +376,7 @@ class ReaderHostFragment : Fragment() {
             return
         }
         setPageDrawn(false)
+        val drawing = Traces.begin(Traces.FIRST_PAGE)
         drawnJob = viewLifecycleOwner.lifecycleScope.launch {
             // Gives up so a page that can never answer does not keep the indicator on for ever.
             withTimeoutOrNull(DRAWN_GIVE_UP_MILLIS) {
@@ -378,6 +386,7 @@ class ReaderHostFragment : Fragment() {
                     delay(DRAWN_POLL_MILLIS)
                 }
             }
+            Traces.end(Traces.FIRST_PAGE, drawing)
             setPageDrawn(true)
         }
     }
@@ -405,26 +414,28 @@ class ReaderHostFragment : Fragment() {
         if (created.overflow.value.readingProgression == ReadingProgression.RTL || isVerticalText(created)) return
         settleJob?.cancel()
         settleJob = viewLifecycleOwner.lifecycleScope.launch {
-            var matches = 0
-            repeat(SETTLE_CHECKS) {
-                delay(SETTLE_INTERVAL_MILLIS)
-                if (hasUserMoved) return@launch
-                if (matches >= SETTLE_MATCHES) {
-                    // A reflow can leave the position as it was, so nothing else would report the new page.
-                    report(created)
-                    return@launch
-                }
-                // Until a jump to another file arrives, the measurements are of the file being left.
-                if (created.currentLocator.value.href != target.href) return@repeat
-                val metrics = measure(created) ?: return@repeat
-                if (metrics.shows(progression)) {
-                    matches++
-                } else {
-                    // The reader may have turned the page while the answer was on its way.
+            traced(Traces.SETTLE) {
+                var matches = 0
+                repeat(SETTLE_CHECKS) {
+                    delay(SETTLE_INTERVAL_MILLIS)
                     if (hasUserMoved) return@launch
-                    matches = 0
-                    val wanted = target.locations.copy(progression = metrics.request(progression))
-                    created.go(target.copy(locations = wanted), false)
+                    if (matches >= SETTLE_MATCHES) {
+                        // A reflow can leave the position as it was, so nothing else would report the new page.
+                        report(created)
+                        return@launch
+                    }
+                    // Until a jump to another file arrives, the measurements are of the file being left.
+                    if (created.currentLocator.value.href != target.href) return@repeat
+                    val metrics = measure(created) ?: return@repeat
+                    if (metrics.shows(progression)) {
+                        matches++
+                    } else {
+                        // The reader may have turned the page while the answer was on its way.
+                        if (hasUserMoved) return@launch
+                        matches = 0
+                        val wanted = target.locations.copy(progression = metrics.request(progression))
+                        created.go(target.copy(locations = wanted), false)
+                    }
                 }
             }
         }

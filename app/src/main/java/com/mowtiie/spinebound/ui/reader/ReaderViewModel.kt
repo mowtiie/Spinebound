@@ -379,7 +379,7 @@ class ReaderViewModel @Inject constructor(
             val added = highlightRepository.add(bookId, locator, text.trim(), state.value.highlightColor)
             state.update {
                 when {
-                    withNote -> it.copy(openHighlightId = added.id)
+                    withNote -> it.copy(openHighlightId = added.id, focusesHighlightNote = true)
 
                     // Already marked: nothing was added, so there is nothing to take back.
                     !added.isNew -> it
@@ -400,9 +400,11 @@ class ReaderViewModel @Inject constructor(
         state.update { it.copy(isContentsOpen = false) }
     }
 
-    fun onHighlightTapped(id: Long) = state.update { it.copy(openHighlightId = id) }
+    fun onHighlightTapped(id: Long) = state.update { it.copy(openHighlightId = id, focusesHighlightNote = false) }
 
-    fun onHighlightSheetDismissed() = state.update { it.copy(openHighlightId = null) }
+    fun onHighlightNoteFocused() = state.update { it.copy(focusesHighlightNote = false) }
+
+    fun onHighlightSheetDismissed() = state.update { it.copy(openHighlightId = null, focusesHighlightNote = false) }
 
     fun onHighlightColorSelected(id: Long, color: HighlightColor) {
         state.update { it.copy(highlightColor = color) }

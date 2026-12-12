@@ -92,7 +92,10 @@
     <string name="reader_highlight_sheet_title">Highlight</string>
     <string name="reader_highlight_note_label">Note</string>
     <string name="reader_highlight_done">Done</string>
-    <string name="reader_highlight_delete">Delete</string>
+    <string name="reader_highlight_delete">Delete highlight</string>
+    <string name="reader_highlight_color_heading">Color</string>
+    <string name="reader_highlight_note_hint">Add a note…</string>
+    <string name="reader_highlight_note_clear">Clear note</string>
     <string name="reader_highlight_delete_named">Delete highlight: %1$s</string>
     <string name="reader_highlight_color">%1$s highlight</string>
     <string name="highlight_color_yellow">Yellow</string>

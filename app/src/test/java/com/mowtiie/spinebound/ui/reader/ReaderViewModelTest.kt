@@ -866,6 +866,21 @@ class ReaderViewModelTest {
 
         assertEquals(state.highlights.single().id, state.openHighlightId)
         assertNull(state.highlightNotice)
+        assertTrue(state.focusesHighlightNote)
+
+        viewModel.onHighlightNoteFocused()
+        assertFalse(state(viewModel).focusesHighlightNote)
+    }
+
+    @Test
+    fun `tapping a highlight opens its sheet without the keyboard`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onHighlightRequested(testLocator("c0.xhtml", 0.3), "Some words", withNote = true)
+        viewModel.onHighlightSheetDismissed()
+
+        viewModel.onHighlightTapped(state(viewModel).highlights.single().id)
+
+        assertFalse(state(viewModel).focusesHighlightNote)
     }
 
     @Test

@@ -43,6 +43,7 @@ data class ReaderActions(
     val onHighlightNoteChange: (Long, String) -> Unit = { _, _ -> },
     val onHighlightDelete: (Highlight) -> Unit = {},
     val onHighlightSheetDismiss: () -> Unit = {},
+    val onHighlightNoteFocus: () -> Unit = {},
     val onHighlightNoticeUndo: () -> Unit = {},
     val onHighlightNoticeDismiss: () -> Unit = {},
     val onRemovalNoticeDismiss: () -> Unit = {},

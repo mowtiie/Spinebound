@@ -59,6 +59,8 @@ data class ReaderUiState(
     val highlights: List<Highlight> = emptyList(),
     // The highlight whose sheet is open.
     val openHighlightId: Long? = null,
+    // Opened to write a note, so the note field takes the keyboard. Cleared once it has.
+    val focusesHighlightNote: Boolean = false,
     // The color a new highlight gets: the one last chosen.
     val highlightColor: HighlightColor = HighlightColor.YELLOW,
     val highlightNotice: HighlightNotice? = null,

@@ -148,6 +148,7 @@ fun ReaderRoute(
             onHighlightNoteChange = viewModel::onHighlightNoteChanged,
             onHighlightDelete = viewModel::onHighlightDeleted,
             onHighlightSheetDismiss = viewModel::onHighlightSheetDismissed,
+            onHighlightNoteFocus = viewModel::onHighlightNoteFocused,
             onHighlightNoticeUndo = viewModel::onHighlightNoticeUndone,
             onHighlightNoticeDismiss = viewModel::onHighlightNoticeDismissed,
             onRemovalNoticeDismiss = viewModel::onRemovalNoticeDismissed,

@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A note icon in the margin beside highlights that have a note.
 - Export a book's highlights and notes as Markdown, to share or save.
 - Highlights of repeated sentences are drawn where you selected them.
+- Books open faster: big books in half the time, and the book you just left in a fraction of it.
 - Remove a book from its details while reading it.
 - Smoother page changes from the drawer: the drawer closes, then the old screen fades out and the new one fades in.
 - Search the history by title or author.

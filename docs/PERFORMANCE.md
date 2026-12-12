@@ -48,7 +48,49 @@ change while the drawer is still sliding away stacked the screen's first composi
 worst variant), and waiting for the drawer to close puts it back at the old level while removing the 700 ms of two
 screens being drawn at once.
 
-## What was changed
+## Opening a book
+
+Time from asking for a book until its first page is on screen, in milliseconds, median of 5 runs on the phone above.
+The books are written by `baselineprofile/make_open_books.py`: **small** (6 short chapters), **novel** (40 chapters),
+**big** (300 chapters and 12 pictures, 10 MB) and **long chapter** (one 900 KB file). **Cold** is the first book of a
+fresh process; **reopen** is the book that was just left.
+
+| Book | Cold before | Cold after | Reopen before | Reopen after |
+|---|---|---|---|---|
+| Small | 610 | 454 | 327 | 242 |
+| Novel | 651 | 468 | 394 | 231 |
+| Big | 1646 | 761 | 1333 | 279 |
+| Long chapter | 1048 | 949 | 847 | 723 |
+
+"Before" is the app with the old baseline profile. Of the "after" figures, the long chapter row and the reopening of
+the small and big books were measured before the profile was regenerated, so they are a little high if anything.
+Differences under about 40 ms are within the spread between runs.
+
+Where the time went on the big book, cold, before: checking for a very long chapter 658, first page 472, counting
+positions 215, opening the EPUB 162, rewriting pages 138 (inside other stages), contents 80.
+
+What was changed:
+
+- **Pages were set up twice.** Readium 3.4.0 runs the callback that sets a publication up twice per opening, so
+  every page got the night-mode picture fix added twice.
+- **The long-chapter check read every chapter.** A page that is altered as it is read only knows its size after all of
+  it has been read, so asking for sizes rewrote every file in the book. Sizes are now asked of the files as stored,
+  which is read from the archive's index (658 to about 8 ms on the big book).
+- **Positions are counted while the contents are read.**
+- **The book just left stays open for a minute**, with what was worked out about it, unless another book is opened or
+  memory runs short. Reopening skips the EPUB and everything read from it.
+- **The web engine is loaded while the library is idle**, instead of as part of the first book (first page about 400
+  to 310 ms on a cold open).
+- **The baseline profile covers opening and reading a book**, about a tenth off small and normal books.
+
+Looked at and left alone:
+
+- **Opening at a saved place** is no slower to the first page. The check that the right page is shown goes on for 1.3
+  to 1.8 seconds afterwards; the page is visible and usable meanwhile.
+- **Opening the EPUB** (100 to 165 ms) is inside Readium.
+- **A very long chapter** spends its time being laid out by the web engine.
+
+## What was changed (library and navigation)
 
 - Sorting, filtering, searching and grouping for Library, Bookmarks and History run off the main thread
   (`flowOn(Default)`), so a large library cannot stall a frame.
@@ -64,8 +106,7 @@ screens being drawn at once.
   of the size at no visible loss.
 - **Rescan on return to the app.** A folder scan runs in WorkManager, off the main thread, each time the app comes
   back to the foreground. Throttling it would delay new files showing up, so it stays until it shows in a trace.
-- **Opening a book** (positions, contents, long-chapter check) and the **drawer** itself: no measurement points to a
-  cost worth a change yet. Opening a book is not benchmarked.
+- The **drawer** itself: no measurement points to a cost worth a change yet.
 
 ## Running it
 
@@ -77,5 +118,8 @@ Everything runs on a physical device or an emulator you pick, never by accident 
 2. Install `:baselineprofile:assembleBenchmarkRelease` and run the `Benchmarks` class with
    `adb -s <device> shell am instrument -w -e class com.mowtiie.spinebound.baselineprofile.Benchmarks -e targetAppId com.mowtiie.spinebound com.mowtiie.spinebound.baselineprofile/androidx.test.runner.AndroidJUnitRunner`.
    A whole class takes longer than ten minutes, so run it test by test.
-3. To regenerate the profile: `ANDROID_SERIAL=<device> ./gradlew :app:generateReleaseBaselineProfile`. Gradle
+3. For the open-book benchmarks (`OpenBookBenchmarks`, run the same way), first write the test books with
+   `python baselineprofile/make_open_books.py <folder>`, copy them to a folder on the device and add that folder in
+   the app. The stages come from the sections traced in `core/Tracing.kt`.
+4. To regenerate the profile (with those books in the library, so that reading is covered): `ANDROID_SERIAL=<device> ./gradlew :app:generateReleaseBaselineProfile`. Gradle
    uninstalls the app from that device afterwards, so the library has to be added again.

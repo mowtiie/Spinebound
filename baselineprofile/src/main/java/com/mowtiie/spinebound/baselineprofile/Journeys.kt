@@ -46,3 +46,10 @@ fun MacrobenchmarkScope.visitEveryDestination() {
     openDrawerAndGoTo("Library")
     waitForLibrary()
 }
+
+// Taps the book with this title, then waits long enough for its first page and the settling after it.
+fun MacrobenchmarkScope.openBook(title: String, waitMillis: Long) {
+    device.wait(Until.hasObject(By.text(title)), WAIT_MILLIS)
+    device.findObject(By.text(title))?.click()
+    Thread.sleep(waitMillis)
+}

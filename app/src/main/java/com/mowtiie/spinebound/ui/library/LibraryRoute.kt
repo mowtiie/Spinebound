@@ -11,7 +11,8 @@ import com.mowtiie.spinebound.ui.components.rememberTouchExploration
 
 @Composable
 fun LibraryRoute(
-    onBookClick: (Long) -> Unit,
+    onReadClick: (Long) -> Unit,
+    onDetailsClick: (Long) -> Unit,
     onMenuClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     // Books open next to the library rather than over it.
@@ -29,7 +30,17 @@ fun LibraryRoute(
     LibraryScreen(
         uiState = uiState,
         actions = LibraryActions(
-            onBookClick = onBookClick,
+            onBookClick = { id ->
+                // A missing file cannot be read; its details say how to find it.
+                val book = (uiState.books + uiState.searchResults).firstOrNull { it.id == id }
+                if (book?.isMissing == true) onDetailsClick(id) else onReadClick(id)
+            },
+            onSelectedDetailsClick = {
+                uiState.selectedIds.singleOrNull()?.let {
+                    viewModel.onSelectionCleared()
+                    onDetailsClick(it)
+                }
+            },
             onAddFilesClick = { filePicker.launch(arrayOf("application/epub+zip")) },
             onAddFolderClick = { folderPicker.launch(null) },
             onSortSelected = viewModel::onSortSelected,

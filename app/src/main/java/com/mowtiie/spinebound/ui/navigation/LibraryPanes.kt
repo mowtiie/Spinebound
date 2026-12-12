@@ -59,7 +59,8 @@ fun LibraryPanes(
             BackHandler(enabled = hasDetail) { selected = NO_BOOK }
             CompositionLocalProvider(LocalAnimatedVisibilityScope provides coverScope) {
                 LibraryRoute(
-                    onBookClick = { if (isWide) selected = it else onOpenDetails(it) },
+                    onReadClick = onRead,
+                    onDetailsClick = { if (isWide) selected = it else onOpenDetails(it) },
                     onMenuClick = onMenuClick,
                     opensBeside = isWide
                 )

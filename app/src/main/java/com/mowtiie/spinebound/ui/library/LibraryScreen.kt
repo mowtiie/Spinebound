@@ -208,6 +208,7 @@ fun LibraryScreen(
                         actions = actions,
                         isFavorite = uiState.isSelectionFavorite,
                         isAllSelected = uiState.isAllSelected,
+                        hasOneSelected = uiState.selectedIds.size == 1,
                         onRateClick = { isRatingOpen = true },
                         onStatusClick = { isStatusOpen = true },
                         // Out of the way of a message, such as the one offering Undo.
@@ -417,6 +418,7 @@ private fun SelectionToolbar(
     actions: LibraryActions,
     isFavorite: Boolean,
     isAllSelected: Boolean,
+    hasOneSelected: Boolean,
     onRateClick: () -> Unit,
     onStatusClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -438,6 +440,14 @@ private fun SelectionToolbar(
             label = stringResource(if (isFavorite) R.string.library_unfavorite else R.string.library_favorite),
             onClick = actions.onFavoriteSelectedToggled
         )
+        // Tapping a book reads it, so its details are asked for here.
+        if (hasOneSelected) {
+            TooltipIconButton(
+                R.drawable.ic_info,
+                stringResource(R.string.library_book_details),
+                onClick = actions.onSelectedDetailsClick
+            )
+        }
         Box {
             TooltipIconButton(
                 R.drawable.ic_more_vert,

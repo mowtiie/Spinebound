@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Select books to set their reading status (Auto, Not started, Reading, Finished; Auto follows how far each is read), rate them, favorite them or select them all.
 - A navigation drawer: Library, Bookmarks, History and Settings. Bookmarks lists your books with their bookmark counts, then each book's bookmarks, with sorting and search, and opens the book at that page; History lists what you read, by day.
 - A search field in the reader's Chapters and Bookmarks sheet.
+- Search the history by title or author.
+- Tapping a book opens it to read; its details are one tap away from the selection toolbar.
 - Tooltips that name icon buttons on long press.
 - Two more ways to see your library: a covers-only grid (three columns on a phone) and a detailed list.
 - Tap a book's cover on its details page to view it full screen, with pinch and double-tap zoom.

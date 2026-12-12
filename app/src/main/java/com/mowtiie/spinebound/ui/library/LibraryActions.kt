@@ -8,7 +8,10 @@ import com.mowtiie.spinebound.domain.model.SearchField
 
 // The screen's events, grouped so previews can omit them.
 data class LibraryActions(
+    // Reads the book, or opens the details of one whose file is missing.
     val onBookClick: (Long) -> Unit = {},
+    // Opens the details of the one book that is selected.
+    val onSelectedDetailsClick: () -> Unit = {},
     val onAddFilesClick: () -> Unit = {},
     val onAddFolderClick: () -> Unit = {},
     val onSortSelected: (BookSort) -> Unit = {},

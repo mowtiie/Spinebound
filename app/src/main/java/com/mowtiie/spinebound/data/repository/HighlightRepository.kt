@@ -51,13 +51,17 @@ class DefaultHighlightRepository @Inject constructor(private val highlightDao: H
     override fun observeAll(): Flow<List<Highlight>> =
         highlightDao.observeAll().map { entities -> entities.mapNotNull { it.toHighlight() } }
 
-    override suspend fun add(bookId: Long, locator: Locator, text: String, color: HighlightColor, note: String?): Long {
+    override suspend fun add(
+        bookId: Long,
+        locator: Locator,
+        text: String,
+        color: HighlightColor,
+        note: String?
+    ): AddedHighlight {
         val json = checkNotNull(converters.locatorToJson(locator))
         // Selecting the same words again must not stack a second mark on them.
-        highlightDao.getAll()
-            .firstOrNull { it.bookId == bookId && it.locatorJson == json }
-            ?.let { return it.id }
-        return highlightDao.insert(
+        highlightDao.findByLocator(bookId, json)?.let { return AddedHighlight(it.id, isNew = false) }
+        val id = highlightDao.insert(
             HighlightEntity(
                 bookId = bookId,
                 locatorJson = json,

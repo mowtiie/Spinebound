@@ -73,6 +73,13 @@
     <string name="bookmarks_no_match_filters">Nothing matches these filters</string>
     <string name="bookmarks_clear_filters">Clear filters</string>
     <string name="bookmarks_clear_search">Clear search</string>
+    <string name="bookmarks_export_notes">Export notes</string>
+    <string name="bookmarks_save_markdown">Save as Markdown</string>
+    <string name="bookmarks_notes_file">%1$s notes.md</string>
+    <string name="bookmarks_notes_bookmark">Bookmark</string>
+    <string name="bookmarks_notes_underlined">underlined</string>
+    <string name="bookmarks_notes_saved">Notes saved</string>
+    <string name="bookmarks_notes_save_failed">The notes could not be saved</string>
     <string name="bookmarks_sort">Sort</string>
     <string name="bookmarks_sort_books">Sort books</string>
     <string name="bookmarks_sort_bookmarks">Sort bookmarks</string>

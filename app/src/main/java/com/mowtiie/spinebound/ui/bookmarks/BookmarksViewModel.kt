@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.spinebound.core.DefaultDispatcher
 import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
+import com.mowtiie.spinebound.data.backup.BackupFiles
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.BookmarkRepository
 import com.mowtiie.spinebound.data.repository.HighlightRepository
@@ -30,9 +31,11 @@ class BookmarksViewModel @Inject constructor(
     private val bookRepository: BookRepository,
     private val bookmarkRepository: BookmarkRepository,
     private val highlightRepository: HighlightRepository,
+    private val files: BackupFiles,
     @param:DefaultDispatcher private val dispatcher: CoroutineDispatcher
 ) : ViewModel() {
     private val removed = MutableStateFlow(RemovedMarks())
+    private val notesSaved = MutableStateFlow<Boolean?>(null)
 
     // What the reader chose to see, kept with the screen's saved state.
     private data class View(
@@ -63,8 +66,9 @@ class BookmarksViewModel @Inject constructor(
         bookRepository.observeBooks(),
         combine(bookmarkRepository.observeAll(), highlightRepository.observeAll()) { b, h -> b to h },
         removed,
-        view
-    ) { books, (bookmarks, highlights), removed, view ->
+        view,
+        notesSaved
+    ) { books, (bookmarks, highlights), removed, view, saved ->
         val bookmarksByBook = bookmarks.groupBy { it.bookId }
         val highlightsByBook = highlights.groupBy { it.bookId }
         val all = books
@@ -85,7 +89,8 @@ class BookmarksViewModel @Inject constructor(
             bookSort = view.bookSort,
             bookmarkSort = view.bookmarkSort,
             filters = view.filters,
-            removed = removed
+            removed = removed,
+            areNotesSaved = saved
         )
     }.flowOn(
         dispatcher
@@ -118,6 +123,14 @@ class BookmarksViewModel @Inject constructor(
 
     fun onFiltersCleared() {
         savedState[KEY_FILTERS] = ""
+    }
+
+    fun onSaveNotes(uri: String, notes: String) {
+        viewModelScope.launch { notesSaved.value = files.write(uri, notes) }
+    }
+
+    fun onNotesNoticeShown() {
+        notesSaved.value = null
     }
 
     fun onDelete(bookmark: Bookmark) {

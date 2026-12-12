@@ -1,10 +1,23 @@
 package com.mowtiie.spinebound.ui.bookmarks
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.NotesLabels
+import com.mowtiie.spinebound.domain.model.notesFileName
+import com.mowtiie.spinebound.domain.model.notesMarkdown
+import com.mowtiie.spinebound.ui.reader.label
+import com.mowtiie.spinebound.ui.reader.share
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun BookmarksRoute(
@@ -16,6 +29,19 @@ fun BookmarksRoute(
     viewModel: BookmarksViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val labels = notesLabels()
+    val fileNamePattern = stringResource(R.string.bookmarks_notes_file)
+    // Built when it is needed, from what the page shows then.
+    val notes = {
+        uiState.selectedBook?.let { book ->
+            notesMarkdown(book.title, book.author, uiState.exportedBookmarks, uiState.selectedHighlights, labels)
+        }
+    }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(NOTES_TYPE)) { uri ->
+        val text = notes()
+        if (uri != null && text != null) viewModel.onSaveNotes(uri.toString(), text)
+    }
     BookmarksScreen(
         uiState = uiState,
         actions = BookmarksActions(
@@ -33,8 +59,28 @@ fun BookmarksRoute(
             onDelete = viewModel::onDelete,
             onDeleteHighlight = viewModel::onDeleteHighlight,
             onUndo = viewModel::onUndo,
-            onUndoExpired = viewModel::onUndoExpired
+            onUndoExpired = viewModel::onUndoExpired,
+            onShareNotes = { notes()?.let { share(context, it) } },
+            onSaveNotes = {
+                uiState.selectedBook?.let { saver.launch(notesFileName(it.title, fileNamePattern)) }
+            },
+            onNotesNoticeShown = viewModel::onNotesNoticeShown
         ),
         modifier = modifier
+    )
+}
+
+private const val NOTES_TYPE = "text/markdown"
+
+@Composable
+private fun notesLabels(): NotesLabels {
+    val colors = HighlightColor.entries.associateWith { stringResource(it.label()) }
+    val underlined = stringResource(R.string.bookmarks_notes_underlined)
+    val bookmark = stringResource(R.string.bookmarks_notes_bookmark)
+    return NotesLabels(
+        colorName = { colors.getValue(it) },
+        underlined = underlined,
+        bookmark = bookmark,
+        date = { DateFormat.getDateInstance().format(Date(it)) }
     )
 }

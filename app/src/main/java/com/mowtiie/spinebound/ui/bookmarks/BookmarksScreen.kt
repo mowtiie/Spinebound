@@ -95,6 +95,7 @@ fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifi
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     UndoSnackbar(uiState.removed, snackbarHostState, actions)
+    NotesSavedSnackbar(uiState.areNotesSaved, snackbarHostState, actions.onNotesNoticeShown)
     // Derived, so that scrolling recomposes only when the chips' color has to change.
     val isScrolled by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.overlappedFraction > 0.01f } }
     BackHandler(enabled = isBookPage, onBack = actions.onBackToBooks)
@@ -151,6 +152,8 @@ fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifi
                             uiState = uiState,
                             actions = actions
                         )
+                        // Only for a book that is open.
+                        if (selected != null) NotesMenu(uiState.hasNotesToExport, actions)
                     }
                 },
                 scrollBehavior = scrollBehavior
@@ -253,6 +256,51 @@ private fun SortMenu(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NotesMenu(isExportable: Boolean, actions: BookmarksActions) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        TooltipIconButton(
+            R.drawable.ic_more_vert,
+            stringResource(R.string.library_more),
+            onClick = { isOpen = true }
+        )
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            MenuHeading(R.string.bookmarks_export_notes)
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.reader_highlight_share)) },
+                onClick = {
+                    isOpen = false
+                    actions.onShareNotes()
+                },
+                enabled = isExportable,
+                leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.bookmarks_save_markdown)) },
+                onClick = {
+                    isOpen = false
+                    actions.onSaveNotes()
+                },
+                enabled = isExportable,
+                leadingIcon = { Icon(painterResource(R.drawable.ic_draft_filled), contentDescription = null) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotesSavedSnackbar(isSaved: Boolean?, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val resources = LocalResources.current
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(isSaved) {
+        if (isSaved == null) return@LaunchedEffect
+        val message = if (isSaved) R.string.bookmarks_notes_saved else R.string.bookmarks_notes_save_failed
+        hostState.showSnackbar(resources.getString(message))
+        currentOnShown()
     }
 }
 

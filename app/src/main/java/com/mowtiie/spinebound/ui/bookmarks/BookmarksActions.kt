@@ -21,5 +21,8 @@ data class BookmarksActions(
     val onDelete: (Bookmark) -> Unit = {},
     val onDeleteHighlight: (Highlight) -> Unit = {},
     val onUndo: (RemovedMarks) -> Unit = {},
-    val onUndoExpired: (RemovedMarks) -> Unit = {}
+    val onUndoExpired: (RemovedMarks) -> Unit = {},
+    val onShareNotes: () -> Unit = {},
+    val onSaveNotes: () -> Unit = {},
+    val onNotesNoticeShown: () -> Unit = {}
 )

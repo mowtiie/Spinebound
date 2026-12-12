@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.bookmarks
 
 import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.spinebound.MainDispatcherRule
+import com.mowtiie.spinebound.data.backup.BackupFiles
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.fake.FakeBookRepository
@@ -33,6 +34,15 @@ class BookmarksViewModelTest {
     private val bookmarks = FakeBookmarkRepository()
     private val highlights = FakeHighlightRepository()
     private val savedState = SavedStateHandle()
+    private val saved = mutableMapOf<String, String>()
+    private val files = object : BackupFiles {
+        override suspend fun write(uri: String, text: String): Boolean {
+            saved[uri] = text
+            return true
+        }
+
+        override suspend fun read(uri: String): String? = saved[uri]
+    }
 
     private val emma = testBook(id = 1, title = "Emma", author = "Jane Austen")
     private val dracula = testBook(id = 2, title = "Dracula", author = "Bram Stoker")
@@ -57,7 +67,7 @@ class BookmarksViewModelTest {
 
     private suspend fun TestScope.loadedViewModel(vararg all: Bookmark): BookmarksViewModel {
         bookmarks.bookmarks.value = all.toList()
-        val viewModel = BookmarksViewModel(savedState, books, bookmarks, highlights, Dispatchers.Unconfined)
+        val viewModel = BookmarksViewModel(savedState, books, bookmarks, highlights, files, Dispatchers.Unconfined)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         books.emit(listOf(emma, dracula))
         return viewModel
@@ -65,7 +75,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `is empty before any bookmark, and not while loading`() = runTest {
-        val viewModel = BookmarksViewModel(savedState, books, bookmarks, highlights, Dispatchers.Unconfined)
+        val viewModel = BookmarksViewModel(savedState, books, bookmarks, highlights, files, Dispatchers.Unconfined)
         assertTrue(viewModel.uiState.value.isLoading)
         assertTrue(!viewModel.uiState.value.isEmpty)
 
@@ -255,6 +265,38 @@ class BookmarksViewModelTest {
         assertEquals(setOf(MarkFilter.NOTES), restored.filters)
         assertTrue(restored.books.isEmpty())
         assertTrue(restored.hasBookmarks)
+    }
+
+    @Test
+    fun `an export holds what the page shows, without bare bookmarks`() = runTest {
+        val viewModel = loadedViewModel(
+            bookmark(1, bookId = 1, progression = 0.1, createdAt = 1),
+            bookmark(2, bookId = 1, progression = 0.2, createdAt = 2, note = "ball")
+        )
+        markPassage(1, 0.3, "Plain passage")
+        markPassage(1, 0.4, "Noted passage", note = "dance")
+        viewModel.onBookSelected(1)
+
+        assertEquals(listOf(2L), viewModel.uiState.value.exportedBookmarks.map { it.id })
+        assertEquals(2, viewModel.uiState.value.selectedHighlights.size)
+
+        viewModel.onFilterToggled(MarkFilter.NOTES)
+        viewModel.onFilterToggled(MarkFilter.HIGHLIGHTS)
+        assertTrue(viewModel.uiState.value.exportedBookmarks.isEmpty())
+        assertEquals(listOf("Noted passage"), viewModel.uiState.value.selectedHighlights.map { it.text })
+        assertTrue(viewModel.uiState.value.hasNotesToExport)
+    }
+
+    @Test
+    fun `saving notes writes them and says so once`() = runTest {
+        val viewModel = loadedViewModel()
+
+        viewModel.onSaveNotes("content://notes", "# Emma")
+
+        assertEquals("# Emma", saved["content://notes"])
+        assertEquals(true, viewModel.uiState.value.areNotesSaved)
+        viewModel.onNotesNoticeShown()
+        assertNull(viewModel.uiState.value.areNotesSaved)
     }
 
     @Test

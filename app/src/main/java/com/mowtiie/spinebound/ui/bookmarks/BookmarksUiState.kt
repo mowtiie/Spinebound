@@ -48,7 +48,13 @@ data class BookmarksUiState(
     val bookmarkSort: BookmarkSort = BookmarkSort.READING_ORDER,
     val filters: Set<MarkFilter> = emptySet(),
     // Just deleted and still undoable.
-    val removed: RemovedMarks = RemovedMarks()
+    val removed: RemovedMarks = RemovedMarks(),
+    // How the last save of notes went, until it has been said.
+    val areNotesSaved: Boolean? = null
 ) {
+    // What an export of the open book holds: what the page shows, leaving out bookmarks with nothing written.
+    val exportedBookmarks: List<Bookmark> get() = selectedBookmarks.filter { it.note != null }
+    val hasNotesToExport: Boolean get() = exportedBookmarks.isNotEmpty() || selectedHighlights.isNotEmpty()
+
     val isEmpty: Boolean get() = !isLoading && !hasBookmarks
 }

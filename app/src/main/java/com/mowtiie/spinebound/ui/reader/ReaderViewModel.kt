@@ -126,6 +126,7 @@ class ReaderViewModel @Inject constructor(
     private fun onBookChanged(book: Book) {
         val previous = knownBook
         knownBook = book
+        state.update { it.copy(bookAuthor = book.author) }
         if (previous == null) return
         // Finishing it again should count again.
         if (previous.isFinished && !book.isFinished) isFinishReported = false

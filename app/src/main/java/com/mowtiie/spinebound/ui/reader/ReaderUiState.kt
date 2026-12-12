@@ -43,6 +43,7 @@ data class ReaderUiState(
     // The match just gone to, which is marked on the page for a moment.
     val highlight: Locator? = null,
     val bookTitle: String = "",
+    val bookAuthor: String? = null,
     val chapterTitle: String? = null,
     val progression: Float = 0f,
     // Where the slider is while it is being dragged.

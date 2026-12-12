@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,16 +27,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -64,7 +66,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
@@ -87,7 +88,8 @@ private const val QUOTE_MAX_LINES = 6
 // the note when the sheet is left.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HighlightSheet(highlight: Highlight, focusesNote: Boolean, actions: ReaderActions) {
+internal fun HighlightSheet(highlight: Highlight, uiState: ReaderUiState, actions: ReaderActions) {
+    val focusesNote = uiState.focusesHighlightNote
     var note by rememberSaveable(highlight.id, stateSaver = TextFieldValue.Saver) {
         // The cursor after what is already written, not before it.
         val written = highlight.note.orEmpty()
@@ -120,6 +122,9 @@ internal fun HighlightSheet(highlight: Highlight, focusesNote: Boolean, actions:
             noteFocus = noteFocus,
             onColorSelect = { actions.onHighlightColorSelect(highlight.id, it) },
             onCopy = { copy(context, highlight.text) },
+            onShare = {
+                share(context, shareText(highlight.text, uiState.bookTitle, uiState.bookAuthor, note.text))
+            },
             // With the note typed so far, so that Undo brings back what was written.
             onDelete = { actions.onHighlightDelete(highlight.copy(note = note.text.trim().ifEmpty { null })) },
             onDone = close
@@ -135,6 +140,7 @@ private fun HighlightSheetContent(
     noteFocus: FocusRequester,
     onColorSelect: (HighlightColor) -> Unit,
     onCopy: () -> Unit,
+    onShare: () -> Unit,
     onDelete: () -> Unit,
     onDone: () -> Unit
 ) {
@@ -145,15 +151,18 @@ private fun HighlightSheetContent(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp)
     ) {
-        Header(highlight, onCopy, onDelete)
+        Header(highlight, onDelete)
         HorizontalDivider()
         Column(
             modifier = Modifier.padding(start = 24.dp, top = 16.dp, end = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            Quote(highlight)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Quote(highlight)
+                PassageActions(onCopy, onShare)
+            }
             Section(R.string.reader_highlight_color_heading) { Swatches(highlight.color, onColorSelect) }
-            Section(R.string.reader_highlight_note_label) { NoteField(note, onNoteChange, noteFocus, onDone) }
+            Section(R.string.reader_highlight_note_label) { NoteField(note, onNoteChange, noteFocus) }
             Button(onClick = onDone, modifier = Modifier.align(Alignment.End)) {
                 Text(stringResource(R.string.reader_highlight_done))
             }
@@ -162,7 +171,7 @@ private fun HighlightSheetContent(
 }
 
 @Composable
-private fun Header(highlight: Highlight, onCopy: () -> Unit, onDelete: () -> Unit) {
+private fun Header(highlight: Highlight, onDelete: () -> Unit) {
     Row(
         modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -180,13 +189,30 @@ private fun Header(highlight: Highlight, onCopy: () -> Unit, onDelete: () -> Uni
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        TooltipIconButton(R.drawable.ic_content_copy, stringResource(R.string.reader_highlight_copy), onCopy)
         TooltipIconButton(
             R.drawable.ic_delete,
             stringResource(R.string.reader_highlight_delete),
             onDelete,
             colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.error)
         )
+    }
+}
+
+// What can be done with the words themselves, kept next to them.
+@Composable
+private fun PassageActions(onCopy: () -> Unit, onShare: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PassageAction(R.drawable.ic_content_copy, R.string.reader_highlight_copy, onCopy)
+        PassageAction(R.drawable.ic_share, R.string.reader_highlight_share, onShare)
+    }
+}
+
+@Composable
+private fun PassageAction(icon: Int, label: Int, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(label))
     }
 }
 
@@ -284,12 +310,7 @@ private fun Swatches(selected: HighlightColor, onSelect: (HighlightColor) -> Uni
 }
 
 @Composable
-private fun NoteField(
-    note: TextFieldValue,
-    onNoteChange: (TextFieldValue) -> Unit,
-    focus: FocusRequester,
-    onDone: () -> Unit
-) {
+private fun NoteField(note: TextFieldValue, onNoteChange: (TextFieldValue) -> Unit, focus: FocusRequester) {
     OutlinedTextField(
         value = note,
         onValueChange = onNoteChange,
@@ -297,7 +318,6 @@ private fun NoteField(
             .fillMaxWidth()
             .focusRequester(focus),
         placeholder = { Text(stringResource(R.string.reader_highlight_note_hint)) },
-        leadingIcon = { Icon(painterResource(R.drawable.ic_edit_note), contentDescription = null) },
         trailingIcon = if (note.text.isEmpty()) {
             null
         } else {
@@ -309,12 +329,9 @@ private fun NoteField(
                 )
             }
         },
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Sentences,
-            imeAction = ImeAction.Done
-        ),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        minLines = 3,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        // One line until there is more to show.
+        minLines = 1,
         maxLines = 6
     )
 }
@@ -350,6 +367,7 @@ private fun SheetPreview(note: String?) {
                 noteFocus = remember { FocusRequester() },
                 onColorSelect = {},
                 onCopy = {},
+                onShare = {},
                 onDelete = {},
                 onDone = {}
             )

@@ -226,7 +226,7 @@ private fun Reading(
             ContentsSheet(uiState, actions, useSidePanel)
             uiState.openHighlightId
                 ?.let { id -> uiState.highlights.firstOrNull { it.id == id } }
-                ?.let { HighlightSheet(it, uiState.focusesHighlightNote, actions) }
+                ?.let { HighlightSheet(it, uiState, actions) }
             if (uiState.isBookmarkNoteOpen) {
                 BookmarkNoteDialog(
                     actions.onBookmarkNoteSave,

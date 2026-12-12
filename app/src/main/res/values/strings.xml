@@ -91,6 +91,7 @@
     <string name="reader_highlight">Highlight</string>
     <string name="reader_highlight_note">Note</string>
     <string name="reader_highlight_copy">Copy</string>
+    <string name="reader_highlight_share">Share</string>
     <string name="reader_highlight_added">Highlight added</string>
     <string name="reader_highlight_removed">Highlight removed</string>
     <string name="reader_highlight_sheet_title">Highlight</string>

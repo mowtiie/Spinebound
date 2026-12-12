@@ -3,8 +3,10 @@ package com.mowtiie.spinebound.ui.bookmarks
 import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeBookmarkRepository
+import com.mowtiie.spinebound.fake.FakeHighlightRepository
 import com.mowtiie.spinebound.fake.testBook
 import com.mowtiie.spinebound.fake.testLocator
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +31,7 @@ class BookmarksViewModelTest {
 
     private val books = FakeBookRepository()
     private val bookmarks = FakeBookmarkRepository()
+    private val highlights = FakeHighlightRepository()
     private val savedState = SavedStateHandle()
 
     private val emma = testBook(id = 1, title = "Emma", author = "Jane Austen")
@@ -54,7 +57,7 @@ class BookmarksViewModelTest {
 
     private suspend fun TestScope.loadedViewModel(vararg all: Bookmark): BookmarksViewModel {
         bookmarks.bookmarks.value = all.toList()
-        val viewModel = BookmarksViewModel(savedState, books, bookmarks, Dispatchers.Unconfined)
+        val viewModel = BookmarksViewModel(savedState, books, bookmarks, highlights, Dispatchers.Unconfined)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         books.emit(listOf(emma, dracula))
         return viewModel
@@ -62,7 +65,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `is empty before any bookmark, and not while loading`() = runTest {
-        val viewModel = BookmarksViewModel(savedState, books, bookmarks, Dispatchers.Unconfined)
+        val viewModel = BookmarksViewModel(savedState, books, bookmarks, highlights, Dispatchers.Unconfined)
         assertTrue(viewModel.uiState.value.isLoading)
         assertTrue(!viewModel.uiState.value.isEmpty)
 
@@ -196,8 +199,59 @@ class BookmarksViewModelTest {
         assertNull(viewModel.uiState.value.selectedBook)
         assertEquals(listOf(dracula), viewModel.uiState.value.books.map { it.book })
 
-        viewModel.onUndo(listOf(only))
+        viewModel.onUndo(RemovedMarks(bookmarks = listOf(only)))
         assertEquals(emma, viewModel.uiState.value.selectedBook)
+    }
+
+    private suspend fun markPassage(bookId: Long, progression: Double, text: String, note: String? = null) =
+        highlights.add(bookId, testLocator(progression = progression), text, HighlightColor.GREEN, note)
+
+    @Test
+    fun `a book with only highlights is listed, with both counts, and its page shows both`() = runTest {
+        val viewModel = loadedViewModel(bookmark(1, bookId = 1, progression = 0.8, createdAt = 10))
+        markPassage(1, 0.2, "A passage")
+        markPassage(2, 0.5, "Another")
+
+        val state = viewModel.uiState.value
+        assertEquals(setOf(emma, dracula), state.books.map { it.book }.toSet())
+        val emmaGroup = state.books.first { it.book == emma }
+        assertEquals(1, emmaGroup.total)
+        assertEquals(1, emmaGroup.totalHighlights)
+
+        viewModel.onBookSelected(1)
+        assertEquals(listOf("A passage"), viewModel.uiState.value.selectedHighlights.map { it.text })
+        assertEquals(1, viewModel.uiState.value.selectedBookmarks.size)
+    }
+
+    @Test
+    fun `search finds highlights by their words and notes, and a book is listed for them`() = runTest {
+        val viewModel = loadedViewModel()
+        markPassage(1, 0.2, "The ball was grand", note = "dance")
+        markPassage(2, 0.5, "Other words")
+
+        viewModel.onQueryChanged("dance")
+        val found = viewModel.uiState.value.books.single()
+        assertEquals(emma, found.book)
+        assertEquals(1, found.highlights.size)
+
+        viewModel.onQueryChanged("nothing like this")
+        assertTrue(viewModel.uiState.value.books.isEmpty())
+        assertTrue(viewModel.uiState.value.hasBookmarks)
+    }
+
+    @Test
+    fun `a deleted highlight can be undone`() = runTest {
+        val viewModel = loadedViewModel()
+        markPassage(1, 0.2, "A passage")
+        val highlight = highlights.highlights.value.single()
+
+        viewModel.onDeleteHighlight(highlight)
+        assertTrue(viewModel.uiState.value.isEmpty)
+        assertEquals(1, viewModel.uiState.value.removed.count)
+
+        viewModel.onUndo(viewModel.uiState.value.removed)
+        assertEquals(0, viewModel.uiState.value.removed.count)
+        assertEquals(1, viewModel.uiState.value.books.size)
     }
 
     @Test
@@ -206,16 +260,16 @@ class BookmarksViewModelTest {
         val viewModel = loadedViewModel(first)
 
         viewModel.onDelete(first)
-        assertEquals(listOf(first), viewModel.uiState.value.removed)
+        assertEquals(listOf(first), viewModel.uiState.value.removed.bookmarks)
         assertTrue(viewModel.uiState.value.isEmpty)
 
-        viewModel.onUndo(listOf(first))
-        assertTrue(viewModel.uiState.value.removed.isEmpty())
+        viewModel.onUndo(RemovedMarks(bookmarks = listOf(first)))
+        assertEquals(0, viewModel.uiState.value.removed.count)
         assertEquals(1, viewModel.uiState.value.books.size)
 
         viewModel.onDelete(first)
-        viewModel.onUndoExpired(listOf(first))
-        assertTrue(viewModel.uiState.value.removed.isEmpty())
+        viewModel.onUndoExpired(RemovedMarks(bookmarks = listOf(first)))
+        assertEquals(0, viewModel.uiState.value.removed.count)
         assertTrue(viewModel.uiState.value.isEmpty)
     }
 }

@@ -7,7 +7,9 @@ import com.mowtiie.spinebound.core.DefaultDispatcher
 import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.BookmarkRepository
+import com.mowtiie.spinebound.data.repository.HighlightRepository
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.Highlight
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val NO_BOOK = -1L
@@ -26,9 +29,10 @@ class BookmarksViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val bookRepository: BookRepository,
     private val bookmarkRepository: BookmarkRepository,
+    private val highlightRepository: HighlightRepository,
     @param:DefaultDispatcher private val dispatcher: CoroutineDispatcher
 ) : ViewModel() {
-    private val removed = MutableStateFlow(emptyList<Bookmark>())
+    private val removed = MutableStateFlow(RemovedMarks())
 
     // What the reader chose to see, kept with the screen's saved state.
     private data class View(
@@ -54,14 +58,17 @@ class BookmarksViewModel @Inject constructor(
 
     val uiState: StateFlow<BookmarksUiState> = combine(
         bookRepository.observeBooks(),
-        bookmarkRepository.observeAll(),
+        combine(bookmarkRepository.observeAll(), highlightRepository.observeAll()) { b, h -> b to h },
         removed,
         view
-    ) { books, bookmarks, removed, view ->
-        val byBook = bookmarks.groupBy { it.bookId }
+    ) { books, (bookmarks, highlights), removed, view ->
+        val bookmarksByBook = bookmarks.groupBy { it.bookId }
+        val highlightsByBook = highlights.groupBy { it.bookId }
         val all = books
-            .filter { it.id in byBook }
-            .map { book -> BookBookmarks(book, byBook.getValue(book.id)) }
+            .filter { it.id in bookmarksByBook || it.id in highlightsByBook }
+            .map { book ->
+                BookBookmarks(book, bookmarksByBook[book.id].orEmpty(), highlightsByBook[book.id].orEmpty())
+            }
         val selected = all.firstOrNull { it.book.id == view.selectedId }
         BookmarksUiState(
             isLoading = false,
@@ -69,6 +76,8 @@ class BookmarksViewModel @Inject constructor(
             hasBookmarks = all.isNotEmpty(),
             selectedBook = selected?.book,
             selectedBookmarks = selected?.narrowedTo(view.query)?.bookmarks.orEmpty().sortedBy(view.bookmarkSort),
+            selectedHighlights = selected?.narrowedTo(view.query)?.highlights.orEmpty()
+                .highlightsSortedBy(view.bookmarkSort),
             query = view.query,
             bookSort = view.bookSort,
             bookmarkSort = view.bookmarkSort,
@@ -100,17 +109,29 @@ class BookmarksViewModel @Inject constructor(
 
     fun onDelete(bookmark: Bookmark) {
         // Several quick deletions can all be undone together.
-        removed.value += bookmark
+        removed.update { it.copy(bookmarks = it.bookmarks + bookmark) }
         viewModelScope.launch { bookmarkRepository.delete(listOf(bookmark)) }
     }
 
-    fun onUndo(bookmarks: List<Bookmark>) {
-        removed.value -= bookmarks.toSet()
-        viewModelScope.launch { bookmarkRepository.restore(bookmarks) }
+    fun onDeleteHighlight(highlight: Highlight) {
+        removed.update { it.copy(highlights = it.highlights + highlight) }
+        viewModelScope.launch { highlightRepository.delete(listOf(highlight)) }
     }
 
-    fun onUndoExpired(bookmarks: List<Bookmark>) {
-        removed.value -= bookmarks.toSet()
+    fun onUndo(marks: RemovedMarks) {
+        removed.update {
+            RemovedMarks(it.bookmarks - marks.bookmarks.toSet(), it.highlights - marks.highlights.toSet())
+        }
+        viewModelScope.launch {
+            bookmarkRepository.restore(marks.bookmarks)
+            highlightRepository.restore(marks.highlights)
+        }
+    }
+
+    fun onUndoExpired(marks: RemovedMarks) {
+        removed.update {
+            RemovedMarks(it.bookmarks - marks.bookmarks.toSet(), it.highlights - marks.highlights.toSet())
+        }
     }
 
     private companion object {

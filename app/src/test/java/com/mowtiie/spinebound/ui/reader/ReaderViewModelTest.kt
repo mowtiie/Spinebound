@@ -909,6 +909,18 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `coming from the Bookmarks screen goes to that highlight once`() = runTest(dispatcher) {
+        val target = testLocator("c1.xhtml", 0.5)
+        val id = highlights.add(7, target, "Some words", HighlightColor.YELLOW)
+        val handle = SavedStateHandle(mapOf(ReaderViewModel.KEY_BOOK_ID to 7L, ReaderViewModel.KEY_HIGHLIGHT_ID to id))
+
+        val command = state(openViewModel(handle = handle)).command
+
+        assertTrue(command is ReaderCommand.GoTo && command.locator == target)
+        assertFalse(handle.contains(ReaderViewModel.KEY_HIGHLIGHT_ID))
+    }
+
+    @Test
     fun `the contents button always opens on contents`() = runTest(dispatcher) {
         val viewModel = openViewModel()
         viewModel.onContentsClick()

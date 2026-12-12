@@ -166,6 +166,7 @@ class ReaderViewModel @Inject constructor(
                     markPage()
                     showRequestedBookmarks()
                     openAtRequestedBookmark()
+                    openAtRequestedHighlight()
                 }
 
                 OpenResult.Missing -> state.update { it.copy(status = ReaderStatus.MISSING) }
@@ -303,6 +304,13 @@ class ReaderViewModel @Inject constructor(
         val id = savedState.get<Long>(KEY_BOOKMARK_ID) ?: return
         savedState.remove<Long>(KEY_BOOKMARK_ID)
         bookmarkRepository.observe(bookId).first().firstOrNull { it.id == id }?.let(::onBookmarkSelected)
+    }
+
+    // Opened from the Bookmarks screen at a highlight: goes to it, once.
+    private suspend fun openAtRequestedHighlight() {
+        val id = savedState.get<Long>(KEY_HIGHLIGHT_ID) ?: return
+        savedState.remove<Long>(KEY_HIGHLIGHT_ID)
+        highlightRepository.observe(bookId).first().firstOrNull { it.id == id }?.let(::onHighlightSelected)
     }
 
     fun onPageDrawnChanged(isDrawn: Boolean) = state.update { it.copy(isPageDrawn = isDrawn) }
@@ -675,6 +683,7 @@ class ReaderViewModel @Inject constructor(
         const val KEY_BOOK_ID = "bookId"
         const val KEY_OPEN_BOOKMARKS = "openBookmarks"
         const val KEY_BOOKMARK_ID = "bookmarkId"
+        const val KEY_HIGHLIGHT_ID = "highlightId"
     }
 }
 

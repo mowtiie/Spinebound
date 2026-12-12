@@ -64,6 +64,7 @@ import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import com.mowtiie.spinebound.ui.reader.BookmarkRow
+import com.mowtiie.spinebound.ui.reader.HighlightRow
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
@@ -295,12 +296,25 @@ private fun BookList(
     }
 }
 
-// "3 bookmarks", or "2 of 3 bookmarks" when a search leaves only some of them.
+// "3 bookmarks · 5 highlights", or "2 of 3 bookmarks" for what a search leaves of them.
 @Composable
-private fun BookBookmarks.countText(): String = if (bookmarks.size == total) {
-    pluralStringResource(R.plurals.bookmarks_count, total, total)
-} else {
-    pluralStringResource(R.plurals.bookmarks_count_matching, total, bookmarks.size, total)
+private fun BookBookmarks.countText(): String {
+    val parts = mutableListOf<String>()
+    if (total > 0) {
+        parts += if (bookmarks.size == total) {
+            pluralStringResource(R.plurals.bookmarks_count, total, total)
+        } else {
+            pluralStringResource(R.plurals.bookmarks_count_matching, total, bookmarks.size, total)
+        }
+    }
+    if (totalHighlights > 0) {
+        parts += if (highlights.size == totalHighlights) {
+            pluralStringResource(R.plurals.highlights_count, totalHighlights, totalHighlights)
+        } else {
+            pluralStringResource(R.plurals.highlights_count_matching, totalHighlights, highlights.size, totalHighlights)
+        }
+    }
+    return parts.joinToString(" · ")
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -315,10 +329,13 @@ private fun BookmarkPage(
     LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (showsHeader) item(key = "header") { BookHeader(book) }
         // A search can leave none, which is not the same as having none.
-        if (uiState.selectedBookmarks.isEmpty()) {
-            item(key = "none") { NoMatches(R.string.reader_bookmarks_no_match, Modifier.padding(top = 48.dp)) }
+        if (uiState.selectedBookmarks.isEmpty() && uiState.selectedHighlights.isEmpty()) {
+            item(key = "none") { NoMatches(R.string.bookmarks_no_match_marks, Modifier.padding(top = 48.dp)) }
         }
-        items(uiState.selectedBookmarks, key = { it.id }) { bookmark ->
+        if (uiState.selectedBookmarks.isNotEmpty()) {
+            item(key = "bookmarks-heading") { SectionHeading(R.string.nav_bookmarks) }
+        }
+        items(uiState.selectedBookmarks, key = { "b${it.id}" }) { bookmark ->
             BookmarkRow(
                 bookmark = bookmark,
                 onSelected = {
@@ -329,7 +346,38 @@ private fun BookmarkPage(
                 modifier = Modifier.animateItem()
             )
         }
+        if (uiState.selectedHighlights.isNotEmpty()) {
+            item(key = "highlights-heading") { SectionHeading(R.string.reader_highlights) }
+        }
+        items(uiState.selectedHighlights, key = { "h${it.id}" }) { highlight ->
+            HighlightRow(
+                highlight = highlight,
+                onSelected = {
+                    if (book.isMissing) {
+                        actions.onMissingBookClick(
+                            book.id
+                        )
+                    } else {
+                        actions.onHighlightClick(book.id, it.id)
+                    }
+                },
+                onDelete = actions.onDeleteHighlight,
+                modifier = Modifier.animateItem()
+            )
+        }
     }
+}
+
+@Composable
+private fun SectionHeading(title: Int) {
+    Text(
+        text = stringResource(title),
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary
+    )
 }
 
 @Composable
@@ -409,13 +457,13 @@ private fun NoBookmarks(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun UndoSnackbar(removed: List<Bookmark>, hostState: SnackbarHostState, actions: BookmarksActions) {
+private fun UndoSnackbar(removed: RemovedMarks, hostState: SnackbarHostState, actions: BookmarksActions) {
     val resources = LocalResources.current
     val currentActions by rememberUpdatedState(actions)
     LaunchedEffect(removed) {
-        if (removed.isEmpty()) return@LaunchedEffect
+        if (removed.count == 0) return@LaunchedEffect
         val result = hostState.showSnackbar(
-            message = resources.getQuantityString(R.plurals.bookmarks_removed, removed.size, removed.size),
+            message = resources.getQuantityString(R.plurals.bookmarks_items_removed, removed.count, removed.count),
             actionLabel = resources.getString(R.string.library_undo),
             duration = SnackbarDuration.Long
         )

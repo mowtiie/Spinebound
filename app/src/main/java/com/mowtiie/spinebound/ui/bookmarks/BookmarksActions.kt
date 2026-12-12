@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.bookmarks
 
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.Highlight
 
 // The screen's events, grouped so previews can omit them.
 data class BookmarksActions(
@@ -14,7 +15,9 @@ data class BookmarksActions(
     val onBookmarkClick: (bookId: Long, bookmarkId: Long) -> Unit = { _, _ -> },
     // Opens the details of a book whose file is missing.
     val onMissingBookClick: (bookId: Long) -> Unit = {},
+    val onHighlightClick: (bookId: Long, highlightId: Long) -> Unit = { _, _ -> },
     val onDelete: (Bookmark) -> Unit = {},
-    val onUndo: (List<Bookmark>) -> Unit = {},
-    val onUndoExpired: (List<Bookmark>) -> Unit = {}
+    val onDeleteHighlight: (Highlight) -> Unit = {},
+    val onUndo: (RemovedMarks) -> Unit = {},
+    val onUndoExpired: (RemovedMarks) -> Unit = {}
 )

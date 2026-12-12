@@ -1,20 +1,27 @@
 package com.mowtiie.spinebound.ui.bookmarks
 
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.READING_ORDER
 import com.mowtiie.spinebound.domain.model.bookmarksMatching
+import com.mowtiie.spinebound.domain.model.highlightsMatching
 import java.text.Collator
 
-// A book stays if its title or author says the text, and then keeps all its bookmarks; otherwise it stays with
-// the bookmarks that say it, if there are any.
+// A book stays if its title or author says the text, and then keeps everything marked in it; otherwise it stays
+// with the bookmarks and highlights that say it, if there are any.
 fun BookBookmarks.narrowedTo(query: String): BookBookmarks? {
     val text = query.trim()
     if (text.isEmpty()) return this
     if (book.title.contains(text, ignoreCase = true) || book.author?.contains(text, ignoreCase = true) == true) {
         return this
     }
-    val matching = bookmarks.bookmarksMatching(text)
-    return if (matching.isEmpty()) null else copy(bookmarks = matching)
+    val matchingBookmarks = bookmarks.bookmarksMatching(text)
+    val matchingHighlights = highlights.highlightsMatching(text)
+    return if (matchingBookmarks.isEmpty() && matchingHighlights.isEmpty()) {
+        null
+    } else {
+        copy(bookmarks = matchingBookmarks, highlights = matchingHighlights)
+    }
 }
 
 fun List<BookBookmarks>.sortedBy(sort: BookmarkBookSort): List<BookBookmarks> {
@@ -35,8 +42,18 @@ fun List<BookBookmarks>.sortedBy(sort: BookmarkBookSort): List<BookBookmarks> {
                 .then(byTitle)
         )
 
-        BookmarkBookSort.MOST -> sortedWith(compareByDescending<BookBookmarks> { it.total }.then(byTitle))
+        BookmarkBookSort.MOST -> sortedWith(
+            compareByDescending<BookBookmarks> {
+                it.total + it.totalHighlights
+            }.then(byTitle)
+        )
     }
+}
+
+fun List<Highlight>.highlightsSortedBy(sort: BookmarkSort): List<Highlight> = when (sort) {
+    BookmarkSort.READING_ORDER -> sortedBy { it.progression }
+    BookmarkSort.NEWEST -> sortedByDescending { it.createdAt }
+    BookmarkSort.OLDEST -> sortedBy { it.createdAt }
 }
 
 fun List<Bookmark>.sortedBy(sort: BookmarkSort): List<Bookmark> = when (sort) {

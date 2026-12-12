@@ -51,18 +51,31 @@
         <item quantity="one">%1$d of %2$d bookmark</item>
         <item quantity="other">%1$d of %2$d bookmarks</item>
     </plurals>
+    <plurals name="highlights_count">
+        <item quantity="one">%1$d highlight</item>
+        <item quantity="other">%1$d highlights</item>
+    </plurals>
+    <plurals name="highlights_count_matching">
+        <item quantity="one">%1$d of %2$d highlight</item>
+        <item quantity="other">%1$d of %2$d highlights</item>
+    </plurals>
+    <plurals name="bookmarks_items_removed">
+        <item quantity="one">%1$d item removed</item>
+        <item quantity="other">%1$d items removed</item>
+    </plurals>
+    <string name="bookmarks_no_match_marks">Nothing matches</string>
     <string name="bookmarks_search">Search bookmarks</string>
     <string name="bookmarks_search_close">Close search</string>
-    <string name="bookmarks_search_hint">Search books and bookmarks</string>
-    <string name="bookmarks_search_hint_book">Search this book\'s bookmarks</string>
+    <string name="bookmarks_search_hint">Search books, bookmarks and highlights</string>
+    <string name="bookmarks_search_hint_book">Search this book\'s bookmarks and highlights</string>
     <string name="bookmarks_no_match_books">No matching books</string>
     <string name="bookmarks_sort">Sort</string>
     <string name="bookmarks_sort_books">Sort books</string>
     <string name="bookmarks_sort_bookmarks">Sort bookmarks</string>
-    <string name="bookmarks_sort_recent">Recently bookmarked</string>
+    <string name="bookmarks_sort_recent">Recently marked</string>
     <string name="bookmarks_sort_title">Title</string>
     <string name="bookmarks_sort_author">Author</string>
-    <string name="bookmarks_sort_most">Most bookmarks</string>
+    <string name="bookmarks_sort_most">Most marked</string>
     <string name="bookmarks_sort_reading_order">Reading order</string>
     <string name="bookmarks_sort_newest">Newest first</string>
     <string name="bookmarks_sort_oldest">Oldest first</string>

@@ -86,6 +86,20 @@ class ImportRepositoryTest : DatabaseTest() {
     }
 
     @Test
+    fun `picked files beyond one group are all added`() = runTest {
+        val uris = (1..30).map { "picker:$it" }
+        uris.forEach {
+            documents.file(it)
+            metadata.add(it, title = "Book $it")
+        }
+
+        repository.importFiles(uris)
+
+        assertEquals(ImportSummary(added = 30), summary())
+        assertEquals(emptyList<String>(), documents.released)
+    }
+
+    @Test
     fun `stops at the permission limit`() = runTest {
         documents.permissionResult = PermissionResult.LIMIT_REACHED
 

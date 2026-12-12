@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.data.repository
 
 import com.mowtiie.spinebound.core.ApplicationScope
 import com.mowtiie.spinebound.data.importer.BookImporter
+import com.mowtiie.spinebound.data.importer.DocumentInfo
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.ImportOutcome
 import com.mowtiie.spinebound.data.importer.ImportTracker
@@ -47,9 +48,12 @@ class DefaultImportRepository @Inject constructor(
         scope.launch {
             var summary = ImportSummary()
             try {
-                uris.forEachIndexed { index, uri ->
-                    tracker.onProgress(ImportProgress(index, uris.size))
-                    summary += importFile(uri)
+                var done = 0
+                // In groups, so that permission is not held for many files that turn out not to be kept.
+                for (group in uris.chunked(PICKED_GROUP_SIZE)) {
+                    tracker.onProgress(ImportProgress(done, uris.size))
+                    summary += importGroup(group) { tracker.onProgress(ImportProgress(done + it, uris.size)) }
+                    done += group.size
                 }
             } finally {
                 tracker.onProgress(null)
@@ -58,19 +62,36 @@ class DefaultImportRepository @Inject constructor(
         }
     }
 
-    private suspend fun importFile(uri: String): ImportSummary {
-        when (documentSource.takePermission(uri)) {
-            PermissionResult.LIMIT_REACHED -> return ImportSummary(limitReached = true)
-            PermissionResult.FAILED -> return ImportSummary(failed = 1)
-            PermissionResult.GRANTED -> Unit
+    private suspend fun importGroup(uris: List<String>, onProgress: (done: Int) -> Unit): ImportSummary {
+        var summary = ImportSummary()
+        val documents = mutableListOf<DocumentInfo>()
+        for (uri in uris) {
+            when (documentSource.takePermission(uri)) {
+                PermissionResult.LIMIT_REACHED -> summary += ImportSummary(limitReached = true)
+
+                PermissionResult.FAILED -> summary += ImportSummary(failed = 1)
+
+                PermissionResult.GRANTED -> {
+                    val document = documentSource.info(uri)
+                    if (document != null) {
+                        documents += document
+                    } else {
+                        summary += ImportSummary(failed = 1)
+                        folderRepository.releaseIfUnused(uri)
+                    }
+                }
+            }
         }
-        val document = documentSource.info(uri)
-        val outcome = if (document == null) ImportOutcome.FAILED else importer.import(document, folderId = null)
-        // A duplicate may be the very URI an existing book is read through, which must stay readable.
-        if (outcome == ImportOutcome.DUPLICATE || outcome == ImportOutcome.FAILED) {
-            folderRepository.releaseIfUnused(uri)
+        val unreadable = uris.size - documents.size
+        val outcomes = importer.importAll(documents, folderId = null) { onProgress(unreadable + it) }
+        documents.zip(outcomes).forEach { (document, outcome) ->
+            // A duplicate may be the very URI an existing book is read through, which must stay readable.
+            if (outcome == ImportOutcome.DUPLICATE || outcome == ImportOutcome.FAILED) {
+                folderRepository.releaseIfUnused(document.uri)
+            }
+            summary += outcome.toSummary()
         }
-        return outcome.toSummary()
+        return summary
     }
 
     override fun addFolder(treeUri: String) {
@@ -88,4 +109,8 @@ class DefaultImportRepository @Inject constructor(
     override suspend fun scanNow() = scanScheduler.scanAndAwait()
 
     override fun consumeSummary() = tracker.consumeSummary()
+
+    private companion object {
+        const val PICKED_GROUP_SIZE = 25
+    }
 }

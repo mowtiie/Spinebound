@@ -3,6 +3,9 @@ package com.mowtiie.spinebound.data.importer
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.dao.BookDao
 import com.mowtiie.spinebound.data.db.entity.BookEntity
+import com.mowtiie.spinebound.data.readium.PublicationMetadata
+import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -131,6 +134,56 @@ class BookImporterTest : ImporterTest() {
         assertEquals(readsForFive, reads)
         assertEquals(65, books().size)
     }
+
+    @Test
+    fun `reads a few books at once and adds them in order`() = runTest {
+        var reading = 0
+        var mostAtOnce = 0
+        val slowReader = object : PublicationMetadataReader by metadata {
+            override suspend fun read(uri: String): PublicationMetadata? {
+                mostAtOnce = maxOf(mostAtOnce, ++reading)
+                // Later files finish first.
+                delay(100L - uri.substringAfter("tree:").toInt())
+                reading--
+                return metadata.read(uri)
+            }
+        }
+        val batch = (1..10).map { epub("tree:$it", title = "Book $it") }
+
+        val outcomes = importerReading(slowReader).importAll(batch, folderId = null)
+
+        assertEquals(4, mostAtOnce)
+        assertEquals(List(10) { ImportOutcome.ADDED }, outcomes)
+        assertEquals((1..10).map { "Book $it" }, books().sortedBy { it.id }.map { it.title })
+    }
+
+    @Test
+    fun `files already in the library are not read again`() = runTest {
+        val batch = (1..3).map { epub("tree:a$it", title = "Book $it") }
+        importer.importAll(batch, folderId = null)
+        var reads = 0
+        val countingReader = object : PublicationMetadataReader by metadata {
+            override suspend fun read(uri: String): PublicationMetadata? = metadata.read(uri).also { reads++ }
+        }
+
+        importerReading(countingReader).importAll(batch, folderId = null)
+
+        assertEquals(0, reads)
+    }
+
+    @Test
+    fun `the first books are written before the rest are done`() = runTest {
+        val written = mutableListOf<Int>()
+
+        importer.importAll((1..10).map { epub("tree:a$it", title = "Book $it") }, folderId = null) {
+            written += runBlocking { books().size }
+        }
+
+        assertEquals(listOf(0, 0, 0, 0, 4, 4, 4, 4, 4, 4), written)
+    }
+
+    private fun importerReading(reader: PublicationMetadataReader) =
+        BookImporter(database.bookDao(), database.watchedFolderDao(), documents, reader, covers, Clock(), lock)
 
     @Test
     fun `books waiting to be written are dropped, and reported so, when their folder is removed`() = runTest {

@@ -90,6 +90,22 @@ Looked at and left alone:
 - **Opening the EPUB** (100 to 165 ms) is inside Readium.
 - **A very long chapter** spends its time being laid out by the web engine.
 
+## Importing
+
+Time to add 32 light novels (about 560 MB, covers of about 1.2 MB each) on the phone above, release-like build.
+
+| | All books | First books on screen |
+|---|---|---|
+| One book at a time, written in groups of 25 | 11.6 to 13.2 s | 9 to 11 s |
+| Four read at once, the first 4 written early | 2.1 s | 0.2 to 0.3 s |
+
+Where a book's time went, one at a time (about 0.4 s): cover 175 ms, opening the EPUB 160 ms, author roles 40 ms,
+the database next to nothing.
+
+- **Books are read four at a time** and still added one by one in order, so duplicates are found as before. Picked
+  files now go through the same batches as folder scans.
+- **Sampled cover decoding was tried and left out**: most of the cover's time is reading the picture, not decoding it.
+
 ## What was changed (library and navigation)
 
 - Sorting, filtering, searching and grouping for Library, Bookmarks and History run off the main thread

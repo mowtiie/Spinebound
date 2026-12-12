@@ -4,9 +4,14 @@ import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.dao.BookDao
 import com.mowtiie.spinebound.data.db.dao.WatchedFolderDao
 import com.mowtiie.spinebound.data.db.entity.BookEntity
+import com.mowtiie.spinebound.data.readium.PublicationMetadata
 import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 // RESTORED: a removed book came back. RELINKED: a missing book was found again.
@@ -37,21 +42,28 @@ class BookImporter @Inject constructor(
         var isFolderWatched = true
         var folderCheckedAt: Long? = null
         try {
-            for ((position, document) in documents.withIndex()) {
-                onEach(position)
-                batch.outcomes += lock.withLock {
-                    // The folder may have stopped being watched while its scan was still going.
-                    val checkedAt = folderCheckedAt
-                    if (folderId != null &&
-                        (checkedAt == null || clock.now() - checkedAt >= FOLDER_CHECK_INTERVAL_MILLIS)
-                    ) {
-                        isFolderWatched = isWatched(folderId)
-                        folderCheckedAt = clock.now()
+            coroutineScope {
+                val reads = ReadAhead(this, documents)
+                for ((position, document) in documents.withIndex()) {
+                    onEach(position)
+                    batch.outcomes += lock.withLock {
+                        // The folder may have stopped being watched while its scan was still going.
+                        val checkedAt = folderCheckedAt
+                        if (folderId != null &&
+                            (checkedAt == null || clock.now() - checkedAt >= FOLDER_CHECK_INTERVAL_MILLIS)
+                        ) {
+                            isFolderWatched = isWatched(folderId)
+                            folderCheckedAt = clock.now()
+                        }
+                        if (!isFolderWatched) return@withLock ImportOutcome.DUPLICATE
+                        reads.startFrom(position, batch.index ?: buildIndex(batch))
+                        importOne(document, folderId, isNewFolder, batch, reads.take(position))
                     }
-                    if (!isFolderWatched) return@withLock ImportOutcome.DUPLICATE
-                    importOne(document, folderId, isNewFolder, batch)
+                    // The first few books are written early, so that something shows straight away.
+                    val groupSize = if (batch.hasWritten) WRITE_GROUP_SIZE else FIRST_GROUP_SIZE
+                    if (batch.pending.size >= groupSize) lock.withLock { flush(batch, folderId) }
                 }
-                if (batch.pending.size >= WRITE_GROUP_SIZE) lock.withLock { flush(batch, folderId) }
+                reads.cancel()
             }
         } finally {
             withContext(NonCancellable) { lock.withLock { flush(batch, folderId) } }
@@ -69,6 +81,30 @@ class BookImporter @Inject constructor(
 
         // How many rows the library had when last looked at, to notice another writer.
         var knownCount = 0
+        var hasWritten = false
+    }
+
+    // Reading a book is most of the work of adding it, so a few are read at once. They are still added one by
+    // one, in order.
+    private inner class ReadAhead(private val scope: CoroutineScope, private val documents: List<DocumentInfo>) {
+        private val reads = mutableMapOf<Int, Deferred<PublicationMetadata?>>()
+        private var next = 0
+
+        fun startFrom(position: Int, index: BookIndex) {
+            next = maxOf(next, position)
+            while (next < documents.size && next < position + READ_AHEAD) {
+                val uri = documents[next].uri
+                // A file the library already holds is not read again.
+                if (index.findByKey(documentSource.documentKey(uri)) == null) {
+                    reads[next] = scope.async { metadataReader.read(uri) }
+                }
+                next++
+            }
+        }
+
+        fun take(position: Int): Deferred<PublicationMetadata?>? = reads.remove(position)
+
+        fun cancel() = reads.values.forEach { it.cancel() }
     }
 
     private suspend fun isWatched(folderId: Long) = folderDao.getAll().any { it.id == folderId }
@@ -77,7 +113,8 @@ class BookImporter @Inject constructor(
         document: DocumentInfo,
         folderId: Long?,
         isNewFolder: Boolean,
-        batch: Batch
+        batch: Batch,
+        read: Deferred<PublicationMetadata?>?
     ): ImportOutcome {
         val index = batch.index ?: buildIndex(batch)
         val key = documentSource.documentKey(document.uri)
@@ -90,7 +127,8 @@ class BookImporter @Inject constructor(
             index.remove(entry)
         }
 
-        val metadata = metadataReader.read(document.uri) ?: return ImportOutcome.FAILED
+        val metadata = (if (read != null) read.await() else metadataReader.read(document.uri))
+            ?: return ImportOutcome.FAILED
         val title = metadata.title ?: document.name.removeSuffix(".epub").ifEmpty { document.name }
         // Parsing takes long enough for the user to have removed or changed books, so the match is checked again.
         index.findBySignature(document.size, title, metadata.author)?.let { entry ->
@@ -152,6 +190,7 @@ class BookImporter @Inject constructor(
         }
         val inserted = bookDao.insertAll(toWrite.map { it.book }).count { it > 0 }
         batch.knownCount = count + inserted
+        batch.hasWritten = true
     }
 
     // What was reported as added was not, so the outcome is corrected.
@@ -188,6 +227,8 @@ class BookImporter @Inject constructor(
     }
 
     private companion object {
+        const val READ_AHEAD = 4
+        const val FIRST_GROUP_SIZE = 4
         const val WRITE_GROUP_SIZE = 25
         const val FOLDER_CHECK_INTERVAL_MILLIS = 3_000L
     }

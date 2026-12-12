@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.history
 
 import android.content.res.Configuration
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,8 +23,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -38,6 +47,7 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.FilterField
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.time.ZoneId
@@ -48,14 +58,43 @@ import kotlin.math.roundToInt
 @Composable
 fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Modifier = Modifier) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    var isSearching by rememberSaveable { mutableStateOf(uiState.query.isNotEmpty()) }
+    val closeSearch = {
+        isSearching = false
+        actions.onQueryChanged("")
+    }
+    BackHandler(enabled = isSearching, onBack = closeSearch)
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { AppBarTitle(stringResource(R.string.nav_history)) },
+                title = {
+                    if (isSearching) {
+                        SearchTitle(uiState.query, actions.onQueryChanged)
+                    } else {
+                        AppBarTitle(stringResource(R.string.nav_history))
+                    }
+                },
                 navigationIcon = {
-                    actions.onMenuClick?.let {
-                        TooltipIconButton(R.drawable.ic_menu, stringResource(R.string.nav_open), onClick = it)
+                    if (isSearching) {
+                        TooltipIconButton(
+                            R.drawable.ic_arrow_back,
+                            stringResource(R.string.bookmarks_search_close),
+                            onClick = closeSearch
+                        )
+                    } else {
+                        actions.onMenuClick?.let {
+                            TooltipIconButton(R.drawable.ic_menu, stringResource(R.string.nav_open), onClick = it)
+                        }
+                    }
+                },
+                actions = {
+                    if (!isSearching && uiState.hasHistory) {
+                        TooltipIconButton(
+                            R.drawable.ic_search,
+                            stringResource(R.string.history_search),
+                            onClick = { isSearching = true }
+                        )
                     }
                 },
                 scrollBehavior = scrollBehavior
@@ -66,6 +105,8 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
             uiState.isLoading -> Unit
 
             uiState.isEmpty -> NothingRead(Modifier.padding(innerPadding))
+
+            uiState.groups.isEmpty() -> NoMatches(Modifier.padding(innerPadding))
 
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(innerPadding),
@@ -80,6 +121,35 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SearchTitle(query: String, onQueryChanged: (String) -> Unit) {
+    val focusRequester = remember { FocusRequester() }
+    // Not again after a rotation, which would bring the keyboard back for a search already under way.
+    LaunchedEffect(Unit) { if (query.isEmpty()) focusRequester.requestFocus() }
+    FilterField(
+        value = query,
+        onValueChange = onQueryChanged,
+        hint = stringResource(R.string.history_search_hint),
+        modifier = Modifier.focusRequester(focusRequester)
+    )
+}
+
+@Composable
+private fun NoMatches(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(R.string.bookmarks_no_match_books),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

@@ -17,6 +17,13 @@ sealed interface HistoryPeriod {
 
 data class HistoryGroup(val period: HistoryPeriod, val books: List<Book>)
 
-data class HistoryUiState(val isLoading: Boolean = true, val groups: List<HistoryGroup> = emptyList()) {
-    val isEmpty: Boolean get() = !isLoading && groups.isEmpty()
+data class HistoryUiState(
+    val isLoading: Boolean = true,
+    // The books that match the search, in their periods.
+    val groups: List<HistoryGroup> = emptyList(),
+    // Whether any book was ever read, however it is searched.
+    val hasHistory: Boolean = false,
+    val query: String = ""
+) {
+    val isEmpty: Boolean get() = !isLoading && !hasHistory
 }

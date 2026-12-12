@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.history
 
+import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.domain.model.Book
@@ -25,6 +26,7 @@ class HistoryViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val books = FakeBookRepository()
+    private val savedState = SavedStateHandle()
     private val zone = ZoneId.systemDefault()
 
     // Early in the afternoon of a Wednesday.
@@ -38,7 +40,7 @@ class HistoryViewModelTest {
         testBook(id = id, lastOpenedAt = time?.atZone(zone)?.toInstant()?.toEpochMilli())
 
     private suspend fun TestScope.loadedViewModel(vararg all: Book): HistoryViewModel {
-        val viewModel = HistoryViewModel(books, clock)
+        val viewModel = HistoryViewModel(savedState, books, clock)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         books.emit(all.toList())
         return viewModel
@@ -83,6 +85,32 @@ class HistoryViewModelTest {
         assertEquals(HistoryPeriod.Today, groups[0].period)
         assertEquals(listOf(2L), groups[0].books.map { it.id })
         assertEquals(HistoryPeriod.Month(YearMonth.of(2026, 12)), groups[1].period)
+    }
+
+    @Test
+    fun `a search keeps the books whose title or author says it, in their periods`() = runTest {
+        val emma = readAt(1, now.minusHours(1)).copy(title = "Emma", author = "Jane Austen")
+        val dracula = readAt(2, now.minusDays(1)).copy(title = "Dracula", author = "Bram Stoker")
+        val viewModel = loadedViewModel(emma, dracula)
+
+        viewModel.onQueryChanged("austen")
+        assertEquals(listOf(HistoryPeriod.Today), viewModel.uiState.value.groups.map { it.period })
+
+        viewModel.onQueryChanged("DRAC")
+        assertEquals(listOf(HistoryPeriod.Yesterday), viewModel.uiState.value.groups.map { it.period })
+
+        viewModel.onQueryChanged("nothing")
+        assertTrue(viewModel.uiState.value.groups.isEmpty())
+        // Nothing found is not the same as nothing read.
+        assertTrue(viewModel.uiState.value.hasHistory)
+        assertTrue(!viewModel.uiState.value.isEmpty)
+    }
+
+    @Test
+    fun `the search is restored from saved state`() = runTest {
+        loadedViewModel(readAt(1, now.minusHours(1))).onQueryChanged("middle")
+
+        assertEquals("middle", loadedViewModel(readAt(1, now.minusHours(1))).uiState.value.query)
     }
 
     @Test

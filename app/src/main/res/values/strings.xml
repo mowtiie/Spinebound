@@ -35,6 +35,8 @@
     <string name="history_this_week">This week</string>
     <string name="history_empty_title">Nothing read yet</string>
     <string name="history_empty_hint">Books you open show up here, the latest first.</string>
+    <string name="history_search">Search history</string>
+    <string name="history_search_hint">Search books you read</string>
     <string name="history_open_details">Open book details</string>
     <string name="filter_field_clear">Clear search</string>
     <string name="reader_chapters_search">Search chapters</string>

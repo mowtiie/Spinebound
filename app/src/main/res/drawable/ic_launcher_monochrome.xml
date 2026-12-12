@@ -1,18 +1,32 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The same book as separate shapes, for icons tinted by the system. -->
+<!--
+  ~ Copyright (C) 2026 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <group android:scaleX="0.5525581"
+      android:scaleY="0.5525581"
+      android:translateX="5.3693023"
+      android:translateY="5.614884">
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M39,29H43V78H39a4,4 0 0 1 -4,-4V33a4,4 0 0 1 4,-4Z" />
-    <path
-        android:fillColor="#FF000000"
+        android:pathData="M3.255,3.667C2.693,3.012 3.159,2 4.022,2L16.5,2C18.985,2 21,4.015 21,6.5C21,8.985 18.985,11 16.5,11L4.022,11C3.159,11 2.693,9.988 3.255,9.333L4.009,8.452C4.972,7.329 4.972,5.671 4.009,4.548L3.255,3.667ZM3,16.5C3,14.015 5.015,12 7.5,12L19.978,12C20.841,12 21.307,13.012 20.745,13.667L19.99,14.548C19.028,15.671 19.028,17.329 19.99,18.452L20.745,19.333C21.307,19.988 20.841,21 19.978,21L7.5,21C5.015,21 3,18.985 3,16.5Z"
+        android:strokeWidth="1"
+        android:fillColor="#769CDF"
         android:fillType="evenOdd"
-        android:pathData="M45.5,29H69a4,4 0 0 1 4,4V63H45.5ZM55,29V52L60,47.5L65,52V29Z" />
-    <path
-        android:fillColor="#FF000000"
-        android:pathData="M45.5,67H73V74a4,4 0 0 1 -4,4H45.5Z" />
+        android:strokeColor="#00000000"/>
+  </group>
 </vector>

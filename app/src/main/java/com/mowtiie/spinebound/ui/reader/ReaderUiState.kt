@@ -2,12 +2,21 @@ package com.mowtiie.spinebound.ui.reader
 
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.Highlight
+import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.TocEntry
 import org.readium.r2.shared.publication.Locator
 
 enum class ReaderStatus { LOADING, READING, MISSING, UNREADABLE, GONE }
+
+// What the reader can take back after marking or unmarking a passage.
+sealed interface HighlightNotice {
+    data class Added(val highlightId: Long) : HighlightNotice
+
+    data class Removed(val highlight: Highlight) : HighlightNotice
+}
 
 enum class ContentsTab { CHAPTERS, BOOKMARKS }
 
@@ -46,6 +55,12 @@ data class ReaderUiState(
     val chaptersQuery: String = "",
     val bookmarksQuery: String = "",
     val bookmarks: List<Bookmark> = emptyList(),
+    val highlights: List<Highlight> = emptyList(),
+    // The highlight whose sheet is open.
+    val openHighlightId: Long? = null,
+    // The color a new highlight gets: the one last chosen.
+    val highlightColor: HighlightColor = HighlightColor.YELLOW,
+    val highlightNotice: HighlightNotice? = null,
     // The bookmarks on the screen being shown.
     val pageBookmarks: List<Bookmark> = emptyList(),
     // Asking for an optional note before the page is bookmarked.

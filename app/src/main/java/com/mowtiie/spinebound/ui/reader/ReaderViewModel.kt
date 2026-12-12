@@ -8,12 +8,15 @@ import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.BookmarkRepository
+import com.mowtiie.spinebound.data.repository.HighlightRepository
 import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.ReadingRepository
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.Highlight
+import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -56,7 +59,8 @@ class ReaderViewModel @Inject constructor(
     private val bookRepository: BookRepository,
     appPreferencesRepository: AppPreferencesRepository,
     private val readerPreferencesRepository: ReaderPreferencesRepository,
-    private val bookmarkRepository: BookmarkRepository
+    private val bookmarkRepository: BookmarkRepository,
+    private val highlightRepository: HighlightRepository
 ) : ViewModel() {
     private val bookId: Long = checkNotNull(savedStateHandle[KEY_BOOK_ID])
     private val savedState = savedStateHandle
@@ -109,6 +113,11 @@ class ReaderViewModel @Inject constructor(
             bookmarkRepository.observe(bookId).collect { bookmarks ->
                 state.update { it.copy(bookmarks = bookmarks) }
                 markPage()
+            }
+        }
+        viewModelScope.launch {
+            highlightRepository.observe(bookId).collect { highlights ->
+                state.update { it.copy(highlights = highlights) }
             }
         }
     }
@@ -341,6 +350,52 @@ class ReaderViewModel @Inject constructor(
     }
 
     private class PendingBookmark(val locator: Locator, val chapter: String?, val snippet: String?)
+
+    // The reader chose Highlight or Note on a selection. Note opens the highlight's sheet at once.
+    fun onHighlightRequested(locator: Locator, text: String, withNote: Boolean) {
+        if (text.isBlank()) return
+        viewModelScope.launch {
+            val id = highlightRepository.add(bookId, locator, text.trim(), state.value.highlightColor)
+            state.update {
+                if (withNote) it.copy(openHighlightId = id) else it.copy(highlightNotice = HighlightNotice.Added(id))
+            }
+        }
+    }
+
+    fun onHighlightTapped(id: Long) = state.update { it.copy(openHighlightId = id) }
+
+    fun onHighlightSheetDismissed() = state.update { it.copy(openHighlightId = null) }
+
+    fun onHighlightColorSelected(id: Long, color: HighlightColor) {
+        state.update { it.copy(highlightColor = color) }
+        viewModelScope.launch { highlightRepository.setColor(id, color) }
+    }
+
+    fun onHighlightNoteChanged(id: Long, note: String) {
+        viewModelScope.launch { highlightRepository.setNote(id, note) }
+    }
+
+    fun onHighlightDeleted(highlight: Highlight) {
+        state.update { it.copy(openHighlightId = null, highlightNotice = HighlightNotice.Removed(highlight)) }
+        viewModelScope.launch { highlightRepository.delete(listOf(highlight)) }
+    }
+
+    // Takes back what the notice names: a highlight just made is removed, one just removed comes back.
+    fun onHighlightNoticeUndone() {
+        val notice = state.value.highlightNotice ?: return
+        state.update { it.copy(highlightNotice = null) }
+        viewModelScope.launch {
+            when (notice) {
+                is HighlightNotice.Added ->
+                    state.value.highlights.firstOrNull { it.id == notice.highlightId }
+                        ?.let { highlightRepository.delete(listOf(it)) }
+
+                is HighlightNotice.Removed -> highlightRepository.restore(listOf(notice.highlight))
+            }
+        }
+    }
+
+    fun onHighlightNoticeDismissed() = state.update { it.copy(highlightNotice = null) }
 
     fun onBookmarkDeleted(bookmark: Bookmark) = remove(listOf(bookmark))
 

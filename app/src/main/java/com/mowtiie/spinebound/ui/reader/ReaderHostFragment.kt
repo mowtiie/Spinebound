@@ -1,15 +1,21 @@
 package com.mowtiie.spinebound.ui.reader
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.ActionMode
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.annotation.ColorInt
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.commitNow
@@ -30,6 +36,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.HyperlinkNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
@@ -71,6 +78,12 @@ class ReaderHostFragment : Fragment() {
 
         // False from the moment a navigator is created until its first text is laid out.
         fun onPageDrawnChanged(isDrawn: Boolean)
+
+        // The reader chose Highlight, or Note, on the selected text.
+        fun onHighlightRequested(locator: Locator, text: String, withNote: Boolean)
+
+        // The reader tapped a passage that is already marked.
+        fun onHighlightTapped(id: Long)
     }
 
     @Inject
@@ -107,6 +120,10 @@ class ReaderHostFragment : Fragment() {
 
     // Kept for a navigator created after they were asked for, as after a rotation.
     private var marks = emptyList<Decoration>()
+    private var highlightMarks = emptyList<Decoration>()
+
+    // The navigator that has the highlight tap listener.
+    private var listenedHighlights: EpubNavigatorFragment? = null
     private var reportJob: Job? = null
     private var jumpJob: Job? = null
 
@@ -220,6 +237,19 @@ class ReaderHostFragment : Fragment() {
         lifecycleScope.launch { current.applyDecorations(wanted, SEARCH_GROUP) }
     }
 
+    // Draws the book's highlights, replacing those drawn before.
+    fun setHighlights(highlights: List<HighlightMark>) {
+        highlightMarks = highlights.map {
+            Decoration(it.id.toString(), it.locator, Decoration.Style.Highlight(it.tint))
+        }
+        navigator?.let { applyHighlights(it) }
+    }
+
+    private fun applyHighlights(current: EpubNavigatorFragment) {
+        val wanted = highlightMarks
+        lifecycleScope.launch { current.applyDecorations(wanted, HIGHLIGHT_GROUP) }
+    }
+
     fun execute(command: ReaderCommand): Boolean {
         val current = navigator ?: return false
         hasUserMoved = true
@@ -260,6 +290,20 @@ class ReaderHostFragment : Fragment() {
         observed = current
         watchFirstPage(current)
         applyMarks(current)
+        applyHighlights(current)
+        if (current !== listenedHighlights) {
+            listenedHighlights = current
+            current.addDecorationListener(
+                HIGHLIGHT_GROUP,
+                object : DecorableNavigator.Listener {
+                    override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
+                        val id = event.decoration.id.toLongOrNull() ?: return false
+                        callbacks?.onHighlightTapped(id)
+                        return true
+                    }
+                }
+            )
+        }
         hasUserMoved = false
         if (current !== listened) {
             listened = current
@@ -471,11 +515,51 @@ class ReaderHostFragment : Fragment() {
         // The reader does its own padding, so the text does not move when the system bars come and go.
         configuration = EpubNavigatorFragment.Configuration {
             shouldApplyInsetsPadding = false
+            selectionActionModeCallback = SelectionMenu()
             if (appearance.isWideLandscape) readiumCssRsProperties = TWO_COLUMNS
         }
     )
 
+    // What the menu over selected text offers: marking the words, marking them with a note, and copying them.
+    private inner class SelectionMenu : ActionMode.Callback {
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+            menu.add(Menu.NONE, ITEM_HIGHLIGHT, 0, R.string.reader_highlight)
+            menu.add(Menu.NONE, ITEM_NOTE, 1, R.string.reader_highlight_note)
+            menu.add(Menu.NONE, ITEM_COPY, 2, R.string.reader_highlight_copy)
+            return true
+        }
+
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = false
+
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+            val current = navigator ?: return false
+            lifecycleScope.launch {
+                val selection = current.currentSelection() ?: return@launch
+                val text = selection.locator.text.highlight.orEmpty()
+                when (item.itemId) {
+                    ITEM_COPY -> copyToClipboard(text)
+                    ITEM_HIGHLIGHT -> callbacks?.onHighlightRequested(selection.locator, text, withNote = false)
+                    ITEM_NOTE -> callbacks?.onHighlightRequested(selection.locator, text, withNote = true)
+                }
+                current.clearSelection()
+            }
+            mode.finish()
+            return true
+        }
+
+        override fun onDestroyActionMode(mode: ActionMode) = Unit
+    }
+
+    private fun copyToClipboard(text: String) {
+        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(null, text))
+    }
+
     private companion object {
+        const val ITEM_HIGHLIGHT = 1
+        const val ITEM_NOTE = 2
+        const val ITEM_COPY = 3
+        const val HIGHLIGHT_GROUP = "highlights"
         const val SETTLE_INTERVAL_MILLIS = 250L
         const val SETTLE_CHECKS = 24
         const val DRAWN_GIVE_UP_MILLIS = 120_000L
@@ -494,6 +578,9 @@ class ReaderHostFragment : Fragment() {
         val TWO_COLUMNS = RsProperties(colCount = ColCount.TWO, overrides = mapOf("--RS__colWidth" to "auto"))
     }
 }
+
+// A passage to draw in a color.
+class HighlightMark(val id: Long, val locator: Locator, @ColorInt val tint: Int)
 
 // Notices a drag on the page without taking it away from the navigator. A tap alone moves nothing; the taps
 // that turn pages arrive as commands.

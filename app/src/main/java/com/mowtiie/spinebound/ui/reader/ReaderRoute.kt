@@ -65,6 +65,11 @@ fun ReaderRoute(
             override fun onPageShown(page: ShownPage) = viewModel.onPageShown(page)
 
             override fun onPageDrawnChanged(isDrawn: Boolean) = viewModel.onPageDrawnChanged(isDrawn)
+
+            override fun onHighlightRequested(locator: Locator, text: String, withNote: Boolean) =
+                viewModel.onHighlightRequested(locator, text, withNote)
+
+            override fun onHighlightTapped(id: Long) = viewModel.onHighlightTapped(id)
         }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -89,6 +94,10 @@ fun ReaderRoute(
     val highlightColor = MaterialTheme.colorScheme.tertiary.toArgb()
     LaunchedEffect(host, uiState.highlight, appearance, highlightColor) {
         host?.highlight(uiState.highlight, highlightColor)
+    }
+    // The passages marked, drawn on the page in their colors; again for each new navigator and each theme.
+    LaunchedEffect(host, uiState.highlights, appearance) {
+        host?.setHighlights(uiState.highlights.map { HighlightMark(it.id, it.locator, it.color.tint()) })
     }
     ReaderWindowEffects(
         isImmersive = uiState.status == ReaderStatus.READING && !uiState.showsControls && !uiState.search.isOpen,
@@ -134,6 +143,12 @@ fun ReaderRoute(
             onBookmarkSelect = viewModel::onBookmarkSelected,
             onBookmarkDelete = viewModel::onBookmarkDeleted,
             onRemovalUndo = viewModel::onRemovalUndone,
+            onHighlightColorSelect = viewModel::onHighlightColorSelected,
+            onHighlightNoteChange = viewModel::onHighlightNoteChanged,
+            onHighlightDelete = viewModel::onHighlightDeleted,
+            onHighlightSheetDismiss = viewModel::onHighlightSheetDismissed,
+            onHighlightNoticeUndo = viewModel::onHighlightNoticeUndone,
+            onHighlightNoticeDismiss = viewModel::onHighlightNoticeDismissed,
             onRemovalNoticeDismiss = viewModel::onRemovalNoticeDismissed,
             display = DisplayActions(
                 onThemeSelected = viewModel::onThemeSelected,

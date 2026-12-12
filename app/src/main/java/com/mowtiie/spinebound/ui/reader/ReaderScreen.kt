@@ -224,6 +224,9 @@ private fun Reading(
                 onBottomBarHeight = { bottomBarHeight = it }
             )
             ContentsSheet(uiState, actions, useSidePanel)
+            uiState.openHighlightId
+                ?.let { id -> uiState.highlights.firstOrNull { it.id == id } }
+                ?.let { HighlightSheet(it, actions) }
             if (uiState.isBookmarkNoteOpen) {
                 BookmarkNoteDialog(
                     actions.onBookmarkNoteSave,
@@ -345,6 +348,7 @@ private fun BoxScope.Controls(
     ) {
         // While the list is open it shows its own.
         if (!uiState.isContentsOpen) RemovalSnackbar(uiState.removedBookmarks, actions)
+        HighlightNoticeSnackbar(uiState.highlightNotice, actions)
         if (uiState.canJumpBack) {
             AssistChip(
                 onClick = actions.onJumpBack,

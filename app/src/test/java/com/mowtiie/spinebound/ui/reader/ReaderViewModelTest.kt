@@ -5,6 +5,7 @@ import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -16,6 +17,7 @@ import com.mowtiie.spinebound.domain.model.TocEntry
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeBookmarkRepository
+import com.mowtiie.spinebound.fake.FakeHighlightRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReadingRepository
 import com.mowtiie.spinebound.fake.testBook
@@ -54,6 +56,7 @@ class ReaderViewModelTest {
     private val preferences = FakeAppPreferencesRepository()
     private val readerPreferences = FakeReaderPreferencesRepository()
     private val bookmarks = FakeBookmarkRepository()
+    private val highlights = FakeHighlightRepository()
 
     private val contents = listOf(
         TocEntry("One", 0, testLocator("c0.xhtml")),
@@ -64,7 +67,7 @@ class ReaderViewModelTest {
         settings: AppSettings = AppSettings(),
         handle: SavedStateHandle = SavedStateHandle(mapOf(ReaderViewModel.KEY_BOOK_ID to 7L))
     ): ReaderViewModel {
-        val viewModel = ReaderViewModel(handle, reading, books, preferences, readerPreferences, bookmarks)
+        val viewModel = ReaderViewModel(handle, reading, books, preferences, readerPreferences, bookmarks, highlights)
         backgroundScope.launch { viewModel.uiState.collect {} }
         backgroundScope.launch { preferences.emit(settings) }
         runCurrent()
@@ -828,6 +831,64 @@ class ReaderViewModelTest {
         val reopened = state(viewModel)
         assertEquals("", reopened.chaptersQuery)
         assertEquals("", reopened.bookmarksQuery)
+    }
+
+    @Test
+    fun `highlighting a passage adds it in the last color, with a notice that undoes it`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        val passage = testLocator("c0.xhtml", 0.3)
+
+        viewModel.onHighlightRequested(passage, " Some words ", withNote = false)
+        val added = state(viewModel)
+
+        assertEquals(listOf("Some words"), added.highlights.map { it.text })
+        assertEquals(HighlightColor.YELLOW, added.highlights.single().color)
+        assertTrue(added.highlightNotice is HighlightNotice.Added)
+        assertNull(added.openHighlightId)
+
+        viewModel.onHighlightNoticeUndone()
+        assertTrue(state(viewModel).highlights.isEmpty())
+        assertNull(state(viewModel).highlightNotice)
+    }
+
+    @Test
+    fun `a note opens the sheet of the new highlight, and blank words are not marked`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onHighlightRequested(testLocator("c0.xhtml", 0.1), "   ", withNote = true)
+        assertTrue(state(viewModel).highlights.isEmpty())
+
+        viewModel.onHighlightRequested(testLocator("c0.xhtml", 0.3), "Some words", withNote = true)
+        val state = state(viewModel)
+
+        assertEquals(state.highlights.single().id, state.openHighlightId)
+        assertNull(state.highlightNotice)
+    }
+
+    @Test
+    fun `color, note and removal of a highlight, and the color chosen last is used next`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onHighlightRequested(testLocator("c0.xhtml", 0.3), "First", withNote = false)
+        val first = state(viewModel).highlights.single()
+
+        viewModel.onHighlightColorSelected(first.id, HighlightColor.PINK)
+        viewModel.onHighlightNoteChanged(first.id, "  Remember  ")
+        viewModel.onHighlightRequested(testLocator("c0.xhtml", 0.6), "Second", withNote = false)
+        val marked = state(viewModel)
+
+        assertEquals(HighlightColor.PINK, marked.highlights.first { it.text == "First" }.color)
+        assertEquals("Remember", marked.highlights.first { it.text == "First" }.note)
+        assertEquals(HighlightColor.PINK, marked.highlights.first { it.text == "Second" }.color)
+
+        viewModel.onHighlightTapped(first.id)
+        assertEquals(first.id, state(viewModel).openHighlightId)
+        viewModel.onHighlightDeleted(state(viewModel).highlights.first { it.id == first.id })
+        val removed = state(viewModel)
+        assertNull(removed.openHighlightId)
+        assertEquals(listOf("Second"), removed.highlights.map { it.text })
+
+        viewModel.onHighlightNoticeUndone()
+        assertEquals(setOf("First", "Second"), state(viewModel).highlights.map { it.text }.toSet())
     }
 
     @Test

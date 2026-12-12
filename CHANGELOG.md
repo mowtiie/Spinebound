@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A search field in the reader's Chapters and Bookmarks sheet.
 - Filter the Bookmarks page by bookmarks, highlights and notes.
 - Share a highlighted passage with its book and your note.
+- Strikethrough and squiggly lines, and a highlight sheet that shows the passage as it looks on the page, with its actions always above the keyboard.
 - Underline passages as well as highlighting them; the next one uses the style and color you picked last.
 - A note icon in the margin beside highlights that have a note.
 - Export a book's highlights and notes as Markdown, to share or save.

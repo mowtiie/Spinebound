@@ -10,6 +10,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -40,7 +41,7 @@ class HistoryViewModelTest {
         testBook(id = id, lastOpenedAt = time?.atZone(zone)?.toInstant()?.toEpochMilli())
 
     private suspend fun TestScope.loadedViewModel(vararg all: Book): HistoryViewModel {
-        val viewModel = HistoryViewModel(savedState, books, clock)
+        val viewModel = HistoryViewModel(savedState, books, clock, Dispatchers.Unconfined)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         books.emit(all.toList())
         return viewModel

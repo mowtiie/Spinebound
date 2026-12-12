@@ -15,6 +15,7 @@ import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeImportRepository
 import com.mowtiie.spinebound.fake.testBook
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -40,7 +41,7 @@ class LibraryViewModelTest {
     private val emma = testBook(id = 2, title = "Emma", author = "Jane Austen")
 
     private suspend fun TestScope.loadedViewModel(): LibraryViewModel {
-        val viewModel = LibraryViewModel(savedState, books, imports, preferences)
+        val viewModel = LibraryViewModel(savedState, books, imports, preferences, Dispatchers.Unconfined)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         preferences.emit(AppSettings())
         books.emit(listOf(dracula, emma))
@@ -49,7 +50,7 @@ class LibraryViewModelTest {
 
     @Test
     fun `is loading, not empty, before the books arrive`() = runTest {
-        val state = LibraryViewModel(savedState, books, imports, preferences).uiState.value
+        val state = LibraryViewModel(savedState, books, imports, preferences, Dispatchers.Unconfined).uiState.value
 
         assertTrue(state.isLoading)
         assertFalse(state.isEmpty)

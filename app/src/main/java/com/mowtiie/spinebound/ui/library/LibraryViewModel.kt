@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.ui.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mowtiie.spinebound.core.DefaultDispatcher
 import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.repository.BookRepository
@@ -15,10 +16,12 @@ import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SearchField
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,7 +31,9 @@ class LibraryViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val bookRepository: BookRepository,
     private val importRepository: ImportRepository,
-    private val appPreferencesRepository: AppPreferencesRepository
+    private val appPreferencesRepository: AppPreferencesRepository,
+    // Sorting, filtering and searching a large library is not work for the main thread.
+    @param:DefaultDispatcher private val dispatcher: CoroutineDispatcher
 ) : ViewModel() {
     private data class Interaction(
         val query: String = "",
@@ -88,7 +93,7 @@ class LibraryViewModel @Inject constructor(
             resetStates = interaction.resetStates,
             importState = importState
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LibraryUiState())
+    }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LibraryUiState())
 
     fun onSortSelected(sort: BookSort) {
         viewModelScope.launch { appPreferencesRepository.setLibrarySort(sort) }

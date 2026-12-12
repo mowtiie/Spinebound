@@ -7,6 +7,7 @@ import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeBookmarkRepository
 import com.mowtiie.spinebound.fake.testBook
 import com.mowtiie.spinebound.fake.testLocator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -53,7 +54,7 @@ class BookmarksViewModelTest {
 
     private suspend fun TestScope.loadedViewModel(vararg all: Bookmark): BookmarksViewModel {
         bookmarks.bookmarks.value = all.toList()
-        val viewModel = BookmarksViewModel(savedState, books, bookmarks)
+        val viewModel = BookmarksViewModel(savedState, books, bookmarks, Dispatchers.Unconfined)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         books.emit(listOf(emma, dracula))
         return viewModel
@@ -61,7 +62,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `is empty before any bookmark, and not while loading`() = runTest {
-        val viewModel = BookmarksViewModel(savedState, books, bookmarks)
+        val viewModel = BookmarksViewModel(savedState, books, bookmarks, Dispatchers.Unconfined)
         assertTrue(viewModel.uiState.value.isLoading)
         assertTrue(!viewModel.uiState.value.isEmpty)
 

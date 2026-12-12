@@ -3,16 +3,19 @@ package com.mowtiie.spinebound.ui.bookmarks
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mowtiie.spinebound.core.DefaultDispatcher
 import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.BookmarkRepository
 import com.mowtiie.spinebound.domain.model.Bookmark
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -22,7 +25,8 @@ private const val NO_BOOK = -1L
 class BookmarksViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val bookRepository: BookRepository,
-    private val bookmarkRepository: BookmarkRepository
+    private val bookmarkRepository: BookmarkRepository,
+    @param:DefaultDispatcher private val dispatcher: CoroutineDispatcher
 ) : ViewModel() {
     private val removed = MutableStateFlow(emptyList<Bookmark>())
 
@@ -70,7 +74,9 @@ class BookmarksViewModel @Inject constructor(
             bookmarkSort = view.bookmarkSort,
             removed = removed
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), BookmarksUiState())
+    }.flowOn(
+        dispatcher
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), BookmarksUiState())
 
     fun onBookSelected(id: Long) {
         savedState[KEY_SELECTED] = id

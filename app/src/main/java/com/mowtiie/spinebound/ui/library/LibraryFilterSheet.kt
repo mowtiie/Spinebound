@@ -18,8 +18,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -45,6 +43,7 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.ui.components.OptionChip
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
@@ -121,28 +120,6 @@ private fun FilterSheetContent(
         SectionTitle(R.string.library_layout, Modifier.padding(top = 8.dp))
         LayoutButtons(layout, onLayoutSelect)
     }
-}
-
-@Composable
-internal fun OptionChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = isSelected,
-        onClick = onClick,
-        label = { Text(label) },
-        // The default selected color is close to the sheet's own, which hid which chip was chosen. This matches
-        // the selected layout button.
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
-        ),
-        border = if (isSelected) null else FilterChipDefaults.filterChipBorder(enabled = true, selected = false),
-        leadingIcon = if (isSelected) {
-            { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp)) }
-        } else {
-            null
-        }
-    )
 }
 
 // Connected button group: segmented buttons are deprecated in Expressive.

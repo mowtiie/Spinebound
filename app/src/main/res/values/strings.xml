@@ -69,6 +69,10 @@
     <string name="bookmarks_search_hint">Search books, bookmarks and highlights</string>
     <string name="bookmarks_search_hint_book">Search this book\'s bookmarks and highlights</string>
     <string name="bookmarks_no_match_books">No matching books</string>
+    <string name="bookmarks_filter_notes">Notes</string>
+    <string name="bookmarks_no_match_filters">Nothing matches these filters</string>
+    <string name="bookmarks_clear_filters">Clear filters</string>
+    <string name="bookmarks_clear_search">Clear search</string>
     <string name="bookmarks_sort">Sort</string>
     <string name="bookmarks_sort_books">Sort books</string>
     <string name="bookmarks_sort_bookmarks">Sort bookmarks</string>

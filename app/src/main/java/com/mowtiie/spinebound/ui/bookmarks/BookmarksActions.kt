@@ -12,6 +12,8 @@ data class BookmarksActions(
     val onQueryChanged: (String) -> Unit = {},
     val onBookSortSelected: (BookmarkBookSort) -> Unit = {},
     val onBookmarkSortSelected: (BookmarkSort) -> Unit = {},
+    val onFilterToggle: (MarkFilter) -> Unit = {},
+    val onFiltersClear: () -> Unit = {},
     val onBookmarkClick: (bookId: Long, bookmarkId: Long) -> Unit = { _, _ -> },
     // Opens the details of a book whose file is missing.
     val onMissingBookClick: (bookId: Long) -> Unit = {},

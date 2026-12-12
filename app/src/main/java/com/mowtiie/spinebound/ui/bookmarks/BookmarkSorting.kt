@@ -7,6 +7,23 @@ import com.mowtiie.spinebound.domain.model.bookmarksMatching
 import com.mowtiie.spinebound.domain.model.highlightsMatching
 import java.text.Collator
 
+// What the chips leave of a book, or null if nothing. A kind that is left out is not counted either.
+fun BookBookmarks.filteredBy(filters: Set<MarkFilter>): BookBookmarks? {
+    if (filters.isEmpty()) return this
+    val showsBookmarks = MarkFilter.BOOKMARKS in filters || MarkFilter.HIGHLIGHTS !in filters
+    val showsHighlights = MarkFilter.HIGHLIGHTS in filters || MarkFilter.BOOKMARKS !in filters
+    val onlyNoted = MarkFilter.NOTES in filters
+    val shownBookmarks = if (showsBookmarks) bookmarks.filter { !onlyNoted || it.note != null } else emptyList()
+    val shownHighlights = if (showsHighlights) highlights.filter { !onlyNoted || it.note != null } else emptyList()
+    if (shownBookmarks.isEmpty() && shownHighlights.isEmpty()) return null
+    return copy(
+        bookmarks = shownBookmarks,
+        highlights = shownHighlights,
+        total = if (shownBookmarks.isEmpty()) 0 else total,
+        totalHighlights = if (shownHighlights.isEmpty()) 0 else totalHighlights
+    )
+}
+
 // A book stays if its title or author says the text, and then keeps everything marked in it; otherwise it stays
 // with the bookmarks and highlights that say it, if there are any.
 fun BookBookmarks.narrowedTo(query: String): BookBookmarks? {

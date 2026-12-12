@@ -207,6 +207,57 @@ class BookmarksViewModelTest {
         highlights.add(bookId, testLocator(progression = progression), text, HighlightColor.GREEN, note).id
 
     @Test
+    fun `the chips choose the kinds, notes narrows them, and both work with the search`() = runTest {
+        val viewModel = loadedViewModel(
+            bookmark(1, bookId = 1, progression = 0.1, createdAt = 1),
+            bookmark(2, bookId = 1, progression = 0.2, createdAt = 2, note = "ball"),
+            bookmark(3, bookId = 2, progression = 0.5, createdAt = 3)
+        )
+        markPassage(1, 0.3, "Plain passage")
+        markPassage(1, 0.4, "Noted passage", note = "dance")
+        viewModel.onBookSelected(1)
+        fun shown() = viewModel.uiState.value.run {
+            selectedBookmarks.map { it.id } to selectedHighlights.map { it.text }
+        }
+
+        viewModel.onFilterToggled(MarkFilter.HIGHLIGHTS)
+        assertEquals(emptyList<Long>() to listOf("Plain passage", "Noted passage"), shown())
+        // A book with nothing of the kind chosen is left out, and the other kind is not counted.
+        val group = viewModel.uiState.value.books.single()
+        assertEquals(emma, group.book)
+        assertEquals(0, group.total)
+        assertEquals(2, group.totalHighlights)
+
+        viewModel.onFilterToggled(MarkFilter.BOOKMARKS)
+        assertEquals(listOf(1L, 2L) to listOf("Plain passage", "Noted passage"), shown())
+
+        viewModel.onFilterToggled(MarkFilter.NOTES)
+        assertEquals(listOf(2L) to listOf("Noted passage"), shown())
+
+        viewModel.onFilterToggled(MarkFilter.HIGHLIGHTS)
+        assertEquals(listOf(2L) to emptyList<String>(), shown())
+
+        viewModel.onFilterToggled(MarkFilter.BOOKMARKS)
+        viewModel.onQueryChanged("dance")
+        assertEquals(emptyList<Long>() to listOf("Noted passage"), shown())
+
+        viewModel.onFiltersCleared()
+        assertEquals(emptySet<MarkFilter>(), viewModel.uiState.value.filters)
+    }
+
+    @Test
+    fun `the chips are restored from saved state`() = runTest {
+        val all = arrayOf(bookmark(1, bookId = 1, progression = 0.2, createdAt = 1))
+        loadedViewModel(*all).onFilterToggled(MarkFilter.NOTES)
+
+        val restored = loadedViewModel(*all).uiState.value
+
+        assertEquals(setOf(MarkFilter.NOTES), restored.filters)
+        assertTrue(restored.books.isEmpty())
+        assertTrue(restored.hasBookmarks)
+    }
+
+    @Test
     fun `a book with only highlights is listed, with both counts, and its page shows both`() = runTest {
         val viewModel = loadedViewModel(bookmark(1, bookId = 1, progression = 0.8, createdAt = 10))
         markPassage(1, 0.2, "A passage")

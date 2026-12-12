@@ -10,6 +10,10 @@ enum class BookmarkBookSort { RECENT, TITLE, AUTHOR, MOST }
 // How the bookmarks of one book are ordered.
 enum class BookmarkSort { READING_ORDER, NEWEST, OLDEST }
 
+// What the chips narrow the page to. Bookmarks and highlights choose the kinds (none chosen is both), and notes
+// keeps only what has one.
+enum class MarkFilter { BOOKMARKS, HIGHLIGHTS, NOTES }
+
 // A book and what is marked in it, narrowed by the search. The totals count them all, whatever the search.
 data class BookBookmarks(
     val book: Book,
@@ -42,6 +46,7 @@ data class BookmarksUiState(
     val query: String = "",
     val bookSort: BookmarkBookSort = BookmarkBookSort.RECENT,
     val bookmarkSort: BookmarkSort = BookmarkSort.READING_ORDER,
+    val filters: Set<MarkFilter> = emptySet(),
     // Just deleted and still undoable.
     val removed: RemovedMarks = RemovedMarks()
 ) {

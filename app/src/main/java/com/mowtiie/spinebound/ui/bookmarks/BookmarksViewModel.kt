@@ -39,20 +39,23 @@ class BookmarksViewModel @Inject constructor(
         val selectedId: Long,
         val query: String,
         val bookSort: BookmarkBookSort,
-        val bookmarkSort: BookmarkSort
+        val bookmarkSort: BookmarkSort,
+        val filters: Set<MarkFilter>
     )
 
     private val view = combine(
         savedState.getStateFlow(KEY_SELECTED, NO_BOOK),
         savedState.getStateFlow(KEY_QUERY, ""),
         savedState.getStateFlow(KEY_BOOK_SORT, BookmarkBookSort.RECENT.name),
-        savedState.getStateFlow(KEY_BOOKMARK_SORT, BookmarkSort.READING_ORDER.name)
-    ) { selected, query, bookSort, bookmarkSort ->
+        savedState.getStateFlow(KEY_BOOKMARK_SORT, BookmarkSort.READING_ORDER.name),
+        savedState.getStateFlow(KEY_FILTERS, "")
+    ) { selected, query, bookSort, bookmarkSort, filters ->
         View(
             selectedId = selected,
             query = query,
             bookSort = BookmarkBookSort.entries.firstOrNull { it.name == bookSort } ?: BookmarkBookSort.RECENT,
-            bookmarkSort = BookmarkSort.entries.firstOrNull { it.name == bookmarkSort } ?: BookmarkSort.READING_ORDER
+            bookmarkSort = BookmarkSort.entries.firstOrNull { it.name == bookmarkSort } ?: BookmarkSort.READING_ORDER,
+            filters = filtersFrom(filters)
         )
     }
 
@@ -70,17 +73,18 @@ class BookmarksViewModel @Inject constructor(
                 BookBookmarks(book, bookmarksByBook[book.id].orEmpty(), highlightsByBook[book.id].orEmpty())
             }
         val selected = all.firstOrNull { it.book.id == view.selectedId }
+        val selectedShown = selected?.filteredBy(view.filters)?.narrowedTo(view.query)
         BookmarksUiState(
             isLoading = false,
-            books = all.mapNotNull { it.narrowedTo(view.query) }.sortedBy(view.bookSort),
+            books = all.mapNotNull { it.filteredBy(view.filters)?.narrowedTo(view.query) }.sortedBy(view.bookSort),
             hasBookmarks = all.isNotEmpty(),
             selectedBook = selected?.book,
-            selectedBookmarks = selected?.narrowedTo(view.query)?.bookmarks.orEmpty().sortedBy(view.bookmarkSort),
-            selectedHighlights = selected?.narrowedTo(view.query)?.highlights.orEmpty()
-                .highlightsSortedBy(view.bookmarkSort),
+            selectedBookmarks = selectedShown?.bookmarks.orEmpty().sortedBy(view.bookmarkSort),
+            selectedHighlights = selectedShown?.highlights.orEmpty().highlightsSortedBy(view.bookmarkSort),
             query = view.query,
             bookSort = view.bookSort,
             bookmarkSort = view.bookmarkSort,
+            filters = view.filters,
             removed = removed
         )
     }.flowOn(
@@ -105,6 +109,15 @@ class BookmarksViewModel @Inject constructor(
 
     fun onBookmarkSortSelected(sort: BookmarkSort) {
         savedState[KEY_BOOKMARK_SORT] = sort.name
+    }
+
+    fun onFilterToggled(filter: MarkFilter) {
+        val chosen = filtersFrom(savedState[KEY_FILTERS] ?: "")
+        savedState[KEY_FILTERS] = (if (filter in chosen) chosen - filter else chosen + filter).joinToString(",")
+    }
+
+    fun onFiltersCleared() {
+        savedState[KEY_FILTERS] = ""
     }
 
     fun onDelete(bookmark: Bookmark) {
@@ -139,5 +152,9 @@ class BookmarksViewModel @Inject constructor(
         const val KEY_QUERY = "query"
         const val KEY_BOOK_SORT = "book_sort"
         const val KEY_BOOKMARK_SORT = "bookmark_sort"
+        const val KEY_FILTERS = "filters"
+
+        fun filtersFrom(saved: String): Set<MarkFilter> =
+            saved.split(",").mapNotNull { name -> MarkFilter.entries.firstOrNull { it.name == name } }.toSet()
     }
 }

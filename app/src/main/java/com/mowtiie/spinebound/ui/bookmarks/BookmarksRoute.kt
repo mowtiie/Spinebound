@@ -25,6 +25,8 @@ fun BookmarksRoute(
             onQueryChanged = viewModel::onQueryChanged,
             onBookSortSelected = viewModel::onBookSortSelected,
             onBookmarkSortSelected = viewModel::onBookmarkSortSelected,
+            onFilterToggle = viewModel::onFilterToggled,
+            onFiltersClear = viewModel::onFiltersCleared,
             onBookmarkClick = onBookmarkClick,
             onHighlightClick = onHighlightClick,
             onMissingBookClick = onMissingBookClick,

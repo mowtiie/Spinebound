@@ -2,9 +2,12 @@ package com.mowtiie.spinebound.ui.bookmarks
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +30,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -60,6 +65,7 @@ import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.FilterField
+import com.mowtiie.spinebound.ui.components.OptionChip
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
@@ -146,24 +152,56 @@ fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifi
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-        val content = Modifier.padding(innerPadding)
-        when {
-            uiState.isLoading -> Unit
+        Column(Modifier.padding(innerPadding).fillMaxSize()) {
+            if (!uiState.isLoading && uiState.hasBookmarks) {
+                FilterChips(uiState.filters, scrollBehavior.state.overlappedFraction > 0.01f, actions.onFilterToggle)
+            }
+            Box(Modifier.weight(1f)) {
+                when {
+                    uiState.isLoading -> Unit
 
-            uiState.isEmpty -> NoBookmarks(content)
+                    uiState.isEmpty -> NoBookmarks()
 
-            isWide -> TwoPanes(
-                hasDetail = selected != null,
-                listShare = BOOKS_SHARE,
-                list = { BookList(uiState, actions, isSelectable = true, modifier = content) },
-                detail = { BookmarkPage(uiState, actions, showsHeader = true, modifier = content) }
-            )
+                    isWide -> TwoPanes(
+                        hasDetail = selected != null,
+                        listShare = BOOKS_SHARE,
+                        list = { BookList(uiState, actions, isSelectable = true) },
+                        detail = { BookmarkPage(uiState, actions, showsHeader = true) }
+                    )
 
-            selected != null -> BookmarkPage(uiState, actions, showsHeader = false, modifier = content)
+                    selected != null -> BookmarkPage(uiState, actions, showsHeader = false)
 
-            else -> BookList(uiState, actions, isSelectable = false, modifier = content)
+                    else -> BookList(uiState, actions, isSelectable = false)
+                }
+            }
         }
     }
+}
+
+// Under the app bar, and in its color once the list has scrolled under it.
+@Composable
+private fun FilterChips(filters: Set<MarkFilter>, isScrolled: Boolean, onToggle: (MarkFilter) -> Unit) {
+    val color by animateColorAsState(
+        if (isScrolled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(color)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        MarkFilter.entries.forEach { filter ->
+            OptionChip(stringResource(filter.label()), filter in filters) { onToggle(filter) }
+        }
+    }
+}
+
+private fun MarkFilter.label(): Int = when (this) {
+    MarkFilter.BOOKMARKS -> R.string.nav_bookmarks
+    MarkFilter.HIGHLIGHTS -> R.string.reader_highlights
+    MarkFilter.NOTES -> R.string.bookmarks_filter_notes
 }
 
 @Composable
@@ -262,7 +300,7 @@ private fun BookList(
     modifier: Modifier = Modifier
 ) {
     if (uiState.books.isEmpty()) {
-        NoMatches(R.string.bookmarks_no_match_books, modifier.padding(top = 48.dp))
+        NoMatches(R.string.bookmarks_no_match_books, uiState, actions, modifier.padding(top = 48.dp))
         return
     }
     LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -330,7 +368,9 @@ private fun BookmarkPage(
         if (showsHeader) item(key = "header") { BookHeader(book) }
         // A search can leave none, which is not the same as having none.
         if (uiState.selectedBookmarks.isEmpty() && uiState.selectedHighlights.isEmpty()) {
-            item(key = "none") { NoMatches(R.string.bookmarks_no_match_marks, Modifier.padding(top = 48.dp)) }
+            item(key = "none") {
+                NoMatches(R.string.bookmarks_no_match_marks, uiState, actions, Modifier.padding(top = 48.dp))
+            }
         }
         if (uiState.selectedBookmarks.isNotEmpty()) {
             item(key = "bookmarks-heading") { SectionHeading(R.string.nav_bookmarks) }
@@ -417,19 +457,34 @@ private fun BookHeader(book: Book) {
     }
 }
 
+// With chips on, they are what left the page empty, so they can be cleared from here.
 @Composable
-private fun NoMatches(message: Int, modifier: Modifier = Modifier) {
+private fun NoMatches(
+    message: Int,
+    uiState: BookmarksUiState,
+    actions: BookmarksActions,
+    modifier: Modifier = Modifier
+) {
+    val isFiltered = uiState.filters.isNotEmpty()
     Column(
         modifier = modifier.fillMaxWidth().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = stringResource(message),
+            text = stringResource(if (isFiltered) R.string.bookmarks_no_match_filters else message),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
+        if (isFiltered) {
+            TextButton(onClick = actions.onFiltersClear) { Text(stringResource(R.string.bookmarks_clear_filters)) }
+            if (uiState.query.isNotEmpty()) {
+                TextButton(onClick = { actions.onQueryChanged("") }) {
+                    Text(stringResource(R.string.bookmarks_clear_search))
+                }
+            }
+        }
     }
 }
 

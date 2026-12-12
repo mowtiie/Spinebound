@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Favorites and 1 to 5 star ratings: set them on a book's page or for several books at once; favorites show a heart, and the library can filter by favorites and sort by rating.
 - Select books to set their reading status (Auto, Not started, Reading, Finished; Auto follows how far each is read), rate them, favorite them or select them all.
 - A navigation drawer: Library, Bookmarks, History and Settings. Bookmarks lists your books with their bookmark counts, then each book's bookmarks, with sorting and search, and opens the book at that page; History lists what you read, by day.
+- Highlight text while reading in four colors, add a note, and find everything again in the reader's Highlights tab and on the Bookmarks page.
 - A search field in the reader's Chapters and Bookmarks sheet.
 - Smoother page changes from the drawer: the drawer closes, then the old screen fades out and the new one fades in.
 - Search the history by title or author.

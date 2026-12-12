@@ -22,8 +22,8 @@ Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · 
 | File storage | Read in place via SAF URIs with persistable permissions; no copying |
 | Default reading mode | Paginated |
 | Reader page theme | Follows app light/dark by default ("Auto"), user can override |
-| v1.0 features | Library, reader, reader customization, bookmarks with optional notes, favorites and star ratings, in-book search, library import/export |
-| Later | Highlights and notes on selected text, text-to-speech, reading stats, PDF/CBZ, OPDS, WebDAV sync |
+| v1.0 features | Library, reader, reader customization, bookmarks with optional notes, highlights and notes on selected text, favorites and star ratings, in-book search, library import/export |
+| Later | Text-to-speech, reading stats, PDF/CBZ, OPDS, WebDAV sync |
 | License | GPLv3; no proprietary dependencies (keeps F-Droid possible) |
 | Formatting | ktlint (android_studio style) via the ktlint Gradle plugin |
 | Icons | Material Symbols Rounded, outlined; filled only for a selected or on state |
@@ -119,6 +119,19 @@ com.mowtiie.spinebound
 | created_at | Long | |
 | note | String? | the reader's optional note (database version 4) |
 
+**highlights** (`HighlightEntity`, database version 6)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | Long, PK | |
+| book_id | Long, FK → books, CASCADE, indexed | |
+| locator_json | String | the selection's Readium `Locator`, with the quoted words |
+| text | String | the words that were selected |
+| color | String | a `HighlightColor` name: YELLOW, GREEN, BLUE, PINK |
+| note | String? | the reader's optional note |
+| progression | Float | total progression 0..1, to list them in reading order |
+| created_at | Long | |
+
 **watched_folders** (`WatchedFolderEntity`)
 
 | Column | Type | Notes |
@@ -202,7 +215,8 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - Settings lists its four categories beside the chosen one's settings. Watched folders and License stay full screens.
 - Tapping a book in the library opens the reader; a missing book opens its details. Book details opens from the selection toolbar's Details button (one book selected) or the reader's toolbar, and beside the library on wide windows.
 - A navigation drawer (modal below 840dp, permanent from 840dp) leads to Library, Bookmarks, History and Settings, and shows only on those screens. The Library's title is "Library".
-- Bookmarks lists the books that have bookmarks, each with how many; choosing a book lists its bookmarks (beside the list where there is room for two panes, otherwise instead of it). Tapping a bookmark opens the book at that page, and a bookmark can be removed with Undo. A Sort menu orders the books (recently bookmarked, title, author, most bookmarks) or a book's bookmarks (reading order, newest, oldest), and a search narrows the books by title, author and what their bookmarks say, or a book's bookmarks by what they say. History lists books that were opened, newest first, grouped by Today, Yesterday, This week and month; it is read-only.
+- Selecting text in the reader (long press) shows the system's selection menu with Highlight, Note and Copy. Highlight marks the words in the color last used (yellow first) with an Undo notice; Note marks them and opens the highlight's sheet. Tapping a marked passage opens that sheet: the words, four colors, a note, Copy and Delete (with Undo). The same words in the same place are not marked twice. Highlights are drawn as Readium decorations, and are kept with a quote of their text so they still find their place after the layout changes. The Chapters and Bookmarks sheet has a Highlights tab with its own search, and export and import carry them.
+- Bookmarks lists the books that have bookmarks or highlights, each with how many; choosing a book lists its bookmarks and highlights (beside the list where there is room for two panes, otherwise instead of it). Tapping a bookmark or a highlight opens the book at that spot, and either can be removed with Undo. A Sort menu orders the books (recently marked, title, author, most marked) or a book's bookmarks (reading order, newest, oldest), and a search narrows the books by title, author and what their bookmarks and highlights say, or a book's marks by what they say. History lists books that were opened, newest first, grouped by Today, Yesterday, This week and month; it is read-only.
 - Settings has a small top app bar. In About, Author opens the author's GitHub page, and seven taps on Version show a greeting.
 - The library has no Continue reading row and no controls row. A funnel button ("Library Filter") in the top app bar, after Search, opens a sheet with Filter by (status chips: Not started, Reading, Finished, and Missing while missing books are shown), Sort by (chips) and, last, Layout (grid, covers only, list, detailed list). The covers-only grid has 3 columns on a phone. Filters and sort are saved; the filters narrow the shelf only, not the search. Filters that leave no books show "No books match these filters" with "Clear filters".
 - The library's top bar takes a tint once content is scrolled under it. The Add button hides while scrolling down and returns on the way up; it stays while a screen reader is on.

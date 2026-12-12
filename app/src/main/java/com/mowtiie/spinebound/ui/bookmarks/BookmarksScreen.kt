@@ -110,7 +110,7 @@ fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifi
             TopAppBar(
                 title = {
                     if (isSearching) {
-                        SearchTitle(uiState.query, isBookPage, actions.onQueryChanged)
+                        SearchTitle(uiState.query, actions.onQueryChanged)
                     } else {
                         AppBarTitle(if (isBookPage) selected.title else stringResource(R.string.nav_bookmarks))
                     }
@@ -214,14 +214,14 @@ private fun MarkFilter.label(): Int = when (this) {
 }
 
 @Composable
-private fun SearchTitle(query: String, isBookPage: Boolean, onQueryChanged: (String) -> Unit) {
+private fun SearchTitle(query: String, onQueryChanged: (String) -> Unit) {
     val focusRequester = remember { FocusRequester() }
     // Not again after a rotation, which would bring the keyboard back for a search already under way.
     LaunchedEffect(Unit) { if (query.isEmpty()) focusRequester.requestFocus() }
     FilterField(
         value = query,
         onValueChange = onQueryChanged,
-        hint = stringResource(if (isBookPage) R.string.bookmarks_search_hint_book else R.string.bookmarks_search_hint),
+        hint = stringResource(R.string.bookmarks_search_hint),
         modifier = Modifier.focusRequester(focusRequester)
     )
 }

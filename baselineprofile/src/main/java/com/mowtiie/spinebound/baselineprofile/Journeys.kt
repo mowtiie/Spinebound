@@ -53,3 +53,20 @@ fun MacrobenchmarkScope.openBook(title: String, waitMillis: Long) {
     device.findObject(By.text(title))?.click()
     Thread.sleep(waitMillis)
 }
+
+// The test book the profile reads, if the library has it (see docs/PERFORMANCE.md).
+private const val PROFILE_BOOK = "OPEN novel"
+
+// Opens a book, turns a few pages, comes back and opens it again, so that opening and reading are compiled too.
+fun MacrobenchmarkScope.readABook() {
+    if (!device.hasObject(By.text(PROFILE_BOOK))) return
+    repeat(2) {
+        openBook(PROFILE_BOOK, waitMillis = 4_000)
+        repeat(3) {
+            device.click(device.displayWidth * 9 / 10, device.displayHeight / 2)
+            device.waitForIdle()
+        }
+        device.pressBack()
+        waitForLibrary()
+    }
+}

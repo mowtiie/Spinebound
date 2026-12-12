@@ -16,5 +16,6 @@ class BaselineProfileGenerator {
         waitForLibrary()
         flingLibrary()
         visitEveryDestination()
+        readABook()
     }
 }

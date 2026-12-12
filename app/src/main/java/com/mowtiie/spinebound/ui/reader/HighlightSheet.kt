@@ -97,11 +97,9 @@ internal fun HighlightSheet(highlight: Highlight, actions: ReaderActions) {
                 TextButton(onClick = { copy(context, highlight.text) }) {
                     Text(stringResource(R.string.reader_highlight_copy))
                 }
+                // With the note typed so far, so that Undo brings back what was written.
                 TextButton(
-                    onClick = {
-                        actions.onHighlightNoteChange(highlight.id, note)
-                        actions.onHighlightDelete(highlight)
-                    }
+                    onClick = { actions.onHighlightDelete(highlight.copy(note = note.trim().ifEmpty { null })) }
                 ) { Text(stringResource(R.string.reader_highlight_delete), color = MaterialTheme.colorScheme.error) }
                 Box(Modifier.weight(1f))
                 TextButton(onClick = dismiss) { Text(stringResource(R.string.reader_highlight_done)) }

@@ -34,7 +34,9 @@ class HighlightRepositoryTest : DatabaseTest() {
         val first = repository.add(bookId, locator(0.25f), "Some words", HighlightColor.YELLOW)
         val again = repository.add(bookId, locator(0.25f), "Some words", HighlightColor.PINK)
 
-        assertEquals(first, again)
+        assertEquals(true, first.isNew)
+        assertEquals(false, again.isNew)
+        assertEquals(first.id, again.id)
         assertEquals(1, repository.observe(bookId).first().size)
         // What was already there is left as it was.
         assertEquals(HighlightColor.YELLOW, repository.observe(bookId).first().single().color)
@@ -43,7 +45,7 @@ class HighlightRepositoryTest : DatabaseTest() {
     @Test
     fun `color and note can change, and a blank note takes it away`() = runTest {
         val bookId = database.bookDao().insert(book())
-        val id = repository.add(bookId, locator(0.25f), "Some words", HighlightColor.YELLOW)
+        val id = repository.add(bookId, locator(0.25f), "Some words", HighlightColor.YELLOW).id
 
         repository.setColor(id, HighlightColor.BLUE)
         repository.setNote(id, "  Remember  ")

@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.fake
 
+import com.mowtiie.spinebound.data.repository.AddedHighlight
 import com.mowtiie.spinebound.data.repository.HighlightRepository
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
@@ -18,12 +19,20 @@ class FakeHighlightRepository : HighlightRepository {
 
     override fun observeAll(): Flow<List<Highlight>> = highlights
 
-    override suspend fun add(bookId: Long, locator: Locator, text: String, color: HighlightColor, note: String?): Long {
-        highlights.value.firstOrNull { it.bookId == bookId && it.locator == locator }?.let { return it.id }
+    override suspend fun add(
+        bookId: Long,
+        locator: Locator,
+        text: String,
+        color: HighlightColor,
+        note: String?
+    ): AddedHighlight {
+        highlights.value.firstOrNull {
+            it.bookId == bookId && it.locator == locator
+        }?.let { return AddedHighlight(it.id, isNew = false) }
         val progression = locator.locations.totalProgression?.toFloat() ?: 0f
         val added = Highlight(++lastId, bookId, locator, text, color, note, progression, createdAt = 1)
         highlights.update { it + added }
-        return added.id
+        return AddedHighlight(added.id, isNew = true)
     }
 
     override suspend fun setColor(id: Long, color: HighlightColor) =

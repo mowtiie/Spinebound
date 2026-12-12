@@ -18,8 +18,13 @@ interface HighlightRepository {
     // Every book's, in no set order.
     fun observeAll(): Flow<List<Highlight>>
 
-    // Returns the id of the highlight, which is the one already there if this exact passage was marked.
-    suspend fun add(bookId: Long, locator: Locator, text: String, color: HighlightColor, note: String? = null): Long
+    suspend fun add(
+        bookId: Long,
+        locator: Locator,
+        text: String,
+        color: HighlightColor,
+        note: String? = null
+    ): AddedHighlight
 
     suspend fun setColor(id: Long, color: HighlightColor)
 
@@ -31,6 +36,9 @@ interface HighlightRepository {
     // Puts deleted highlights back as they were.
     suspend fun restore(highlights: List<Highlight>)
 }
+
+// isNew is false when this exact passage was already marked: the id is then the one that was there.
+data class AddedHighlight(val id: Long, val isNew: Boolean)
 
 class DefaultHighlightRepository @Inject constructor(private val highlightDao: HighlightDao, private val clock: Clock) :
     HighlightRepository {
@@ -60,6 +68,7 @@ class DefaultHighlightRepository @Inject constructor(private val highlightDao: H
                 createdAt = clock.now()
             )
         )
+        return AddedHighlight(id, isNew = true)
     }
 
     override suspend fun setColor(id: Long, color: HighlightColor) = highlightDao.setColor(id, color.name)

@@ -534,7 +534,7 @@ class ReaderHostFragment : Fragment() {
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
             val current = navigator ?: return false
             lifecycleScope.launch {
-                val selection = current.currentSelection() ?: return@launch
+                val selection = current.currentSelection() ?: return@launch.also { mode.finish() }
                 val text = selection.locator.text.highlight.orEmpty()
                 when (item.itemId) {
                     ITEM_COPY -> copyToClipboard(text)
@@ -542,8 +542,9 @@ class ReaderHostFragment : Fragment() {
                     ITEM_NOTE -> callbacks?.onHighlightRequested(selection.locator, text, withNote = true)
                 }
                 current.clearSelection()
+                // Closed once the selection has been read, which closing it first can clear.
+                mode.finish()
             }
-            mode.finish()
             return true
         }
 

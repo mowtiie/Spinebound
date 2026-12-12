@@ -62,15 +62,15 @@ com.mowtiie.spinebound
 ├── di/                             DatabaseModule, ReadiumModule, DataStoreModule, DispatchersModule
 ├── data/
 │   ├── db/                         AppDatabase, Converters, migration/
-│   ├── db/dao/                     BookDao, BookmarkDao, WatchedFolderDao
-│   ├── db/entity/                  BookEntity, BookmarkEntity, WatchedFolderEntity
+│   ├── db/dao/                     BookDao, BookmarkDao, HighlightDao, WatchedFolderDao
+│   ├── db/entity/                  BookEntity, BookmarkEntity, HighlightEntity, WatchedFolderEntity
 │   ├── preferences/                AppPreferencesRepository, ReaderPreferencesRepository (DataStore)
 │   ├── readium/                    ReadiumServices, CoverExtractor, PublicationMetadataReader
 │   ├── backup/                     BackupRepository, LibraryBackup (import/export file)
 │   ├── importer/                   BookImporter, FolderScanWorker
-│   └── repository/                 BookRepository, BookmarkRepository, FolderRepository
+│   └── repository/                 BookRepository, BookmarkRepository, HighlightRepository, FolderRepository
 ├── domain/
-│   ├── model/                      Book, Bookmark, WatchedFolder, ReaderSettings, enums
+│   ├── model/                      Book, Bookmark, Highlight, WatchedFolder, ReaderSettings, enums
 │   └── usecase/                    only when needed (e.g. ImportBooksUseCase)
 └── ui/
     ├── theme/                      Theme, Color, Type, Shape
@@ -160,7 +160,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 ### Backup and release
 
 - Settings → Library has "Export library" and "Import library". Export writes one JSON file (format `spinebound-library`, version 1) with the app and reader settings and every book that is not removed: its file URI, title, author, other metadata, size, dates, progress, place and finished flag, with its bookmarks and notes. Watched folders and covers are not included. Import matches books the way the importer does (document, then size, title and author): a matched book takes the newer place, stays finished if either copy is, and gains the bookmarks it lacks; any other book is added as missing and relinks when its file is added. A book removed here is not brought back. Settings in the file replace the current ones, except the library filters and how missing books are shown, which stay as they are because either could hide every imported book. Numbers from the file are checked (progress 0–1, font size within its range). The import runs in one transaction and finishes even if Settings is left. A file of another kind, or from a newer version, is refused.
-- Android backup holds the database and preferences only. A restored library shows its books as missing until the folder or files are added again, which brings back places and bookmarks.
+- Android backup holds the database and preferences only. A restored library shows its books as missing until the folder or files are added again, which brings back places, bookmarks and highlights.
 - Debug builds use the application ID suffix `.debug`, so they install beside a release.
 - Release builds are shrunk with R8 and signed from `keystore.properties` when it exists. CI builds them unsigned.
 - Medium and high contrast darken the secondary container, so progress bars and sliders use a lighter track there.

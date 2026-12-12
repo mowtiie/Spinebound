@@ -376,9 +376,16 @@ class ReaderViewModel @Inject constructor(
     fun onHighlightRequested(locator: Locator, text: String, withNote: Boolean) {
         if (text.isBlank()) return
         viewModelScope.launch {
-            val id = highlightRepository.add(bookId, locator, text.trim(), state.value.highlightColor)
+            val added = highlightRepository.add(bookId, locator, text.trim(), state.value.highlightColor)
             state.update {
-                if (withNote) it.copy(openHighlightId = id) else it.copy(highlightNotice = HighlightNotice.Added(id))
+                when {
+                    withNote -> it.copy(openHighlightId = added.id)
+
+                    // Already marked: nothing was added, so there is nothing to take back.
+                    !added.isNew -> it
+
+                    else -> it.copy(highlightNotice = HighlightNotice.Added(added.id))
+                }
             }
         }
     }

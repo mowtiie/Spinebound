@@ -93,6 +93,7 @@
     <string name="reader_highlight_note_label">Note</string>
     <string name="reader_highlight_done">Done</string>
     <string name="reader_highlight_delete">Delete</string>
+    <string name="reader_highlight_delete_named">Delete highlight: %1$s</string>
     <string name="reader_highlight_color">%1$s highlight</string>
     <string name="highlight_color_yellow">Yellow</string>
     <string name="highlight_color_green">Green</string>

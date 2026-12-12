@@ -204,7 +204,7 @@ class BookmarksViewModelTest {
     }
 
     private suspend fun markPassage(bookId: Long, progression: Double, text: String, note: String? = null) =
-        highlights.add(bookId, testLocator(progression = progression), text, HighlightColor.GREEN, note)
+        highlights.add(bookId, testLocator(progression = progression), text, HighlightColor.GREEN, note).id
 
     @Test
     fun `a book with only highlights is listed, with both counts, and its page shows both`() = runTest {

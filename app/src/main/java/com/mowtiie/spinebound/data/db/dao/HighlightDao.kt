@@ -24,6 +24,13 @@ interface HighlightDao {
     @Query("SELECT * FROM ${HighlightEntity.TABLE_NAME} WHERE ${HighlightEntity.COLUMN_ID} = :id")
     suspend fun getById(id: Long): HighlightEntity?
 
+    // The one already there for this exact passage, if any.
+    @Query(
+        "SELECT * FROM ${HighlightEntity.TABLE_NAME} WHERE ${HighlightEntity.COLUMN_BOOK_ID} = :bookId " +
+            "AND ${HighlightEntity.COLUMN_LOCATOR_JSON} = :locatorJson LIMIT 1"
+    )
+    suspend fun findByLocator(bookId: Long, locatorJson: String): HighlightEntity?
+
     @Insert
     suspend fun insert(highlight: HighlightEntity): Long
 

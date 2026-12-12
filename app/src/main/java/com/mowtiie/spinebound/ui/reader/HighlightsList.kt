@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -77,11 +79,13 @@ internal fun HighlightRow(
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         overlineContent = { Text(details) },
         leadingContent = {
+            val colorName = stringResource(highlight.color.label())
             Box(
                 Modifier
                     .size(16.dp)
                     .clip(CircleShape)
                     .background(highlight.color.color())
+                    .semantics { contentDescription = colorName }
             )
         },
         supportingContent = highlight.note?.let { note ->
@@ -97,7 +101,7 @@ internal fun HighlightRow(
         trailingContent = {
             TooltipIconButton(
                 R.drawable.ic_delete,
-                stringResource(R.string.reader_highlight_delete),
+                stringResource(R.string.reader_highlight_delete_named, highlight.text),
                 onClick = { onDelete(highlight) }
             )
         }

@@ -153,10 +153,10 @@ class DefaultBackupRepository @Inject constructor(
                 .map { it.toEntity(bookId) }
             bookmarkDao.insertAll(added)
             bookmarks += added.size
-            val knownHighlights = knownHighlights.getOrPut(bookId) { mutableSetOf() }
+            val knownForBook = knownHighlights.getOrPut(bookId) { mutableSetOf() }
             highlightDao.insertAll(
                 book.highlights
-                    .filter { converters.jsonToLocator(it.locator) != null && knownHighlights.add(it.locator) }
+                    .filter { converters.jsonToLocator(it.locator) != null && knownForBook.add(it.locator) }
                     .map { it.toEntity(bookId) }
             )
         }

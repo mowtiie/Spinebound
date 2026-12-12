@@ -62,7 +62,8 @@ data class BookBackup(
     val isFinished: Boolean = false,
     val isFavorite: Boolean = false,
     val rating: Int? = null,
-    val bookmarks: List<BookmarkBackup> = emptyList()
+    val bookmarks: List<BookmarkBackup> = emptyList(),
+    val highlights: List<HighlightBackup> = emptyList()
 )
 
 @Serializable
@@ -73,4 +74,14 @@ data class BookmarkBackup(
     val progression: Float,
     val createdAt: Long,
     val note: String? = null
+)
+
+@Serializable
+data class HighlightBackup(
+    val locator: String,
+    val text: String,
+    val color: String,
+    val note: String? = null,
+    val progression: Float,
+    val createdAt: Long
 )

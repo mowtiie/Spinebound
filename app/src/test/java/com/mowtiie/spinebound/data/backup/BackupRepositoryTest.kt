@@ -3,10 +3,12 @@ package com.mowtiie.spinebound.data.backup
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.importer.ImportOutcome
 import com.mowtiie.spinebound.data.importer.ImporterTest
+import com.mowtiie.spinebound.data.repository.DefaultHighlightRepository
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -46,6 +48,7 @@ class BackupRepositoryTest : ImporterTest() {
             database,
             database.bookDao(),
             database.bookmarkDao(),
+            database.highlightDao(),
             appPreferences,
             readerPreferences,
             documents,
@@ -181,6 +184,25 @@ class BackupRepositoryTest : ImporterTest() {
         database.bookDao().setRating(listOf(ids.getValue("Emma")), null)
         repository.import("file:bad")
         assertEquals(5, books().first { it.title == "Emma" }.rating)
+    }
+
+    @Test
+    fun `highlights come back with their note, and are not marked twice`() = runTest {
+        appPreferences.emit(AppSettings())
+        importer.import(epub("picker:emma", title = "Emma"), folderId = null)
+        val bookId = books().single().id
+        val highlights = DefaultHighlightRepository(database.highlightDao(), Clock())
+        highlights.add(bookId, locator(0.3f), "Some words", HighlightColor.GREEN, "Remember")
+        repository.export("file:backup")
+        database.highlightDao().deleteByIds(database.highlightDao().getAll().map { it.id })
+
+        repository.import("file:backup")
+        repository.import("file:backup")
+
+        val restored = highlights.observe(bookId).first().single()
+        assertEquals("Some words", restored.text)
+        assertEquals(HighlightColor.GREEN, restored.color)
+        assertEquals("Remember", restored.note)
     }
 
     @Test

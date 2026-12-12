@@ -6,6 +6,7 @@ import com.mowtiie.spinebound.core.DATABASE_NAME
 import com.mowtiie.spinebound.data.db.AppDatabase
 import com.mowtiie.spinebound.data.db.dao.BookDao
 import com.mowtiie.spinebound.data.db.dao.BookmarkDao
+import com.mowtiie.spinebound.data.db.dao.HighlightDao
 import com.mowtiie.spinebound.data.db.dao.WatchedFolderDao
 import dagger.Module
 import dagger.Provides
@@ -27,6 +28,9 @@ object DatabaseModule {
 
     @Provides
     fun provideBookmarkDao(database: AppDatabase): BookmarkDao = database.bookmarkDao()
+
+    @Provides
+    fun provideHighlightDao(database: AppDatabase): HighlightDao = database.highlightDao()
 
     @Provides
     fun provideWatchedFolderDao(database: AppDatabase): WatchedFolderDao = database.watchedFolderDao()

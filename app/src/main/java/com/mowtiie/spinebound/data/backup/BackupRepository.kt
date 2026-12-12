@@ -7,8 +7,10 @@ import com.mowtiie.spinebound.data.db.AppDatabase
 import com.mowtiie.spinebound.data.db.Converters
 import com.mowtiie.spinebound.data.db.dao.BookDao
 import com.mowtiie.spinebound.data.db.dao.BookmarkDao
+import com.mowtiie.spinebound.data.db.dao.HighlightDao
 import com.mowtiie.spinebound.data.db.entity.BookEntity
 import com.mowtiie.spinebound.data.db.entity.BookmarkEntity
+import com.mowtiie.spinebound.data.db.entity.HighlightEntity
 import com.mowtiie.spinebound.data.importer.BookIndex
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.LibraryLock
@@ -18,6 +20,7 @@ import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.ContrastLevel
+import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MAX_RATING
@@ -50,6 +53,7 @@ class DefaultBackupRepository @Inject constructor(
     private val database: AppDatabase,
     private val bookDao: BookDao,
     private val bookmarkDao: BookmarkDao,
+    private val highlightDao: HighlightDao,
     private val appPreferences: AppPreferencesRepository,
     private val readerPreferences: ReaderPreferencesRepository,
     private val documentSource: DocumentSource,
@@ -75,8 +79,11 @@ class DefaultBackupRepository @Inject constructor(
             reader = readerPreferences.settings.first().toBackup(),
             books = lock.withLock {
                 val bookmarks = bookmarkDao.getAll().groupBy { it.bookId }
+                val highlights = highlightDao.getAll().groupBy { it.bookId }
                 // Removed books are on their way out, waiting only for Undo to run out.
-                bookDao.getAll().filterNot { it.isRemoved }.map { it.toBackup(bookmarks[it.id].orEmpty()) }
+                bookDao.getAll().filterNot {
+                    it.isRemoved
+                }.map { it.toBackup(bookmarks[it.id].orEmpty(), highlights[it.id].orEmpty()) }
             }
         )
         if (files.write(uri, json.encodeToString(backup))) BackupOutcome.Exported else BackupOutcome.Failed
@@ -116,6 +123,11 @@ class DefaultBackupRepository @Inject constructor(
             .groupBy({ it.bookId }, { it.locatorJson to it.createdAt })
             .mapValues { it.value.toMutableSet() }
             .toMutableMap()
+        // The same, for highlights: a passage already marked is not marked twice.
+        val knownHighlights = highlightDao.getAll()
+            .groupBy({ it.bookId }, { it.locatorJson })
+            .mapValues { it.value.toMutableSet() }
+            .toMutableMap()
         for (book in backupBooks) {
             val match = (
                 index.findByKey(documentSource.documentKey(book.uri))
@@ -141,6 +153,12 @@ class DefaultBackupRepository @Inject constructor(
                 .map { it.toEntity(bookId) }
             bookmarkDao.insertAll(added)
             bookmarks += added.size
+            val knownHighlights = knownHighlights.getOrPut(bookId) { mutableSetOf() }
+            highlightDao.insertAll(
+                book.highlights
+                    .filter { converters.jsonToLocator(it.locator) != null && knownHighlights.add(it.locator) }
+                    .map { it.toEntity(bookId) }
+            )
         }
         return books to bookmarks
     }
@@ -160,7 +178,7 @@ class DefaultBackupRepository @Inject constructor(
         if (rating != null && current.rating == null) bookDao.setRating(listOf(current.id), rating)
     }
 
-    private fun BookEntity.toBackup(bookmarks: List<BookmarkEntity>) = BookBackup(
+    private fun BookEntity.toBackup(bookmarks: List<BookmarkEntity>, highlights: List<HighlightEntity>) = BookBackup(
         uri = uri,
         title = title,
         author = author,
@@ -177,6 +195,9 @@ class DefaultBackupRepository @Inject constructor(
         rating = rating,
         bookmarks = bookmarks.map {
             BookmarkBackup(it.locatorJson, it.chapterTitle, it.snippet, it.progression, it.createdAt, it.note)
+        },
+        highlights = highlights.map {
+            HighlightBackup(it.locatorJson, it.text, it.color, it.note, it.progression, it.createdAt)
         }
     )
 
@@ -196,6 +217,17 @@ class DefaultBackupRepository @Inject constructor(
         isMissing = true,
         isFavorite = isFavorite,
         rating = rating.asRating()
+    )
+
+    private fun HighlightBackup.toEntity(bookId: Long) = HighlightEntity(
+        bookId = bookId,
+        locatorJson = locator,
+        text = text,
+        // A color this version does not know is not a reason to refuse the highlight.
+        color = HighlightColor.entries.firstOrNull { it.name == color }?.name ?: HighlightColor.YELLOW.name,
+        note = note,
+        progression = progression.asProgression(),
+        createdAt = createdAt
     )
 
     private fun BookmarkBackup.toEntity(bookId: Long) = BookmarkEntity(

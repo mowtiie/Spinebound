@@ -1,62 +1,60 @@
+<div align="center">
+
+<img src="metadata/en-US/images/icon.png" alt="Spinebound icon" width="160" height="160">
+
 # Spinebound
 
-An open-source EPUB reader for Android with a Material 3 Expressive interface.
+**A quiet place to read your EPUB books.**
 
-Spinebound is preparing its first release. You can build a library of your EPUB files, read them, adjust the display, keep bookmarks and search inside a book.
+Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expressive interface. It works offline and doesn't request the internet permission, so your books and your reading stay on your device.
+
+![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
+
+</div>
 
 ## Features
 
-- **Library:** add single files or watched folders, grid or list, sorting and search. Books are read where they are, never copied.
-- **Reader:** paginated or scrolling reading, table of contents, and your position saved per book.
-- **Customization:** Auto, Day, Sepia and Night page themes, font, size, spacing, margins and alignment.
-- **Bookmarks:** save, browse and jump back to places in a book.
-- **In-book search**
+* **Your files stay put:** add single books or whole folders. Books are read where they are, never copied, and watched folders are checked for new ones.
+* **Library your way:** grid, covers-only or detailed list, with sorting, filtering and search.
+* **Comfortable reading:** paginated or scrolling, a table of contents, your place saved in every book, and two pages side by side in wide landscape.
+* **Page themes and typography:** Auto, Day, Sepia and Night pages, plus font, size, spacing, margins and alignment.
+* **Highlights and notes:** highlight, underline or strike through passages in four colors, add notes, share a passage, and export a book's highlights as Markdown.
+* **Bookmarks:** mark a page, with an optional note, and find every bookmark in one place.
+* **In-book search:** results by chapter, with the match marked on the page.
+* **Favorites and ratings:** mark favorites, give 1 to 5 stars and track what you've finished.
+* **History:** see what you read, day by day.
+* **Backup:** export your library, places, bookmarks and settings to a file and import them again.
+* **Large screens and accessibility:** book details beside the library on tablets, and screen reader support while reading.
+* **Themes and privacy:** light and dark, three contrast levels and optional dynamic color. Crash reports are never sent automatically.
 
-EPUB is the only format in v1.0. The full plan is in [docs/SPEC.md](docs/SPEC.md).
+<!-- Uncomment once the images are in metadata/en-US/images/phoneScreenshots/.
 
-## Building
+## Screenshots
 
-You need JDK 17 or newer and the Android SDK with platform 37.1. The app runs on Android 10 (API 29) and later.
+<div align="center">
+  <img src="metadata/en-US/images/phoneScreenshots/screenshot-1.png" alt="The library on Android" width="30%" />
+  <img src="metadata/en-US/images/phoneScreenshots/screenshot-2.png" alt="Reading a book" width="30%" />
+  <img src="metadata/en-US/images/phoneScreenshots/screenshot-3.png" alt="Highlights and notes" width="30%" />
+</div>
 
-```sh
-./gradlew :app:assembleDebug        # debug APK in app/build/outputs/apk/debug/
-./gradlew :app:testDebugUnitTest    # unit tests
-./gradlew ktlintCheck               # lint; ktlintFormat fixes most findings
-```
+-->
 
-Debug builds are installed as "Spinebound Dev", beside any released copy.
+## Getting started
 
-## Release builds
+You need Android 10 or later. Spinebound reads EPUB files; there's no account to create and no server to set up.
 
-`./gradlew :app:assembleRelease` shrinks the app with R8. To sign it, create a key once:
+1. Tap the add button in the library.
+2. Choose **Files** to add single books, or **Folder** to add everything in a folder and keep watching it.
+3. Tap a book to start reading.
 
-```sh
-keytool -genkeypair -v -keystore spinebound-release.jks -alias spinebound -keyalg RSA -keysize 4096 -validity 10000
-```
+To build the app yourself, see [docs/BUILDING.md](docs/BUILDING.md).
 
-and describe it in `keystore.properties` at the root of the project:
+## Download
 
-```properties
-storeFile=spinebound-release.jks
-storePassword=your-password
-keyAlias=spinebound
-keyPassword=your-password
-```
-
-The two passwords are the same: the kind of keystore `keytool` creates has only one.
-
-Each release build also saves its R8 mapping file in `release/`, which you need to read
-[crash reports](docs/CRASH_REPORTS.md) from that build.
-
-Both files are ignored by git. Keep a copy of them somewhere safe: an installed app can only be updated by a
-build signed with the same key. Use forward slashes if `storeFile` is a full path. Without
-`keystore.properties` the release APK is built unsigned.
+The first release isn't out yet. When it is, you'll find the `.apk` on the [Releases](https://github.com/mowtiie/Spinebound/releases) page.
 
 ## License
 
-Spinebound is free software, released under the [GNU General Public License v3.0](LICENSE).
+This project is licensed under the GNU General Public License v3.0. See the [LICENSE](LICENSE) file for details.
 
-Icons are [Material Symbols](https://github.com/google/material-design-icons) by Google, licensed under the Apache License 2.0.
-
-The other libraries and fonts it includes are listed in
-[THIRD_PARTY_NOTICES.txt](app/src/main/assets/THIRD_PARTY_NOTICES.txt).
+Icons are [Material Symbols](https://github.com/google/material-design-icons) by Google, licensed under the Apache License 2.0. The other libraries and fonts it includes are listed in [THIRD_PARTY_NOTICES.txt](app/src/main/assets/THIRD_PARTY_NOTICES.txt).

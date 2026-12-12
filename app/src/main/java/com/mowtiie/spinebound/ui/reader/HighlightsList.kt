@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Highlight
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import java.text.DateFormat
 import java.util.Date
@@ -80,13 +83,31 @@ internal fun HighlightRow(
         overlineContent = { Text(details) },
         leadingContent = {
             val colorName = stringResource(highlight.color.label())
-            Box(
-                Modifier
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(highlight.color.color())
-                    .semantics { contentDescription = colorName }
-            )
+            // A line under the dot says the words were underlined.
+            val description = if (highlight.style == HighlightStyle.UNDERLINE) {
+                stringResource(R.string.reader_highlight_underlined, colorName)
+            } else {
+                colorName
+            }
+            Column(
+                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Box(
+                    Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(highlight.color.color())
+                )
+                if (highlight.style == HighlightStyle.UNDERLINE) {
+                    Box(
+                        Modifier
+                            .width(16.dp)
+                            .height(2.dp)
+                            .background(highlight.color.color())
+                    )
+                }
+            }
         },
         supportingContent = highlight.note?.let { note ->
             {

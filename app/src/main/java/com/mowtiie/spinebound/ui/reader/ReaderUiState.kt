@@ -3,7 +3,6 @@ package com.mowtiie.spinebound.ui.reader
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.Highlight
-import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.TocEntry
@@ -62,8 +61,6 @@ data class ReaderUiState(
     val openHighlightId: Long? = null,
     // Opened to write a note, so the note field takes the keyboard. Cleared once it has.
     val focusesHighlightNote: Boolean = false,
-    // The color a new highlight gets: the one last chosen.
-    val highlightColor: HighlightColor = HighlightColor.YELLOW,
     val highlightNotice: HighlightNotice? = null,
     // The bookmarks on the screen being shown.
     val pageBookmarks: List<Bookmark> = emptyList(),

@@ -44,6 +44,12 @@ interface HighlightDao {
     suspend fun setColor(id: Long, color: String)
 
     @Query(
+        "UPDATE ${HighlightEntity.TABLE_NAME} SET ${HighlightEntity.COLUMN_STYLE} = :style " +
+            "WHERE ${HighlightEntity.COLUMN_ID} = :id"
+    )
+    suspend fun setStyle(id: Long, style: String)
+
+    @Query(
         "UPDATE ${HighlightEntity.TABLE_NAME} SET ${HighlightEntity.COLUMN_NOTE} = :note " +
             "WHERE ${HighlightEntity.COLUMN_ID} = :id"
     )

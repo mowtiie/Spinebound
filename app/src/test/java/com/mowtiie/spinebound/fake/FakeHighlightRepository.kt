@@ -4,6 +4,7 @@ import com.mowtiie.spinebound.data.repository.AddedHighlight
 import com.mowtiie.spinebound.data.repository.HighlightRepository
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -24,19 +25,23 @@ class FakeHighlightRepository : HighlightRepository {
         locator: Locator,
         text: String,
         color: HighlightColor,
-        note: String?
+        note: String?,
+        style: HighlightStyle
     ): AddedHighlight {
         highlights.value.firstOrNull {
             it.bookId == bookId && it.locator == locator
         }?.let { return AddedHighlight(it.id, isNew = false) }
         val progression = locator.locations.totalProgression?.toFloat() ?: 0f
-        val added = Highlight(++lastId, bookId, locator, text, color, note, progression, createdAt = 1)
+        val added = Highlight(++lastId, bookId, locator, text, color, note, progression, createdAt = 1, style = style)
         highlights.update { it + added }
         return AddedHighlight(added.id, isNew = true)
     }
 
     override suspend fun setColor(id: Long, color: HighlightColor) =
         highlights.update { all -> all.map { if (it.id == id) it.copy(color = color) else it } }
+
+    override suspend fun setStyle(id: Long, style: HighlightStyle) =
+        highlights.update { all -> all.map { if (it.id == id) it.copy(style = style) else it } }
 
     override suspend fun setNote(id: Long, note: String?) = highlights.update { all ->
         all.map { if (it.id == id) it.copy(note = note?.trim()?.ifEmpty { null }) else it }

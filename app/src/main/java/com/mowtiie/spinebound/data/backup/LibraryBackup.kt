@@ -83,5 +83,6 @@ data class HighlightBackup(
     val color: String,
     val note: String? = null,
     val progression: Float,
-    val createdAt: Long
+    val createdAt: Long,
+    val style: String = "HIGHLIGHT"
 )

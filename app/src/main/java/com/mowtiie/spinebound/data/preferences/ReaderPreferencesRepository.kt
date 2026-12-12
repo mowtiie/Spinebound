@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -36,6 +38,11 @@ interface ReaderPreferencesRepository {
 
     suspend fun setPublisherStyles(enabled: Boolean)
 
+    // Not part of the display settings, so resetting those leaves the pen.
+    suspend fun setHighlightColor(color: HighlightColor)
+
+    suspend fun setHighlightStyle(style: HighlightStyle)
+
     suspend fun resetToDefaults()
 }
 
@@ -61,6 +68,10 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
 
     override suspend fun setPublisherStyles(enabled: Boolean) = set(PUBLISHER_STYLES, enabled)
 
+    override suspend fun setHighlightColor(color: HighlightColor) = set(HIGHLIGHT_COLOR, color.name)
+
+    override suspend fun setHighlightStyle(style: HighlightStyle) = set(HIGHLIGHT_STYLE, style.name)
+
     // Removes only the reader's keys: the app preferences share the same store.
     override suspend fun resetToDefaults() {
         dataStore.edit { preferences -> ALL_KEYS.forEach { preferences.remove(it) } }
@@ -80,7 +91,9 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
             pageMargins = enum(PAGE_MARGINS, defaults.pageMargins),
             textAlignment = enum(TEXT_ALIGNMENT, defaults.textAlignment),
             readingMode = enum(READING_MODE, defaults.readingMode),
-            publisherStyles = this[PUBLISHER_STYLES] ?: defaults.publisherStyles
+            publisherStyles = this[PUBLISHER_STYLES] ?: defaults.publisherStyles,
+            highlightColor = enum(HIGHLIGHT_COLOR, defaults.highlightColor),
+            highlightStyle = enum(HIGHLIGHT_STYLE, defaults.highlightStyle)
         )
     }
 
@@ -93,6 +106,8 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
         const val KEY_TEXT_ALIGNMENT = "text_alignment"
         const val KEY_READING_MODE = "reading_mode"
         const val KEY_PUBLISHER_STYLES = "publisher_styles"
+        const val KEY_HIGHLIGHT_COLOR = "highlight_color"
+        const val KEY_HIGHLIGHT_STYLE = "highlight_style"
 
         private val READER_THEME = stringPreferencesKey(KEY_READER_THEME)
         private val FONT_SIZE = floatPreferencesKey(KEY_FONT_SIZE)
@@ -102,6 +117,8 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
         private val TEXT_ALIGNMENT = stringPreferencesKey(KEY_TEXT_ALIGNMENT)
         private val READING_MODE = stringPreferencesKey(KEY_READING_MODE)
         private val PUBLISHER_STYLES = booleanPreferencesKey(KEY_PUBLISHER_STYLES)
+        private val HIGHLIGHT_COLOR = stringPreferencesKey(KEY_HIGHLIGHT_COLOR)
+        private val HIGHLIGHT_STYLE = stringPreferencesKey(KEY_HIGHLIGHT_STYLE)
 
         private val ALL_KEYS = listOf(
             READER_THEME,

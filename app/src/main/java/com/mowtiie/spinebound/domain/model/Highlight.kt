@@ -11,5 +11,6 @@ data class Highlight(
     val color: HighlightColor,
     val note: String?,
     val progression: Float,
-    val createdAt: Long
+    val createdAt: Long,
+    val style: HighlightStyle = HighlightStyle.HIGHLIGHT
 )

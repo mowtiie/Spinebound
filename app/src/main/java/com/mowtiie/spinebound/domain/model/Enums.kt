@@ -20,6 +20,9 @@ enum class SearchField { TITLE, AUTHOR, PUBLISHER, LANGUAGE, DESCRIPTION }
 // The colors a passage can be marked with. Names are stored.
 enum class HighlightColor { YELLOW, GREEN, BLUE, PINK }
 
+// Filled behind the words, or a line under them. Names are stored.
+enum class HighlightStyle { HIGHLIGHT, UNDERLINE }
+
 enum class ReaderTheme { AUTO, DAY, SEPIA, NIGHT }
 
 enum class ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }

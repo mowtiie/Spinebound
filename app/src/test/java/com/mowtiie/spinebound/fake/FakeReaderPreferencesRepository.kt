@@ -1,6 +1,8 @@
 package com.mowtiie.spinebound.fake
 
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
+import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -30,5 +32,11 @@ class FakeReaderPreferencesRepository : ReaderPreferencesRepository {
 
     override suspend fun setPublisherStyles(enabled: Boolean) = settings.update { it.copy(publisherStyles = enabled) }
 
-    override suspend fun resetToDefaults() = settings.update { ReaderSettings() }
+    override suspend fun setHighlightColor(color: HighlightColor) = settings.update { it.copy(highlightColor = color) }
+
+    override suspend fun setHighlightStyle(style: HighlightStyle) = settings.update { it.copy(highlightStyle = style) }
+
+    override suspend fun resetToDefaults() = settings.update {
+        ReaderSettings(highlightColor = it.highlightColor, highlightStyle = it.highlightStyle)
+    }
 }

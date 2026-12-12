@@ -31,7 +31,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -42,6 +44,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,15 +68,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.text.DateFormat
@@ -121,6 +128,7 @@ internal fun HighlightSheet(highlight: Highlight, uiState: ReaderUiState, action
             onNoteChange = { note = it },
             noteFocus = noteFocus,
             onColorSelect = { actions.onHighlightColorSelect(highlight.id, it) },
+            onStyleSelect = { actions.onHighlightStyleSelect(highlight.id, it) },
             onCopy = { copy(context, highlight.text) },
             onShare = {
                 share(context, shareText(highlight.text, uiState.bookTitle, uiState.bookAuthor, note.text))
@@ -139,6 +147,7 @@ private fun HighlightSheetContent(
     onNoteChange: (TextFieldValue) -> Unit,
     noteFocus: FocusRequester,
     onColorSelect: (HighlightColor) -> Unit,
+    onStyleSelect: (HighlightStyle) -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
@@ -161,6 +170,7 @@ private fun HighlightSheetContent(
                 Quote(highlight)
                 PassageActions(onCopy, onShare)
             }
+            Section(R.string.reader_highlight_style_heading) { StyleButtons(highlight.style, onStyleSelect) }
             Section(R.string.reader_highlight_color_heading) { Swatches(highlight.color, onColorSelect) }
             Section(R.string.reader_highlight_note_label) { NoteField(note, onNoteChange, noteFocus) }
             Button(onClick = onDone, modifier = Modifier.align(Alignment.End)) {
@@ -216,7 +226,53 @@ private fun PassageAction(icon: Int, label: Int, onClick: () -> Unit) {
     }
 }
 
-// The passage, with a bar in its color down the side.
+// Connected button group, as for the library's layouts.
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun StyleButtons(selected: HighlightStyle, onSelect: (HighlightStyle) -> Unit) {
+    Row(
+        modifier = Modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
+        HighlightStyle.entries.forEachIndexed { index, style ->
+            ToggleButton(
+                checked = style == selected,
+                onCheckedChange = { onSelect(style) },
+                shapes = if (index == 0) {
+                    ButtonGroupDefaults.connectedLeadingButtonShapes()
+                } else {
+                    ButtonGroupDefaults.connectedTrailingButtonShapes()
+                },
+                // The default unchecked container is nearly the sheet's own color.
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                modifier = Modifier.semantics { role = Role.RadioButton }
+            ) {
+                Icon(
+                    painter = painterResource(style.icon()),
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize)
+                )
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(style.label()))
+            }
+        }
+    }
+}
+
+private fun HighlightStyle.icon(): Int = when (this) {
+    HighlightStyle.HIGHLIGHT -> R.drawable.ic_ink_highlighter
+    HighlightStyle.UNDERLINE -> R.drawable.ic_format_underlined
+}
+
+private fun HighlightStyle.label(): Int = when (this) {
+    HighlightStyle.HIGHLIGHT -> R.string.reader_highlight
+    HighlightStyle.UNDERLINE -> R.string.reader_highlight_underline
+}
+
+// The passage, with a bar in its color down the side, or a line under the words for an underline.
 @Composable
 private fun Quote(highlight: Highlight) {
     val style = MaterialTheme.typography.bodyLarge
@@ -230,20 +286,26 @@ private fun Quote(highlight: Highlight) {
                 .padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .clip(CircleShape)
-                    .background(highlight.color.color())
-            )
+            if (highlight.style == HighlightStyle.HIGHLIGHT) {
+                Box(
+                    Modifier
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(highlight.color.color())
+                )
+            }
             Text(
                 text = highlight.text,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(max = maxHeight)
                     .verticalScroll(rememberScrollState()),
-                style = style
+                style = if (highlight.style == HighlightStyle.UNDERLINE) {
+                    style.copy(textDecoration = TextDecoration.Underline)
+                } else {
+                    style
+                }
             )
         }
     }
@@ -366,6 +428,7 @@ private fun SheetPreview(note: String?) {
                 onNoteChange = {},
                 noteFocus = remember { FocusRequester() },
                 onColorSelect = {},
+                onStyleSelect = {},
                 onCopy = {},
                 onShare = {},
                 onDelete = {},

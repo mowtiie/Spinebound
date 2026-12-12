@@ -6,6 +6,7 @@ import com.mowtiie.spinebound.data.db.dao.HighlightDao
 import com.mowtiie.spinebound.data.db.entity.HighlightEntity
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -23,10 +24,13 @@ interface HighlightRepository {
         locator: Locator,
         text: String,
         color: HighlightColor,
-        note: String? = null
+        note: String? = null,
+        style: HighlightStyle = HighlightStyle.HIGHLIGHT
     ): AddedHighlight
 
     suspend fun setColor(id: Long, color: HighlightColor)
+
+    suspend fun setStyle(id: Long, style: HighlightStyle)
 
     // A blank note takes the note away.
     suspend fun setNote(id: Long, note: String?)
@@ -56,7 +60,8 @@ class DefaultHighlightRepository @Inject constructor(private val highlightDao: H
         locator: Locator,
         text: String,
         color: HighlightColor,
-        note: String?
+        note: String?,
+        style: HighlightStyle
     ): AddedHighlight {
         val json = checkNotNull(converters.locatorToJson(locator))
         // Selecting the same words again must not stack a second mark on them.
@@ -69,13 +74,16 @@ class DefaultHighlightRepository @Inject constructor(private val highlightDao: H
                 color = color.name,
                 note = note?.takeIf { it.isNotBlank() },
                 progression = locator.locations.totalProgression?.toFloat()?.coerceIn(0f, 1f) ?: 0f,
-                createdAt = clock.now()
+                createdAt = clock.now(),
+                style = style.name
             )
         )
         return AddedHighlight(id, isNew = true)
     }
 
     override suspend fun setColor(id: Long, color: HighlightColor) = highlightDao.setColor(id, color.name)
+
+    override suspend fun setStyle(id: Long, style: HighlightStyle) = highlightDao.setStyle(id, style.name)
 
     override suspend fun setNote(id: Long, note: String?) = highlightDao.setNote(id, note?.trim()?.ifEmpty { null })
 
@@ -91,7 +99,8 @@ class DefaultHighlightRepository @Inject constructor(private val highlightDao: H
                 color = it.color.name,
                 note = it.note,
                 progression = it.progression,
-                createdAt = it.createdAt
+                createdAt = it.createdAt,
+                style = it.style.name
             )
         }
     )
@@ -100,6 +109,7 @@ class DefaultHighlightRepository @Inject constructor(private val highlightDao: H
         val locator = converters.jsonToLocator(locatorJson) ?: return null
         // A color this version does not know is shown in the first one, not a reason to lose the highlight.
         val color = HighlightColor.entries.firstOrNull { it.name == color } ?: HighlightColor.YELLOW
-        return Highlight(id, bookId, locator, text, color, note, progression, createdAt)
+        val style = HighlightStyle.entries.firstOrNull { it.name == style } ?: HighlightStyle.HIGHLIGHT
+        return Highlight(id, bookId, locator, text, color, note, progression, createdAt, style)
     }
 }

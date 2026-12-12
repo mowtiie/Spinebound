@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.ui.reader
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.domain.model.TocEntry
 
@@ -40,6 +41,7 @@ data class ReaderActions(
     val onBookmarkDelete: (Bookmark) -> Unit = {},
     val onRemovalUndo: () -> Unit = {},
     val onHighlightColorSelect: (Long, HighlightColor) -> Unit = { _, _ -> },
+    val onHighlightStyleSelect: (Long, HighlightStyle) -> Unit = { _, _ -> },
     val onHighlightNoteChange: (Long, String) -> Unit = { _, _ -> },
     val onHighlightDelete: (Highlight) -> Unit = {},
     val onHighlightSheetDismiss: () -> Unit = {},

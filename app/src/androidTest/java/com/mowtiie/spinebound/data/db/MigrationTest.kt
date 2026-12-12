@@ -154,6 +154,29 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate6To7_keepsHighlights_asFilledOnes() {
+        helper.createDatabase(DATABASE, 6).use { database ->
+            database.execSQL(
+                "INSERT INTO books (id, uri, title, file_size, added_at, progression, locator_json, is_finished, " +
+                    "is_missing, folder_id, is_removed, removed_with_folder, is_favorite, rating) " +
+                    "VALUES (1, 'content://books/1', 'Middlemarch', 1024, 5, 0.5, '{}', 0, 0, NULL, 0, 0, 0, NULL)"
+            )
+            database.execSQL(
+                "INSERT INTO highlights (id, book_id, locator_json, text, color, note, progression, created_at) " +
+                    "VALUES (1, 1, '{}', 'words', 'GREEN', NULL, 0.5, 7)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 7, true).use { database ->
+            database.query("SELECT style, color FROM highlights").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("HIGHLIGHT", cursor.getString(0))
+                assertEquals("GREEN", cursor.getString(1))
+            }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

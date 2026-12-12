@@ -9,6 +9,7 @@ import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -192,7 +193,14 @@ class BackupRepositoryTest : ImporterTest() {
         importer.import(epub("picker:emma", title = "Emma"), folderId = null)
         val bookId = books().single().id
         val highlights = DefaultHighlightRepository(database.highlightDao(), Clock())
-        highlights.add(bookId, locator(0.3f), "Some words", HighlightColor.GREEN, "Remember")
+        highlights.add(
+            bookId,
+            locator(0.3f),
+            "Some words",
+            HighlightColor.GREEN,
+            "Remember",
+            HighlightStyle.UNDERLINE
+        )
         repository.export("file:backup")
         database.highlightDao().deleteByIds(database.highlightDao().getAll().map { it.id })
 
@@ -202,6 +210,7 @@ class BackupRepositoryTest : ImporterTest() {
         val restored = highlights.observe(bookId).first().single()
         assertEquals("Some words", restored.text)
         assertEquals(HighlightColor.GREEN, restored.color)
+        assertEquals(HighlightStyle.UNDERLINE, restored.style)
         assertEquals("Remember", restored.note)
     }
 

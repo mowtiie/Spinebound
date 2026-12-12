@@ -25,6 +25,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.data.readium.ReaderSession
 import com.mowtiie.spinebound.data.readium.ReaderSessionStore
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import dagger.hilt.android.AndroidEntryPoint
@@ -44,6 +45,7 @@ import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.navigator.epub.css.ColCount
 import org.readium.r2.navigator.epub.css.RsProperties
+import org.readium.r2.navigator.html.HtmlDecorationTemplates
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.preferences.ColumnCount
@@ -240,7 +242,11 @@ class ReaderHostFragment : Fragment() {
     // Draws the book's highlights, replacing those drawn before.
     fun setHighlights(highlights: List<HighlightMark>) {
         highlightMarks = highlights.map {
-            Decoration(it.id.toString(), it.locator, Decoration.Style.Highlight(it.tint))
+            val style = when (it.style) {
+                HighlightStyle.HIGHLIGHT -> Decoration.Style.Highlight(it.tint)
+                HighlightStyle.UNDERLINE -> Decoration.Style.Underline(it.tint)
+            }
+            Decoration(it.id.toString(), it.locator, style)
         }
         navigator?.let { applyHighlights(it) }
     }
@@ -515,6 +521,8 @@ class ReaderHostFragment : Fragment() {
         // The reader does its own padding, so the text does not move when the system bars come and go.
         configuration = EpubNavigatorFragment.Configuration {
             shouldApplyInsetsPadding = false
+            // A thicker line than Readium's, so that a pale pen still shows under the words.
+            decorationTemplates = HtmlDecorationTemplates.defaultTemplates(lineWeight = UNDERLINE_WIDTH_PX)
             selectionActionModeCallback = SelectionMenu()
             if (appearance.isWideLandscape) readiumCssRsProperties = TWO_COLUMNS
         }
@@ -563,6 +571,7 @@ class ReaderHostFragment : Fragment() {
         const val ITEM_NOTE = 2
         const val ITEM_COPY = 3
         const val HIGHLIGHT_GROUP = "highlights"
+        const val UNDERLINE_WIDTH_PX = 3
         const val SETTLE_INTERVAL_MILLIS = 250L
         const val SETTLE_CHECKS = 24
         const val DRAWN_GIVE_UP_MILLIS = 120_000L
@@ -583,7 +592,7 @@ class ReaderHostFragment : Fragment() {
 }
 
 // A passage to draw in a color.
-class HighlightMark(val id: Long, val locator: Locator, @ColorInt val tint: Int)
+class HighlightMark(val id: Long, val locator: Locator, @ColorInt val tint: Int, val style: HighlightStyle)
 
 // Notices a drag on the page without taking it away from the navigator. A tap alone moves nothing; the taps
 // that turn pages arrive as commands.

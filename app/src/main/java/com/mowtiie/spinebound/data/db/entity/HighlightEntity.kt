@@ -39,7 +39,10 @@ data class HighlightEntity(
     @ColumnInfo(name = COLUMN_PROGRESSION)
     val progression: Float,
     @ColumnInfo(name = COLUMN_CREATED_AT)
-    val createdAt: Long
+    val createdAt: Long,
+    // A HighlightStyle name.
+    @ColumnInfo(name = COLUMN_STYLE, defaultValue = DEFAULT_STYLE)
+    val style: String = DEFAULT_STYLE
 ) {
     companion object {
         const val TABLE_NAME = "highlights"
@@ -51,5 +54,7 @@ data class HighlightEntity(
         const val COLUMN_NOTE = "note"
         const val COLUMN_PROGRESSION = "progression"
         const val COLUMN_CREATED_AT = "created_at"
+        const val COLUMN_STYLE = "style"
+        const val DEFAULT_STYLE = "HIGHLIGHT"
     }
 }

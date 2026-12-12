@@ -17,6 +17,7 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -377,7 +378,15 @@ class ReaderViewModel @Inject constructor(
     fun onHighlightRequested(locator: Locator, text: String, withNote: Boolean) {
         if (text.isBlank()) return
         viewModelScope.launch {
-            val added = highlightRepository.add(bookId, locator, text.trim(), state.value.highlightColor)
+            // Read from the store, which has the latest pick even before the screen has heard of it.
+            val pen = readerPreferencesRepository.settings.first()
+            val added = highlightRepository.add(
+                bookId,
+                locator,
+                text.trim(),
+                pen.highlightColor,
+                style = pen.highlightStyle
+            )
             state.update {
                 when {
                     withNote -> it.copy(openHighlightId = added.id, focusesHighlightNote = true)
@@ -408,8 +417,17 @@ class ReaderViewModel @Inject constructor(
     fun onHighlightSheetDismissed() = state.update { it.copy(openHighlightId = null, focusesHighlightNote = false) }
 
     fun onHighlightColorSelected(id: Long, color: HighlightColor) {
-        state.update { it.copy(highlightColor = color) }
-        viewModelScope.launch { highlightRepository.setColor(id, color) }
+        viewModelScope.launch {
+            readerPreferencesRepository.setHighlightColor(color)
+            highlightRepository.setColor(id, color)
+        }
+    }
+
+    fun onHighlightStyleSelected(id: Long, style: HighlightStyle) {
+        viewModelScope.launch {
+            readerPreferencesRepository.setHighlightStyle(style)
+            highlightRepository.setStyle(id, style)
+        }
     }
 
     fun onHighlightNoteChanged(id: Long, note: String) {

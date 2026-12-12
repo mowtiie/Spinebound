@@ -97,7 +97,7 @@ fun ReaderRoute(
     }
     // The passages marked, drawn on the page in their colors; again for each new navigator and each theme.
     LaunchedEffect(host, uiState.highlights, appearance) {
-        host?.setHighlights(uiState.highlights.map { HighlightMark(it.id, it.locator, it.color.tint()) })
+        host?.setHighlights(uiState.highlights.map { HighlightMark(it.id, it.locator, it.color.tint(), it.style) })
     }
     ReaderWindowEffects(
         isImmersive = uiState.status == ReaderStatus.READING && !uiState.showsControls && !uiState.search.isOpen,
@@ -145,6 +145,7 @@ fun ReaderRoute(
             onBookmarkDelete = viewModel::onBookmarkDeleted,
             onRemovalUndo = viewModel::onRemovalUndone,
             onHighlightColorSelect = viewModel::onHighlightColorSelected,
+            onHighlightStyleSelect = viewModel::onHighlightStyleSelected,
             onHighlightNoteChange = viewModel::onHighlightNoteChanged,
             onHighlightDelete = viewModel::onHighlightDeleted,
             onHighlightSheetDismiss = viewModel::onHighlightSheetDismissed,

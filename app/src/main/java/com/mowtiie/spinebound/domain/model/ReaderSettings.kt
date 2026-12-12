@@ -12,5 +12,8 @@ data class ReaderSettings(
     val pageMargins: SpacingPreset = SpacingPreset.NORMAL,
     val textAlignment: TextAlignment = TextAlignment.START,
     val readingMode: ReadingMode = ReadingMode.PAGINATED,
-    val publisherStyles: Boolean = true
+    val publisherStyles: Boolean = true,
+    // The pen the next highlight is made with: the one last picked.
+    val highlightColor: HighlightColor = HighlightColor.YELLOW,
+    val highlightStyle: HighlightStyle = HighlightStyle.HIGHLIGHT
 )

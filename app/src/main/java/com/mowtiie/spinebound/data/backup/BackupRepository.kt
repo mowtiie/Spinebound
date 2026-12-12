@@ -21,6 +21,7 @@ import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MAX_RATING
@@ -197,7 +198,7 @@ class DefaultBackupRepository @Inject constructor(
             BookmarkBackup(it.locatorJson, it.chapterTitle, it.snippet, it.progression, it.createdAt, it.note)
         },
         highlights = highlights.map {
-            HighlightBackup(it.locatorJson, it.text, it.color, it.note, it.progression, it.createdAt)
+            HighlightBackup(it.locatorJson, it.text, it.color, it.note, it.progression, it.createdAt, it.style)
         }
     )
 
@@ -225,6 +226,7 @@ class DefaultBackupRepository @Inject constructor(
         text = text,
         // A color this version does not know is not a reason to refuse the highlight.
         color = HighlightColor.entries.firstOrNull { it.name == color }?.name ?: HighlightColor.YELLOW.name,
+        style = HighlightStyle.entries.firstOrNull { it.name == style }?.name ?: HighlightStyle.HIGHLIGHT.name,
         note = note,
         progression = progression.asProgression(),
         createdAt = createdAt

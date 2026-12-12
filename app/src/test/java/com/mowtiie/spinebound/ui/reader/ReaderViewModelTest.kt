@@ -6,6 +6,7 @@ import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -907,6 +908,24 @@ class ReaderViewModelTest {
 
         viewModel.onHighlightNoticeUndone()
         assertEquals(setOf("First", "Second"), state(viewModel).highlights.map { it.text }.toSet())
+    }
+
+    @Test
+    fun `the style and color picked last are used for the next highlight`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        viewModel.onHighlightRequested(testLocator("c0.xhtml", 0.3), "First", withNote = false)
+        val first = state(viewModel).highlights.single()
+
+        viewModel.onHighlightStyleSelected(first.id, HighlightStyle.UNDERLINE)
+        viewModel.onHighlightColorSelected(first.id, HighlightColor.BLUE)
+        viewModel.onHighlightRequested(testLocator("c0.xhtml", 0.6), "Second", withNote = false)
+
+        val marked = state(viewModel).highlights
+        assertEquals(
+            listOf(HighlightStyle.UNDERLINE, HighlightStyle.UNDERLINE),
+            marked.map { it.style }
+        )
+        assertEquals(listOf(HighlightColor.BLUE, HighlightColor.BLUE), marked.map { it.color })
     }
 
     @Test

@@ -10,13 +10,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -155,7 +158,7 @@ fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifi
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-        Column(Modifier.padding(innerPadding).fillMaxSize()) {
+        Column(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
             if (!uiState.isLoading && uiState.hasBookmarks) {
                 FilterChips(uiState.filters, isScrolled, actions.onFilterToggle)
             }
@@ -303,7 +306,7 @@ private fun BookList(
     modifier: Modifier = Modifier
 ) {
     if (uiState.books.isEmpty()) {
-        NoMatches(R.string.bookmarks_no_match_books, uiState, actions, modifier.padding(top = 48.dp))
+        NoMatches(R.string.bookmarks_no_match_books, uiState, actions, modifier)
         return
     }
     LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -367,14 +370,16 @@ private fun BookmarkPage(
     modifier: Modifier = Modifier
 ) {
     val book = uiState.selectedBook ?: return
+    // A search can leave none, which is not the same as having none.
+    if (uiState.selectedBookmarks.isEmpty() && uiState.selectedHighlights.isEmpty()) {
+        Column(modifier.fillMaxSize()) {
+            if (showsHeader) BookHeader(book)
+            NoMatches(R.string.bookmarks_no_match_marks, uiState, actions, Modifier.weight(1f))
+        }
+        return
+    }
     LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (showsHeader) item(key = "header") { BookHeader(book) }
-        // A search can leave none, which is not the same as having none.
-        if (uiState.selectedBookmarks.isEmpty() && uiState.selectedHighlights.isEmpty()) {
-            item(key = "none") {
-                NoMatches(R.string.bookmarks_no_match_marks, uiState, actions, Modifier.padding(top = 48.dp))
-            }
-        }
         if (uiState.selectedBookmarks.isNotEmpty()) {
             item(key = "bookmarks-heading") { SectionHeading(R.string.nav_bookmarks) }
         }
@@ -470,7 +475,7 @@ private fun NoMatches(
 ) {
     val isFiltered = uiState.filters.isNotEmpty()
     Column(
-        modifier = modifier.fillMaxWidth().padding(24.dp),
+        modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -494,7 +499,7 @@ private fun NoMatches(
 @Composable
 private fun NoBookmarks(modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
+        modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

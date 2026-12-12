@@ -24,6 +24,18 @@ internal fun HighlightColor.color(): Color = when (this) {
 @ColorInt
 internal fun HighlightColor.tint(): Int = color().toArgb()
 
+// The note icon's ink, chosen to stand out from each page color.
+private val NOTE_INK_DAY = Color(0xFF5F6368)
+private val NOTE_INK_SEPIA = Color(0xFF6B5844)
+private val NOTE_INK_NIGHT = Color(0xFFC4C7C5)
+
+@ColorInt
+internal fun noteMarkTint(theme: PageTheme): Int = when (theme) {
+    PageTheme.DAY -> NOTE_INK_DAY
+    PageTheme.SEPIA -> NOTE_INK_SEPIA
+    PageTheme.NIGHT -> NOTE_INK_NIGHT
+}.toArgb()
+
 @StringRes
 internal fun HighlightColor.label(): Int = when (this) {
     HighlightColor.YELLOW -> R.string.highlight_color_yellow

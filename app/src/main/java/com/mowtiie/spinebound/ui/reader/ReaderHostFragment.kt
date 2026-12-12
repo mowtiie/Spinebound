@@ -123,6 +123,7 @@ class ReaderHostFragment : Fragment() {
     // Kept for a navigator created after they were asked for, as after a rotation.
     private var marks = emptyList<Decoration>()
     private var highlightMarks = emptyList<Decoration>()
+    private var noteMarks = emptyList<Decoration>()
 
     // The navigator that has the highlight tap listener.
     private var listenedHighlights: EpubNavigatorFragment? = null
@@ -248,12 +249,19 @@ class ReaderHostFragment : Fragment() {
             }
             Decoration(it.id.toString(), it.locator, style)
         }
+        noteMarks = highlights.mapNotNull { mark ->
+            mark.noteTint?.let { Decoration(mark.id.toString(), mark.locator, NoteMarkStyle(it)) }
+        }
         navigator?.let { applyHighlights(it) }
     }
 
     private fun applyHighlights(current: EpubNavigatorFragment) {
         val wanted = highlightMarks
-        lifecycleScope.launch { current.applyDecorations(wanted, HIGHLIGHT_GROUP) }
+        val noted = noteMarks
+        lifecycleScope.launch {
+            current.applyDecorations(wanted, HIGHLIGHT_GROUP)
+            current.applyDecorations(noted, NOTE_GROUP)
+        }
     }
 
     fun execute(command: ReaderCommand): Boolean {
@@ -299,16 +307,16 @@ class ReaderHostFragment : Fragment() {
         applyHighlights(current)
         if (current !== listenedHighlights) {
             listenedHighlights = current
-            current.addDecorationListener(
-                HIGHLIGHT_GROUP,
-                object : DecorableNavigator.Listener {
-                    override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
-                        val id = event.decoration.id.toLongOrNull() ?: return false
-                        callbacks?.onHighlightTapped(id)
-                        return true
-                    }
+            // The passage and its note's icon open the same sheet.
+            val openSheet = object : DecorableNavigator.Listener {
+                override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
+                    val id = event.decoration.id.toLongOrNull() ?: return false
+                    callbacks?.onHighlightTapped(id)
+                    return true
                 }
-            )
+            }
+            current.addDecorationListener(HIGHLIGHT_GROUP, openSheet)
+            current.addDecorationListener(NOTE_GROUP, openSheet)
         }
         hasUserMoved = false
         if (current !== listened) {
@@ -521,8 +529,10 @@ class ReaderHostFragment : Fragment() {
         // The reader does its own padding, so the text does not move when the system bars come and go.
         configuration = EpubNavigatorFragment.Configuration {
             shouldApplyInsetsPadding = false
-            // A thicker line than Readium's, so that a pale pen still shows under the words.
-            decorationTemplates = HtmlDecorationTemplates.defaultTemplates(lineWeight = UNDERLINE_WIDTH_PX)
+            decorationTemplates = HtmlDecorationTemplates.defaultTemplates().apply {
+                set(Decoration.Style.Underline::class, underlineTemplate())
+                set(NoteMarkStyle::class, noteMarkTemplate())
+            }
             selectionActionModeCallback = SelectionMenu()
             if (appearance.isWideLandscape) readiumCssRsProperties = TWO_COLUMNS
         }
@@ -571,7 +581,7 @@ class ReaderHostFragment : Fragment() {
         const val ITEM_NOTE = 2
         const val ITEM_COPY = 3
         const val HIGHLIGHT_GROUP = "highlights"
-        const val UNDERLINE_WIDTH_PX = 3
+        const val NOTE_GROUP = "highlight-notes"
         const val SETTLE_INTERVAL_MILLIS = 250L
         const val SETTLE_CHECKS = 24
         const val DRAWN_GIVE_UP_MILLIS = 120_000L
@@ -592,7 +602,13 @@ class ReaderHostFragment : Fragment() {
 }
 
 // A passage to draw in a color.
-class HighlightMark(val id: Long, val locator: Locator, @ColorInt val tint: Int, val style: HighlightStyle)
+class HighlightMark(
+    val id: Long,
+    val locator: Locator,
+    @ColorInt val tint: Int,
+    val style: HighlightStyle,
+    @ColorInt val noteTint: Int?
+)
 
 // Notices a drag on the page without taking it away from the navigator. A tap alone moves nothing; the taps
 // that turn pages arrive as commands.

@@ -97,7 +97,12 @@ fun ReaderRoute(
     }
     // The passages marked, drawn on the page in their colors; again for each new navigator and each theme.
     LaunchedEffect(host, uiState.highlights, appearance) {
-        host?.setHighlights(uiState.highlights.map { HighlightMark(it.id, it.locator, it.color.tint(), it.style) })
+        val noteTint = noteMarkTint(appearance.theme)
+        host?.setHighlights(
+            uiState.highlights.map {
+                HighlightMark(it.id, it.locator, it.color.tint(), it.style, noteTint.takeIf { _ -> it.note != null })
+            }
+        )
     }
     ReaderWindowEffects(
         isImmersive = uiState.status == ReaderStatus.READING && !uiState.showsControls && !uiState.search.isOpen,

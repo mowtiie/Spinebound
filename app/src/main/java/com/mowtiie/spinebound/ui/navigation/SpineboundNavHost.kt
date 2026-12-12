@@ -29,7 +29,14 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
     SharedTransitionLayout(modifier = modifier) {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
             AppDrawer(navController) { onMenuClick ->
-                NavHost(navController = navController, startDestination = Library) {
+                NavHost(
+                    navController = navController,
+                    startDestination = Library,
+                    enterTransition = { enterTransition() },
+                    exitTransition = { exitTransition() },
+                    popEnterTransition = { enterTransition() },
+                    popExitTransition = { exitTransition() }
+                ) {
                     composable<Library> { entry ->
                         CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
                             LibraryPanes(

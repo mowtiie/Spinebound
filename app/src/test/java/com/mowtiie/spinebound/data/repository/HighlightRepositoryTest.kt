@@ -4,6 +4,7 @@ import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.DatabaseTest
 import com.mowtiie.spinebound.data.db.entity.HighlightEntity
 import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -84,13 +85,14 @@ class HighlightRepositoryTest : DatabaseTest() {
         )
         database.highlightDao().insert(entity)
         database.highlightDao().insert(
-            entity.copy(locatorJson = locator(0.5f).toJSON().toString(), color = "PURPLE")
+            entity.copy(locatorJson = locator(0.5f).toJSON().toString(), color = "PURPLE", style = "DOUBLE")
         )
 
         val shown = repository.observe(bookId).first()
 
         assertEquals(1, shown.size)
         assertEquals(HighlightColor.YELLOW, shown.single().color)
+        assertEquals(HighlightStyle.HIGHLIGHT, shown.single().style)
     }
 
     @Test

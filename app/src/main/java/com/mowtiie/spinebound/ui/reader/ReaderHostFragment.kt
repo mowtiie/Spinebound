@@ -246,6 +246,8 @@ class ReaderHostFragment : Fragment() {
             val style = when (it.style) {
                 HighlightStyle.HIGHLIGHT -> Decoration.Style.Highlight(it.tint)
                 HighlightStyle.UNDERLINE -> Decoration.Style.Underline(it.tint)
+                HighlightStyle.STRIKETHROUGH -> StrikethroughStyle(it.tint)
+                HighlightStyle.SQUIGGLY -> SquigglyStyle(it.tint)
             }
             Decoration(it.id.toString(), it.locator, style)
         }
@@ -531,6 +533,8 @@ class ReaderHostFragment : Fragment() {
             shouldApplyInsetsPadding = false
             decorationTemplates = HtmlDecorationTemplates.defaultTemplates().apply {
                 set(Decoration.Style.Underline::class, underlineTemplate())
+                set(StrikethroughStyle::class, strikethroughTemplate())
+                set(SquigglyStyle::class, squigglyTemplate())
                 set(NoteMarkStyle::class, noteMarkTemplate())
             }
             selectionActionModeCallback = SelectionMenu()

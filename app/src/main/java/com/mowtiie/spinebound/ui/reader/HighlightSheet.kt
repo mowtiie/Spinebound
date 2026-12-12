@@ -238,10 +238,10 @@ private fun StyleButtons(selected: HighlightStyle, onSelect: (HighlightStyle) ->
             ToggleButton(
                 checked = style == selected,
                 onCheckedChange = { onSelect(style) },
-                shapes = if (index == 0) {
-                    ButtonGroupDefaults.connectedLeadingButtonShapes()
-                } else {
-                    ButtonGroupDefaults.connectedTrailingButtonShapes()
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    HighlightStyle.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
                 // The default unchecked container is nearly the sheet's own color.
                 colors = ToggleButtonDefaults.colors(
@@ -265,11 +265,15 @@ private fun StyleButtons(selected: HighlightStyle, onSelect: (HighlightStyle) ->
 private fun HighlightStyle.icon(): Int = when (this) {
     HighlightStyle.HIGHLIGHT -> R.drawable.ic_ink_highlighter
     HighlightStyle.UNDERLINE -> R.drawable.ic_format_underlined
+    HighlightStyle.STRIKETHROUGH -> R.drawable.ic_format_strikethrough
+    HighlightStyle.SQUIGGLY -> R.drawable.ic_format_underlined_squiggle
 }
 
 private fun HighlightStyle.label(): Int = when (this) {
     HighlightStyle.HIGHLIGHT -> R.string.reader_highlight
     HighlightStyle.UNDERLINE -> R.string.reader_highlight_underline
+    HighlightStyle.STRIKETHROUGH -> R.string.reader_highlight_strikethrough
+    HighlightStyle.SQUIGGLY -> R.string.reader_highlight_squiggly
 }
 
 // The passage, with a bar in its color down the side, or a line under the words for an underline.

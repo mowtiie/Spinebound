@@ -1,8 +1,7 @@
 package com.mowtiie.spinebound.ui.reader
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -21,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -83,30 +83,17 @@ internal fun HighlightRow(
         overlineContent = { Text(details) },
         leadingContent = {
             val colorName = stringResource(highlight.color.label())
-            // A line under the dot says the words were underlined.
-            val description = if (highlight.style == HighlightStyle.UNDERLINE) {
-                stringResource(R.string.reader_highlight_underlined, colorName)
-            } else {
-                colorName
+            val description = when (highlight.style) {
+                HighlightStyle.HIGHLIGHT -> colorName
+                HighlightStyle.UNDERLINE -> stringResource(R.string.reader_highlight_underlined, colorName)
+                HighlightStyle.STRIKETHROUGH -> stringResource(R.string.reader_highlight_struck, colorName)
+                HighlightStyle.SQUIGGLY -> stringResource(R.string.reader_highlight_squiggled, colorName)
             }
             Column(
                 modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Box(
-                    Modifier
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(highlight.color.color())
-                )
-                if (highlight.style == HighlightStyle.UNDERLINE) {
-                    Box(
-                        Modifier
-                            .width(16.dp)
-                            .height(2.dp)
-                            .background(highlight.color.color())
-                    )
-                }
+                PenMark(highlight.style, highlight.color.color())
             }
         },
         supportingContent = highlight.note?.let { note ->
@@ -128,6 +115,29 @@ internal fun HighlightRow(
         }
     ) {
         Text(text = highlight.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// The pen in small: its color as a dot, with the line it draws where it draws one.
+@Composable
+private fun PenMark(style: HighlightStyle, color: Color) {
+    val strike = MaterialTheme.colorScheme.onSurface
+    Canvas(Modifier.size(width = 16.dp, height = 22.dp)) {
+        val radius = size.width / 2
+        drawCircle(color, radius, center = Offset(radius, radius))
+        val below = size.width + 3.dp.toPx()
+        when (style) {
+            HighlightStyle.HIGHLIGHT -> Unit
+
+            HighlightStyle.UNDERLINE ->
+                drawLine(color, Offset(0f, below), Offset(size.width, below), 2.dp.toPx())
+
+            // Through the dot, in the text's ink so that it shows on the color.
+            HighlightStyle.STRIKETHROUGH ->
+                drawLine(strike, Offset(0f, radius), Offset(size.width, radius), 2.dp.toPx())
+
+            HighlightStyle.SQUIGGLY -> drawWave(color, 0f, size.width, below)
+        }
     }
 }
 

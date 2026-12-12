@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.reader
 
+import android.net.Uri
 import android.os.Parcel
 import android.os.Parcelable
 import androidx.annotation.ColorInt
@@ -26,6 +27,41 @@ data class NoteMarkStyle(@ColorInt override val tint: Int) :
     }
 }
 
+// Lines Readium has no style for, each drawn by its template below.
+data class StrikethroughStyle(@ColorInt override val tint: Int) :
+    Decoration.Style,
+    Decoration.Style.Tinted {
+    override fun describeContents(): Int = 0
+
+    override fun writeToParcel(dest: Parcel, flags: Int) = dest.writeInt(tint)
+
+    companion object {
+        @JvmField
+        val CREATOR = object : Parcelable.Creator<StrikethroughStyle> {
+            override fun createFromParcel(source: Parcel) = StrikethroughStyle(source.readInt())
+
+            override fun newArray(size: Int) = arrayOfNulls<StrikethroughStyle>(size)
+        }
+    }
+}
+
+data class SquigglyStyle(@ColorInt override val tint: Int) :
+    Decoration.Style,
+    Decoration.Style.Tinted {
+    override fun describeContents(): Int = 0
+
+    override fun writeToParcel(dest: Parcel, flags: Int) = dest.writeInt(tint)
+
+    companion object {
+        @JvmField
+        val CREATOR = object : Parcelable.Creator<SquigglyStyle> {
+            override fun createFromParcel(source: Parcel) = SquigglyStyle(source.readInt())
+
+            override fun newArray(size: Int) = arrayOfNulls<SquigglyStyle>(size)
+        }
+    }
+}
+
 // Material Symbols "sticky note 2", filled.
 private const val NOTE_ICON =
     "m560-200 200-200H600q-17 0-28.5 11.5T560-360v160Zm-360 80q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v367q0 16-6 30.5T817-337L623-143q-11 11-25.5 17t-30.5 6H200Zm120-280h120q17 0 28.5-11.5T480-440q0-17-11.5-28.5T440-480H320q-17 0-28.5 11.5T280-440q0 17 11.5 28.5T320-400Zm0-160h320q17 0 28.5-11.5T680-600q0-17-11.5-28.5T640-640H320q-17 0-28.5 11.5T280-600q0 17 11.5 28.5T320-560Z"
@@ -46,6 +82,30 @@ internal fun underlineTemplate(): HtmlDecorationTemplate = HtmlDecorationTemplat
         [data-writing-mode="vertical-rl"].spinebound-underline { border-left-width: ${UNDERLINE_WIDTH_PX}px; }
         [data-writing-mode="vertical-lr"].spinebound-underline { border-right-width: ${UNDERLINE_WIDTH_PX}px; }
     """
+)
+
+// A line across the middle of each line of the passage. A background picture rather than a color, which the night
+// and sepia pages would clear.
+internal fun strikethroughTemplate(): HtmlDecorationTemplate = HtmlDecorationTemplate(
+    layout = HtmlDecorationTemplate.Layout.BOXES,
+    element = { decoration ->
+        val tint = checkNotNull(decoration.style as? Decoration.Style.Tinted).tint.toCss()
+        val line = "linear-gradient(transparent calc(55% - 1px), $tint calc(55% - 1px), " +
+            "$tint calc(55% + 1px), transparent calc(55% + 1px))"
+        """<div style="background-image: $line !important;"/>"""
+    }
+)
+
+// A wave repeated along the bottom of each line.
+internal fun squigglyTemplate(): HtmlDecorationTemplate = HtmlDecorationTemplate(
+    layout = HtmlDecorationTemplate.Layout.BOXES,
+    element = { decoration ->
+        val tint = checkNotNull(decoration.style as? Decoration.Style.Tinted).tint.toCss()
+        val wave = "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='4'>" +
+            "<path d='M0 3 Q2 0 4 3 T8 3' fill='none' stroke='$tint' stroke-width='1.5'/></svg>"
+        """<div style="background-image: url(&quot;data:image/svg+xml,${Uri.encode(wave)}&quot;) !important; """ +
+            """background-repeat: repeat-x !important; background-position: left bottom !important;"/>"""
+    }
 )
 
 // An element as wide as the page at the passage's height, with the icon against its outer edge. The book's page

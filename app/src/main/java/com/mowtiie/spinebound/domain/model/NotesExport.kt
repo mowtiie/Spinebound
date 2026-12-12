@@ -3,7 +3,8 @@ package com.mowtiie.spinebound.domain.model
 // The words an export needs, given by the caller so that they are in the reader's language.
 class NotesLabels(
     val colorName: (HighlightColor) -> String,
-    val underlined: String,
+    // Null for the filled one, which the color says enough about.
+    val styleName: (HighlightStyle) -> String?,
     val bookmark: String,
     val date: (Long) -> String
 )
@@ -21,7 +22,7 @@ fun notesMarkdown(
     val entries = highlights.map { highlight ->
         val pen = buildList {
             add(labels.colorName(highlight.color))
-            if (highlight.style == HighlightStyle.UNDERLINE) add(labels.underlined)
+            labels.styleName(highlight.style)?.let { add(it) }
         }.joinToString(", ")
         Entry(
             progression = highlight.progression,

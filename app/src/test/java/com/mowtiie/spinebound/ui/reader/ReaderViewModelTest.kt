@@ -916,13 +916,13 @@ class ReaderViewModelTest {
         viewModel.onHighlightRequested(testLocator("c0.xhtml", 0.3), "First", withNote = false)
         val first = state(viewModel).highlights.single()
 
-        viewModel.onHighlightStyleSelected(first.id, HighlightStyle.UNDERLINE)
+        viewModel.onHighlightStyleSelected(first.id, HighlightStyle.SQUIGGLY)
         viewModel.onHighlightColorSelected(first.id, HighlightColor.BLUE)
         viewModel.onHighlightRequested(testLocator("c0.xhtml", 0.6), "Second", withNote = false)
 
         val marked = state(viewModel).highlights
         assertEquals(
-            listOf(HighlightStyle.UNDERLINE, HighlightStyle.UNDERLINE),
+            listOf(HighlightStyle.SQUIGGLY, HighlightStyle.SQUIGGLY),
             marked.map { it.style }
         )
         assertEquals(listOf(HighlightColor.BLUE, HighlightColor.BLUE), marked.map { it.color })

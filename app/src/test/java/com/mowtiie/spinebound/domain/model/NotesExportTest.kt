@@ -10,7 +10,7 @@ import org.robolectric.RobolectricTestRunner
 class NotesExportTest {
     private val labels = NotesLabels(
         colorName = { it.name.lowercase() },
-        underlined = "underlined",
+        styleName = { mapOf(HighlightStyle.UNDERLINE to "underlined")[it] },
         bookmark = "Bookmark",
         date = { "day $it" }
     )

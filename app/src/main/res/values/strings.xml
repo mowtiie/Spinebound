@@ -78,6 +78,8 @@
     <string name="bookmarks_notes_file">%1$s notes.md</string>
     <string name="bookmarks_notes_bookmark">Bookmark</string>
     <string name="bookmarks_notes_underlined">underlined</string>
+    <string name="bookmarks_notes_struck">struck through</string>
+    <string name="bookmarks_notes_squiggly">squiggly</string>
     <string name="bookmarks_notes_saved">Notes saved</string>
     <string name="bookmarks_notes_save_failed">The notes could not be saved</string>
     <string name="bookmarks_sort">Sort</string>
@@ -100,6 +102,10 @@
     <string name="reader_highlight_copy">Copy</string>
     <string name="reader_highlight_share">Share</string>
     <string name="reader_highlight_underline">Underline</string>
+    <string name="reader_highlight_strikethrough">Strikethrough</string>
+    <string name="reader_highlight_squiggly">Squiggly</string>
+    <string name="reader_highlight_struck">%1$s, struck through</string>
+    <string name="reader_highlight_squiggled">%1$s, squiggly underline</string>
     <string name="reader_highlight_underlined">%1$s, underlined</string>
     <string name="reader_highlight_style_heading">Style</string>
     <string name="reader_highlight_added">Highlight added</string>

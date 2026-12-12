@@ -199,7 +199,7 @@ class BackupRepositoryTest : ImporterTest() {
             "Some words",
             HighlightColor.GREEN,
             "Remember",
-            HighlightStyle.UNDERLINE
+            HighlightStyle.STRIKETHROUGH
         )
         repository.export("file:backup")
         database.highlightDao().deleteByIds(database.highlightDao().getAll().map { it.id })
@@ -210,7 +210,7 @@ class BackupRepositoryTest : ImporterTest() {
         val restored = highlights.observe(bookId).first().single()
         assertEquals("Some words", restored.text)
         assertEquals(HighlightColor.GREEN, restored.color)
-        assertEquals(HighlightStyle.UNDERLINE, restored.style)
+        assertEquals(HighlightStyle.STRIKETHROUGH, restored.style)
         assertEquals("Remember", restored.note)
     }
 

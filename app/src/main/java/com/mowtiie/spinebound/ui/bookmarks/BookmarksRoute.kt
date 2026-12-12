@@ -11,6 +11,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.HighlightColor
+import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.NotesLabels
 import com.mowtiie.spinebound.domain.model.notesFileName
 import com.mowtiie.spinebound.domain.model.notesMarkdown
@@ -75,11 +76,15 @@ private const val NOTES_TYPE = "text/markdown"
 @Composable
 private fun notesLabels(): NotesLabels {
     val colors = HighlightColor.entries.associateWith { stringResource(it.label()) }
-    val underlined = stringResource(R.string.bookmarks_notes_underlined)
+    val styles = mapOf(
+        HighlightStyle.UNDERLINE to stringResource(R.string.bookmarks_notes_underlined),
+        HighlightStyle.STRIKETHROUGH to stringResource(R.string.bookmarks_notes_struck),
+        HighlightStyle.SQUIGGLY to stringResource(R.string.bookmarks_notes_squiggly)
+    )
     val bookmark = stringResource(R.string.bookmarks_notes_bookmark)
     return NotesLabels(
         colorName = { colors.getValue(it) },
-        underlined = underlined,
+        styleName = { styles[it] },
         bookmark = bookmark,
         date = { DateFormat.getDateInstance().format(Date(it)) }
     )

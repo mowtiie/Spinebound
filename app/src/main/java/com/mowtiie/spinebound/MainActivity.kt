@@ -2,7 +2,9 @@ package com.mowtiie.spinebound
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Looper
 import android.view.KeyEvent
+import android.webkit.WebSettings
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -15,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.ui.MainViewModel
 import com.mowtiie.spinebound.ui.crash.CrashReportRoute
@@ -22,6 +25,8 @@ import com.mowtiie.spinebound.ui.navigation.SpineboundNavHost
 import com.mowtiie.spinebound.ui.reader.VolumeKeyHost
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 // FragmentActivity because Readium's EPUB navigator is a Fragment.
 @AndroidEntryPoint
@@ -44,6 +49,7 @@ class MainActivity :
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        warmUpWebView()
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             // Draw nothing until the theme preference is read, so the wrong theme never flashes.
@@ -71,6 +77,20 @@ class MainActivity :
                     SpineboundNavHost()
                     CrashReportRoute()
                 }
+            }
+        }
+    }
+
+    // Loading the engine that draws books takes a good part of the first book's opening. It is asked for once the
+    // library has been drawn and the main thread has nothing to do, and off that thread.
+    private fun warmUpWebView() {
+        window.decorView.post {
+            Looper.myQueue().addIdleHandler {
+                lifecycleScope.launch(Dispatchers.IO) {
+                    // A device whose WebView is being updated can refuse; the reader will say so itself.
+                    runCatching { WebSettings.getDefaultUserAgent(applicationContext) }
+                }
+                false
             }
         }
     }

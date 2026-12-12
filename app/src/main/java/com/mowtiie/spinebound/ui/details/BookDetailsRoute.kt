@@ -21,6 +21,8 @@ fun BookDetailsRoute(
     // Beside the library, where it is closed rather than gone back from.
     isInPane: Boolean = false,
     isOpenedFromReader: Boolean = false,
+    // Where to go once the book is removed, when going back would not do.
+    onRemoved: () -> Unit = onBackClick,
     // One for each book, since the pane shows different ones in the same place.
     viewModel: BookDetailsViewModel = hiltViewModel<BookDetailsViewModel, BookDetailsViewModel.Factory>(
         key = "details-$bookId"
@@ -33,7 +35,7 @@ fun BookDetailsRoute(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(uiState.isGone, bookId) {
         // Back navigation is ignored until the screen is resumed, so wait for that.
-        if (uiState.isGone) lifecycle.withResumed { onBackClick() }
+        if (uiState.isGone) lifecycle.withResumed { onRemoved() }
     }
 
     BookDetailsScreen(

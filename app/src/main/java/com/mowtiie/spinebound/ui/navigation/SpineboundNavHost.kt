@@ -64,6 +64,14 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                                 },
                                 onBookmarksClick = {
                                     navController.navigateFrom(entry, Reader(it, openBookmarks = true))
+                                },
+                                onRemoved = {
+                                    // The reader underneath has nothing left to show either.
+                                    if (details.fromReader) {
+                                        navController.popBackStack<Reader>(inclusive = true)
+                                    } else {
+                                        navController.popBackStack()
+                                    }
                                 }
                             )
                         }

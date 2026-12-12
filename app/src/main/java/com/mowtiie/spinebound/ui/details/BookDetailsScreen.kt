@@ -110,8 +110,7 @@ fun BookDetailsScreen(
     onCoverClose: () -> Unit,
     modifier: Modifier = Modifier,
     isInPane: Boolean = false,
-    // Opened over the book being read, which must not be removed from under the reader. Its bookmarks are
-    // already there too.
+    // Opened over the book being read, whose bookmarks are already there.
     isOpenedFromReader: Boolean = false
 ) {
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
@@ -138,14 +137,12 @@ fun BookDetailsScreen(
                     uiState.book?.let { book ->
                         FavoriteToggle(book.isFavorite, onFavoriteToggle)
                     }
-                    if (!isOpenedFromReader) {
-                        TooltipIconButton(
-                            icon = R.drawable.ic_delete,
-                            label = stringResource(R.string.details_remove),
-                            onClick = { isConfirmingRemoval = true },
-                            enabled = uiState.book != null
-                        )
-                    }
+                    TooltipIconButton(
+                        icon = R.drawable.ic_delete,
+                        label = stringResource(R.string.details_remove),
+                        onClick = { isConfirmingRemoval = true },
+                        enabled = uiState.book != null
+                    )
                 },
                 scrollBehavior = scrollBehavior
             )

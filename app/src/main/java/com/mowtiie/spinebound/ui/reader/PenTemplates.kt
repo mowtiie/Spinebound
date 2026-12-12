@@ -84,29 +84,48 @@ internal fun underlineTemplate(): HtmlDecorationTemplate = HtmlDecorationTemplat
     """
 )
 
-// A line across the middle of each line of the passage. A background picture rather than a color, which the night
-// and sepia pages would clear.
-internal fun strikethroughTemplate(): HtmlDecorationTemplate = HtmlDecorationTemplate(
-    layout = HtmlDecorationTemplate.Layout.BOXES,
-    element = { decoration ->
-        val tint = checkNotNull(decoration.style as? Decoration.Style.Tinted).tint.toCss()
-        val line = "linear-gradient(transparent calc(55% - 1px), $tint calc(55% - 1px), " +
-            "$tint calc(55% + 1px), transparent calc(55% + 1px))"
-        """<div style="background-image: $line !important;"/>"""
-    }
+// Strikethrough and squiggle are background pictures rather than colors, which the night and sepia pages would
+// clear. Each element holds one for horizontal text and one for vertical, and the stylesheet shows the right one.
+private fun drawnLineTemplate(horizontal: (String) -> String, vertical: (String) -> String): HtmlDecorationTemplate =
+    HtmlDecorationTemplate(
+        layout = HtmlDecorationTemplate.Layout.BOXES,
+        element = { decoration ->
+            val tint = checkNotNull(decoration.style as? Decoration.Style.Tinted).tint.toCss()
+            """<div class="spinebound-line">""" +
+                """<div class="spinebound-horizontal" style="${horizontal(tint)}"></div>""" +
+                """<div class="spinebound-vertical" style="${vertical(tint)}"></div></div>"""
+        },
+        stylesheet = """
+            .spinebound-line > div { width: 100%; height: 100%; }
+            .spinebound-line > .spinebound-vertical { display: none; }
+            [data-writing-mode^="vertical"].spinebound-line > .spinebound-horizontal { display: none; }
+            [data-writing-mode^="vertical"].spinebound-line > .spinebound-vertical { display: block; }
+        """
+    )
+
+// A line across the middle of each line of the passage.
+internal fun strikethroughTemplate(): HtmlDecorationTemplate = drawnLineTemplate(
+    horizontal = { strikeStyle("180deg", "55%", it) },
+    vertical = { strikeStyle("90deg", "50%", it) }
 )
 
-// A wave repeated along the bottom of each line.
-internal fun squigglyTemplate(): HtmlDecorationTemplate = HtmlDecorationTemplate(
-    layout = HtmlDecorationTemplate.Layout.BOXES,
-    element = { decoration ->
-        val tint = checkNotNull(decoration.style as? Decoration.Style.Tinted).tint.toCss()
-        val wave = "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='4'>" +
-            "<path d='M0 3 Q2 0 4 3 T8 3' fill='none' stroke='$tint' stroke-width='1.5'/></svg>"
-        """<div style="background-image: url(&quot;data:image/svg+xml,${Uri.encode(wave)}&quot;) !important; """ +
-            """background-repeat: repeat-x !important; background-position: left bottom !important;"/>"""
-    }
+private fun strikeStyle(direction: String, middle: String, tint: String): String =
+    "background-image: linear-gradient($direction, transparent calc($middle - 1px), $tint calc($middle - 1px), " +
+        "$tint calc($middle + 1px), transparent calc($middle + 1px)) !important;"
+
+// A wave repeated along the bottom of each line, or down the left side of a vertical one.
+internal fun squigglyTemplate(): HtmlDecorationTemplate = drawnLineTemplate(
+    horizontal = { waveStyle(8, 6, "M0 3 Q2 0 4 3 T8 3", "repeat-x", "left bottom", it) },
+    vertical = { waveStyle(6, 8, "M3 0 Q0 2 3 4 T3 8", "repeat-y", "left top", it) }
 )
+
+// The tile is tall enough for both halves of the wave and the width of its line.
+private fun waveStyle(width: Int, height: Int, path: String, repeat: String, position: String, tint: String): String {
+    val wave = "<svg xmlns='http://www.w3.org/2000/svg' width='$width' height='$height'>" +
+        "<path d='$path' fill='none' stroke='$tint' stroke-width='1.5'/></svg>"
+    return "background-image: url(&quot;data:image/svg+xml,${Uri.encode(wave)}&quot;) !important; " +
+        "background-repeat: $repeat !important; background-position: $position !important;"
+}
 
 // An element as wide as the page at the passage's height, with the icon against its outer edge. The book's page
 // is XHTML, so the picture names its namespace.

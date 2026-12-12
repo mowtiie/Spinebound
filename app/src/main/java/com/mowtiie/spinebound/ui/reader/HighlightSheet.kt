@@ -92,7 +92,7 @@ import org.readium.r2.shared.publication.Locator
 private const val QUOTE_MAX_LINES = 6
 
 // As Readium draws it on the page.
-private const val HIGHLIGHT_ALPHA = 0.4f
+private const val HIGHLIGHT_ALPHA = 0.3f
 
 // How far above the baseline, as a share of the line's ascent, a strikethrough runs.
 private const val STRIKE_HEIGHT = 0.3f

@@ -269,6 +269,19 @@ class ReaderHostFragment : Fragment() {
         }
     }
 
+    // Readium finds a note mark's page by dividing by the page width rounded to a whole number. Drawn before the
+    // page has scrolled into place, as when a book opens, the error adds up over the pages before it and the mark
+    // lands on the words. Drawn again on a page at rest, only the distance within that page is divided.
+    private fun redrawNoteMarks(current: EpubNavigatorFragment) {
+        val noted = noteMarks
+        if (noted.isEmpty()) return
+        lifecycleScope.launch {
+            // Readium redraws only what has changed, so they are taken off first.
+            current.applyDecorations(emptyList(), NOTE_GROUP)
+            current.applyDecorations(noted, NOTE_GROUP)
+        }
+    }
+
     fun execute(command: ReaderCommand): Boolean {
         val current = navigator ?: return false
         hasUserMoved = true
@@ -446,6 +459,7 @@ class ReaderHostFragment : Fragment() {
         reportJob?.cancel()
         reportJob = viewLifecycleOwner.lifecycleScope.launch {
             delay(REPORT_DELAY_MILLIS)
+            redrawNoteMarks(current)
             val id = sessionId ?: return@launch
             val session = sessions.get(id) ?: return@launch
             val href = current.currentLocator.value.href

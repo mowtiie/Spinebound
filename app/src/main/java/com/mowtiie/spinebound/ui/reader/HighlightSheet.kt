@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +80,7 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
+import com.mowtiie.spinebound.ui.components.SectionTitle
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -263,9 +265,23 @@ private fun PenCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            StyleButtons(style, onStyleSelect)
-            Swatches(color, onColorSelect)
+            PenGroup(R.string.reader_highlight_style_title) { StyleButtons(style, onStyleSelect) }
+            PenGroup(R.string.reader_highlight_color_title) { Swatches(color, onColorSelect) }
         }
+    }
+}
+
+// A heading at the start of its controls, which are no wider than this.
+@Composable
+private fun PenGroup(@StringRes title: Int, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .widthIn(max = 320.dp)
+            .fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SectionTitle(title)
+        content()
     }
 }
 

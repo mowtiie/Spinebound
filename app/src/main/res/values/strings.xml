@@ -110,6 +110,8 @@
     <string name="reader_highlight_added">Highlight added</string>
     <string name="reader_highlight_removed">Highlight removed</string>
     <string name="reader_highlight_sheet_title">Highlight</string>
+    <string name="reader_highlight_style_title">Style</string>
+    <string name="reader_highlight_color_title">Highlight color</string>
     <string name="reader_highlight_note_label">Note</string>
     <string name="reader_highlight_done">Done</string>
     <string name="reader_highlight_delete">Delete highlight</string>
@@ -134,6 +136,7 @@
     <string name="library_search_clear">Clear search</string>
     <string name="library_search_no_results">No matching books</string>
     <string name="library_empty_title">Your shelf is empty</string>
+    <string name="library_back_to_top">Back to top</string>
     <string name="library_add_menu">Add books</string>
     <string name="library_add_menu_close">Close menu</string>
     <string name="library_add_files">Files</string>

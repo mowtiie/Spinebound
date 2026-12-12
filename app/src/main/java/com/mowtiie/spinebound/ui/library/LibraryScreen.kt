@@ -50,10 +50,12 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -90,6 +92,7 @@ import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
+import kotlinx.coroutines.launch
 
 // Movement smaller than this, in pixels, is not taken as scrolling.
 private const val SCROLL_SLOP = 1f
@@ -136,7 +139,33 @@ fun LibraryScreen(
     }
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
-    val scrolled: ScrollableState = if (uiState.layout.isGrid) gridState else listState
+    val isGrid = uiState.layout.isGrid
+    val scrolled: ScrollableState = if (isGrid) gridState else listState
+    // More than a screen down, so that getting back up by hand takes some doing.
+    val isFarDown by remember(isGrid) {
+        derivedStateOf {
+            if (isGrid) {
+                gridState.firstVisibleItemIndex >= gridState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+            } else {
+                listState.firstVisibleItemIndex >= listState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+            }
+        }
+    }
+    val scope = rememberCoroutineScope()
+    val scrollToTop: () -> Unit = {
+        scope.launch {
+            // From far down, most of the way is skipped, so that the rest does not take long.
+            if (isGrid) {
+                val screen = gridState.layoutInfo.visibleItemsInfo.size
+                if (gridState.firstVisibleItemIndex > screen) gridState.scrollToItem(screen)
+                gridState.animateScrollToItem(0)
+            } else {
+                val screen = listState.layoutInfo.visibleItemsInfo.size
+                if (listState.firstVisibleItemIndex > screen) listState.scrollToItem(screen)
+                listState.animateScrollToItem(0)
+            }
+        }
+    }
     // A change of layout, width or books can put the list at its top, or leave nothing to scroll, with no
     // movement to say so. That would strand the button hidden and the bar tinted.
     LaunchedEffect(scrolled) {
@@ -178,15 +207,25 @@ fun LibraryScreen(
                 if (!uiState.isSelecting && !uiState.isLoading) {
                     // The menu brings its own 16dp margin on top of the Scaffold's.
                     val inset = if (isAtLeastMedium) 8.dp else 16.dp
-                    AddBooksMenu(
-                        expanded = isAddMenuOpen,
-                        onExpandedChange = { isAddMenuOpen = it },
-                        onAddFilesClick = actions.onAddFilesClick,
-                        onAddFolderClick = actions.onAddFolderClick,
-                        // With a screen reader it stays, since it is the only way to add books.
-                        isButtonVisible = !isFabHidden || isAddMenuOpen || isScreenReaderOn,
-                        modifier = Modifier.offset(x = inset, y = inset - fabLift)
-                    )
+                    Column(
+                        modifier = Modifier.offset(x = inset, y = inset - fabLift),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        BackToTopButton(
+                            visible = isFarDown && !isAddMenuOpen && (!isFabHidden || isScreenReaderOn),
+                            onClick = scrollToTop,
+                            // In line with the add button, inside the menu's margin.
+                            modifier = Modifier.padding(end = 12.dp, bottom = 12.dp)
+                        )
+                        AddBooksMenu(
+                            expanded = isAddMenuOpen,
+                            onExpandedChange = { isAddMenuOpen = it },
+                            onAddFilesClick = actions.onAddFilesClick,
+                            onAddFolderClick = actions.onAddFolderClick,
+                            // With a screen reader it stays, since it is the only way to add books.
+                            isButtonVisible = !isFabHidden || isAddMenuOpen || isScreenReaderOn
+                        )
+                    }
                 }
             }
         ) { innerPadding ->

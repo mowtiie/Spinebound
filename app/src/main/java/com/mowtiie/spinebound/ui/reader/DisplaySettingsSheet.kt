@@ -38,7 +38,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -53,6 +52,7 @@ import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
+import com.mowtiie.spinebound.ui.components.SectionTitle
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import kotlin.math.roundToInt
@@ -142,16 +142,6 @@ internal fun DisplaySettings(settings: ReaderSettings, actions: DisplayActions, 
 @Composable
 private fun Symbol(@StringRes text: Int, style: TextStyle) {
     Text(stringResource(text), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
-}
-
-@Composable
-private fun SectionTitle(@StringRes title: Int) {
-    Text(
-        text = stringResource(title),
-        modifier = Modifier.semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary
-    )
 }
 
 @Composable

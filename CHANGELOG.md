@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Select books to set their reading status (Auto, Not started, Reading, Finished; Auto follows how far each is read), rate them, favorite them or select them all.
 - A navigation drawer: Library, Bookmarks, History and Settings. Bookmarks lists your books with their bookmark counts, then each book's bookmarks, with sorting and search, and opens the book at that page; History lists what you read, by day.
 - A search field in the reader's Chapters and Bookmarks sheet.
+- Smoother page changes from the drawer: the drawer closes, then the old screen fades out and the new one fades in.
 - Search the history by title or author.
 - A baseline profile and benchmarks, and the library, bookmarks and history lists are worked out off the main thread.
 - Tapping a book opens it to read; its details are one tap away from the selection toolbar.

@@ -31,6 +31,23 @@ frame in about a hundred), which is the drawer animating while a screen is compo
 
 The measurements were taken after the first round of fixes below, so there is no "before" for those.
 
+### Drawer transitions
+
+The drawer's screens used the navigation library's default 700 ms crossfade, with the drawer closing at the same
+time. Two changes were measured on the drawer journey (Library → Bookmarks → History → Settings → Library):
+
+| Variant | Frames | Frame CPU P99 | Overrun P99 (no profile / with profile) |
+|---|---|---|---|
+| Default 700 ms crossfade, drawer and page together | 316 | 14.6 ms | 20.6 / 15.9 ms |
+| Fade through, drawer and page together | 214 | 18.6 ms | 35.8 / 23.6 ms |
+| Fade through, page after the drawer has closed (kept) | 269 | 17.3 ms | 15.3 / 16.1 ms |
+
+Percentiles are over fewer frames when the transitions are short, so one expensive frame (the first composition of
+a screen) weighs more; the numbers are not a like-for-like speed measure. The result is the point: starting the page
+change while the drawer is still sliding away stacked the screen's first composition on the drawer's animation (the
+worst variant), and waiting for the drawer to close puts it back at the old level while removing the 700 ms of two
+screens being drawn at once.
+
 ## What was changed
 
 - Sorting, filtering, searching and grouping for Library, Bookmarks and History run off the main thread

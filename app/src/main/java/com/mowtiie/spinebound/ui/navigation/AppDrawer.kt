@@ -90,8 +90,11 @@ fun AppDrawer(
 
     val sheetContent: @Composable () -> Unit = {
         DrawerItems(current) { destination ->
-            scope.launch { drawerState.close() }
-            if (destination != current) navController.navigateTo(destination)
+            // The drawer closes first, so the new screen is not composed while it is still sliding away.
+            scope.launch {
+                drawerState.close()
+                if (destination != current) navController.navigateTo(destination)
+            }
         }
     }
     if (isPermanent) {

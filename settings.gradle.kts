@@ -24,4 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Spinebound"
 include(":app")
+include(":baselineprofile")
  

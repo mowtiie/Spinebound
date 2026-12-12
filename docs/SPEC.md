@@ -1,7 +1,7 @@
 # Spinebound — Product & Architecture Spec
 
 Open-source (GPLv3) Android EPUB reader with a Material 3 Expressive interface, in the spirit of Moon+ Reader.
-Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · compile SDK 37.1 · single `:app` module.
+Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · compile SDK 37.1 · one app module (`:app`) and a test-only `:baselineprofile` module (baseline profile and benchmarks, see `docs/PERFORMANCE.md`).
 
 ## 1. Decisions
 

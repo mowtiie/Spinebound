@@ -1,0 +1,64 @@
+# Performance
+
+How the app is measured, and what the numbers were. The measurements are Macrobenchmark runs of a release-like
+build (`benchmarkRelease`: minified, debug-signed, profileable) from the test-only `:baselineprofile` module.
+
+## Setup
+
+- Device: Samsung Galaxy A56 (SM-A566B), Android 17, plugged in, screen on, no other app in the foreground.
+- Library: 100 small EPUBs (a folder of generated test books, six short chapters each, no cover art), grid layout.
+- Each result is the median of 8 iterations. Cold start is `timeToInitialDisplayMs`; the others are frame times over
+  the whole journey: a fling down and up the library, and Library → Bookmarks → History → Settings → Library through
+  the drawer. `Frame CPU` is `frameDurationCpuMs`, `Overrun` is `frameOverrunMs` (negative is early; above 0 is a
+  missed frame deadline).
+- "No profile" compiles the app without the baseline profile; "With profile" installs the committed profile.
+
+## Results
+
+| Journey | Metric | No profile | With profile |
+|---|---|---|---|
+| Cold start | Time to first screen (median) | 220 ms | 214 ms |
+| Library fling | Frame CPU P50 / P90 / P99 | 4.4 / 5.9 / 11.9 ms | 4.4 / 5.9 / 11.4 ms |
+| Library fling | Overrun P99 | 7.3 ms | 6.1 ms |
+| Drawer navigation | Frame CPU P50 / P90 / P99 | 3.9 / 5.2 / 14.6 ms | 3.9 / 5.7 / 16.4 ms |
+| Drawer navigation | Overrun P99 | 20.6 ms | 15.9 ms |
+
+What it says: with 100 books the app already starts in about a fifth of a second and scrolls with a median frame of
+4.4 ms, well inside a 16.7 ms (60 Hz) budget. The baseline profile helps a little at the 99th percentile and not at
+all in the median; differences of a millisecond or two are within the run-to-run spread, so they are not claimed as
+gains. The one place with visible tail jank is the drawer journey (P99 overrun around 16 to 21 ms, a single missed
+frame in about a hundred), which is the drawer animating while a screen is composed for the first time.
+
+The measurements were taken after the first round of fixes below, so there is no "before" for those.
+
+## What was changed
+
+- Sorting, filtering, searching and grouping for Library, Bookmarks and History run off the main thread
+  (`flowOn(Default)`), so a large library cannot stall a frame.
+- The domain models are marked stable for the Compose compiler (`app/compose_stability.conf`): they hold Readium's
+  `Locator`, which Compose could not tell was immutable, so every library update recomposed every visible book.
+- A baseline profile (`app/src/release/generated/baselineProfiles/`) covering startup, scrolling the library and
+  moving through the drawer.
+
+## Looked at and left alone
+
+- **Covers.** Stored at up to 400×600 as JPEG (quality 85) and decoded by Coil at the size they are shown, with its
+  default memory cache. Nothing to fix without a measured problem; WebP would only be worth it if it saved a quarter
+  of the size at no visible loss.
+- **Rescan on return to the app.** A folder scan runs in WorkManager, off the main thread, each time the app comes
+  back to the foreground. Throttling it would delay new files showing up, so it stays until it shows in a trace.
+- **Opening a book** (positions, contents, long-chapter check) and the **drawer** itself: no measurement points to a
+  cost worth a change yet. Opening a book is not benchmarked.
+
+## Running it
+
+Everything runs on a physical device or an emulator you pick, never by accident on the one that holds your library:
+
+1. Build and install the app that is measured: `./gradlew :app:assembleBenchmarkRelease`, then install
+   `app/build/outputs/apk/benchmarkRelease/app-benchmarkRelease.apk` (it uses the release application id, so it does not
+   touch a debug install, but it replaces a release one). Add a folder of books through the app once.
+2. Install `:baselineprofile:assembleBenchmarkRelease` and run the `Benchmarks` class with
+   `adb -s <device> shell am instrument -w -e class com.mowtiie.spinebound.baselineprofile.Benchmarks -e targetAppId com.mowtiie.spinebound com.mowtiie.spinebound.baselineprofile/androidx.test.runner.AndroidJUnitRunner`.
+   A whole class takes longer than ten minutes, so run it test by test.
+3. To regenerate the profile: `ANDROID_SERIAL=<device> ./gradlew :app:generateReleaseBaselineProfile`. Gradle
+   uninstalls the app from that device afterwards, so the library has to be added again.

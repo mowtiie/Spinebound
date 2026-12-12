@@ -36,6 +36,7 @@ data class ReaderActions(
     val onContentsTabSelect: (ContentsTab) -> Unit = {},
     val onContentsQueryChange: (ContentsTab, String) -> Unit = { _, _ -> },
     val onBookmarkSelect: (Bookmark) -> Unit = {},
+    val onHighlightSelect: (Highlight) -> Unit = {},
     val onBookmarkDelete: (Bookmark) -> Unit = {},
     val onRemovalUndo: () -> Unit = {},
     val onHighlightColorSelect: (Long, HighlightColor) -> Unit = { _, _ -> },

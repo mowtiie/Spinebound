@@ -348,7 +348,7 @@ private fun BoxScope.Controls(
     ) {
         // While the list is open it shows its own.
         if (!uiState.isContentsOpen) RemovalSnackbar(uiState.removedBookmarks, actions)
-        HighlightNoticeSnackbar(uiState.highlightNotice, actions)
+        if (!uiState.isContentsOpen) HighlightNoticeSnackbar(uiState.highlightNotice, actions)
         if (uiState.canJumpBack) {
             AssistChip(
                 onClick = actions.onJumpBack,

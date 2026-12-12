@@ -264,13 +264,20 @@ class ReaderViewModel @Inject constructor(
 
     // Opens with nothing typed into either search field.
     fun onContentsClick() = state.update {
-        it.copy(isContentsOpen = true, contentsTab = ContentsTab.CHAPTERS, chaptersQuery = "", bookmarksQuery = "")
+        it.copy(
+            isContentsOpen = true,
+            contentsTab = ContentsTab.CHAPTERS,
+            chaptersQuery = "",
+            bookmarksQuery = "",
+            highlightsQuery = ""
+        )
     }
 
     fun onContentsQueryChanged(tab: ContentsTab, query: String) = state.update {
         when (tab) {
             ContentsTab.CHAPTERS -> it.copy(chaptersQuery = query)
             ContentsTab.BOOKMARKS -> it.copy(bookmarksQuery = query)
+            ContentsTab.HIGHLIGHTS -> it.copy(highlightsQuery = query)
         }
     }
 
@@ -281,7 +288,13 @@ class ReaderViewModel @Inject constructor(
         if (savedState.get<Boolean>(KEY_OPEN_BOOKMARKS) != true) return
         savedState[KEY_OPEN_BOOKMARKS] = false
         state.update {
-            it.copy(isContentsOpen = true, contentsTab = ContentsTab.BOOKMARKS, chaptersQuery = "", bookmarksQuery = "")
+            it.copy(
+                isContentsOpen = true,
+                contentsTab = ContentsTab.BOOKMARKS,
+                chaptersQuery = "",
+                bookmarksQuery = "",
+                highlightsQuery = ""
+            )
         }
     }
 
@@ -360,6 +373,16 @@ class ReaderViewModel @Inject constructor(
                 if (withNote) it.copy(openHighlightId = id) else it.copy(highlightNotice = HighlightNotice.Added(id))
             }
         }
+    }
+
+    // Goes to a highlight from the list, as to a bookmark.
+    fun onHighlightSelected(highlight: Highlight) {
+        seekJob?.cancel()
+        rememberJumpOrigin()
+        unsaved = highlight.locator
+        save()
+        goTo(highlight.locator, toContainingPage = true)
+        state.update { it.copy(isContentsOpen = false) }
     }
 
     fun onHighlightTapped(id: Long) = state.update { it.copy(openHighlightId = id) }

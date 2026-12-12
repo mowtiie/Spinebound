@@ -821,16 +821,19 @@ class ReaderViewModelTest {
         viewModel.onContentsClick()
         viewModel.onContentsQueryChanged(ContentsTab.CHAPTERS, "two")
         viewModel.onContentsQueryChanged(ContentsTab.BOOKMARKS, "note")
+        viewModel.onContentsQueryChanged(ContentsTab.HIGHLIGHTS, "words")
 
         val typed = state(viewModel)
         assertEquals("two", typed.chaptersQuery)
         assertEquals("note", typed.bookmarksQuery)
+        assertEquals("words", typed.highlightsQuery)
 
         viewModel.onContentsDismissed()
         viewModel.onContentsClick()
         val reopened = state(viewModel)
         assertEquals("", reopened.chaptersQuery)
         assertEquals("", reopened.bookmarksQuery)
+        assertEquals("", reopened.highlightsQuery)
     }
 
     @Test
@@ -889,6 +892,20 @@ class ReaderViewModelTest {
 
         viewModel.onHighlightNoticeUndone()
         assertEquals(setOf("First", "Second"), state(viewModel).highlights.map { it.text }.toSet())
+    }
+
+    @Test
+    fun `choosing a highlight in the list goes to it and closes the sheet`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        val passage = testLocator("c1.xhtml", 0.6)
+        viewModel.onHighlightRequested(passage, "Some words", withNote = false)
+        viewModel.onContentsClick()
+
+        viewModel.onHighlightSelected(state(viewModel).highlights.single())
+
+        val command = state(viewModel).command
+        assertTrue(command is ReaderCommand.GoTo && command.locator == passage)
+        assertFalse(state(viewModel).isContentsOpen)
     }
 
     @Test

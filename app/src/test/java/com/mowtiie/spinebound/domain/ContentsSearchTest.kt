@@ -1,9 +1,12 @@
 package com.mowtiie.spinebound.domain
 
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.Highlight
+import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.TocEntry
 import com.mowtiie.spinebound.domain.model.bookmarksMatching
 import com.mowtiie.spinebound.domain.model.chaptersMatching
+import com.mowtiie.spinebound.domain.model.highlightsMatching
 import com.mowtiie.spinebound.domain.model.matches
 import com.mowtiie.spinebound.fake.testLocator
 import org.junit.Assert.assertEquals
@@ -53,6 +56,18 @@ class ContentsSearchTest {
         assertTrue(bookmark.matches("road"))
         assertFalse(bookmark.matches("garden"))
         assertTrue(bookmark.matches(""))
+    }
+
+    @Test
+    fun `a highlight matches by its words or its note`() {
+        val highlight = Highlight(1, 1, testLocator(), "The quick fox", HighlightColor.YELLOW, "Remember this", 0f, 1)
+
+        assertTrue(highlight.matches("QUICK"))
+        assertTrue(highlight.matches("remember"))
+        assertTrue(highlight.matches(" "))
+        assertFalse(highlight.matches("slow"))
+        assertEquals(listOf(highlight), listOf(highlight).highlightsMatching("fox"))
+        assertEquals(emptyList<Highlight>(), listOf(highlight).highlightsMatching("dog"))
     }
 
     @Test

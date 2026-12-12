@@ -59,6 +59,7 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.TocEntry
 import com.mowtiie.spinebound.domain.model.bookmarksMatching
 import com.mowtiie.spinebound.domain.model.chaptersMatching
+import com.mowtiie.spinebound.domain.model.highlightsMatching
 import com.mowtiie.spinebound.ui.components.FilterField
 import kotlin.math.roundToInt
 
@@ -72,6 +73,7 @@ internal fun ContentsSheet(uiState: ReaderUiState, actions: ReaderActions, useSi
             Tabs(uiState, actions, bottomSpace = 0.dp)
             if (uiState.isContentsOpen) {
                 RemovalSnackbar(uiState.removedBookmarks, actions, Modifier.align(Alignment.BottomCenter))
+                HighlightNoticeSnackbar(uiState.highlightNotice, actions, Modifier.align(Alignment.BottomCenter))
             }
         }
     } else if (uiState.isContentsOpen) {
@@ -96,13 +98,11 @@ internal fun ContentsSheet(uiState: ReaderUiState, actions: ReaderActions, useSi
             ) {
                 // Lists keep their last rows, and the empty state its middle, within what can be seen.
                 Tabs(uiState, actions, bottomSpace = with(density) { hidden.toDp() })
-                RemovalSnackbar(
-                    uiState.removedBookmarks,
-                    actions,
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .offset { IntOffset(0, -hidden) }
-                )
+                val snackbarModifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset { IntOffset(0, -hidden) }
+                RemovalSnackbar(uiState.removedBookmarks, actions, snackbarModifier)
+                HighlightNoticeSnackbar(uiState.highlightNotice, actions, snackbarModifier)
             }
         }
     }
@@ -124,6 +124,7 @@ private fun Tabs(uiState: ReaderUiState, actions: ReaderActions, bottomSpace: Dp
                                 when (tab) {
                                     ContentsTab.CHAPTERS -> R.string.reader_chapters
                                     ContentsTab.BOOKMARKS -> R.string.reader_bookmarks
+                                    ContentsTab.HIGHLIGHTS -> R.string.reader_highlights
                                 }
                             )
                         )
@@ -133,12 +134,20 @@ private fun Tabs(uiState: ReaderUiState, actions: ReaderActions, bottomSpace: Dp
         }
         val tab = uiState.contentsTab
         // Each tab keeps what was typed into it.
-        val query = if (tab == ContentsTab.CHAPTERS) uiState.chaptersQuery else uiState.bookmarksQuery
+        val query = when (tab) {
+            ContentsTab.CHAPTERS -> uiState.chaptersQuery
+            ContentsTab.BOOKMARKS -> uiState.bookmarksQuery
+            ContentsTab.HIGHLIGHTS -> uiState.highlightsQuery
+        }
         FilterField(
             value = query,
             onValueChange = { actions.onContentsQueryChange(tab, it) },
             hint = stringResource(
-                if (tab == ContentsTab.CHAPTERS) R.string.reader_chapters_search else R.string.reader_bookmarks_search
+                when (tab) {
+                    ContentsTab.CHAPTERS -> R.string.reader_chapters_search
+                    ContentsTab.BOOKMARKS -> R.string.reader_bookmarks_search
+                    ContentsTab.HIGHLIGHTS -> R.string.reader_highlights_search
+                }
             ),
             modifier = Modifier.padding(horizontal = LIST_MARGIN, vertical = 8.dp)
         )
@@ -157,6 +166,14 @@ private fun Tabs(uiState: ReaderUiState, actions: ReaderActions, bottomSpace: Dp
                 bottomSpace = bottomSpace,
                 onSelected = actions.onBookmarkSelect,
                 onDelete = actions.onBookmarkDelete
+            )
+
+            ContentsTab.HIGHLIGHTS -> HighlightsList(
+                uiState.highlights.highlightsMatching(uiState.highlightsQuery),
+                isFiltered = uiState.highlightsQuery.isNotBlank(),
+                bottomSpace = bottomSpace,
+                onSelected = actions.onHighlightSelect,
+                onDelete = actions.onHighlightDelete
             )
         }
     }

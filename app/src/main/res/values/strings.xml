@@ -66,6 +66,11 @@
     <string name="bookmarks_sort_reading_order">Reading order</string>
     <string name="bookmarks_sort_newest">Newest first</string>
     <string name="bookmarks_sort_oldest">Oldest first</string>
+    <string name="reader_highlights">Highlights</string>
+    <string name="reader_highlights_search">Search highlights</string>
+    <string name="reader_highlights_no_match">No matching highlights</string>
+    <string name="reader_highlights_empty">No highlights yet</string>
+    <string name="reader_highlights_empty_hint">Select text while reading and choose Highlight to add one.</string>
     <string name="reader_highlight">Highlight</string>
     <string name="reader_highlight_note">Note</string>
     <string name="reader_highlight_copy">Copy</string>

@@ -141,6 +141,7 @@ fun ReaderRoute(
             onContentsTabSelect = viewModel::onContentsTabSelected,
             onContentsQueryChange = viewModel::onContentsQueryChanged,
             onBookmarkSelect = viewModel::onBookmarkSelected,
+            onHighlightSelect = viewModel::onHighlightSelected,
             onBookmarkDelete = viewModel::onBookmarkDeleted,
             onRemovalUndo = viewModel::onRemovalUndone,
             onHighlightColorSelect = viewModel::onHighlightColorSelected,

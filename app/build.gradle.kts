@@ -28,6 +28,9 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
+        manifestPlaceholders["appRoundIcon"] = "@mipmap/ic_launcher_round"
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -50,8 +53,11 @@ android {
 
     buildTypes {
         debug {
-            // So a development copy can sit beside a released one.
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher_debug"
+            manifestPlaceholders["appRoundIcon"] = "@mipmap/ic_launcher_debug_round"
+            isMinifyEnabled = false
             applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
         release {
             signingConfig = signingConfigs.findByName("release")

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A navigation drawer: Library, Bookmarks, History and Settings. Bookmarks lists your books with their bookmark counts, then each book's bookmarks, with sorting and search, and opens the book at that page; History lists what you read, by day.
 - Highlight text while reading in four colors, add a note, and find everything again in the reader's Highlights tab and on the Bookmarks page.
 - A search field in the reader's Chapters and Bookmarks sheet.
+- Filter the Bookmarks page by bookmarks, highlights and notes.
 - Smoother page changes from the drawer: the drawer closes, then the old screen fades out and the new one fades in.
 - Search the history by title or author.
 - A baseline profile and benchmarks, and the library, bookmarks and history lists are worked out off the main thread.

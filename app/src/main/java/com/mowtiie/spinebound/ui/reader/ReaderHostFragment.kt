@@ -536,10 +536,12 @@ class ReaderHostFragment : Fragment() {
             lifecycleScope.launch {
                 val selection = current.currentSelection() ?: return@launch.also { mode.finish() }
                 val text = selection.locator.text.highlight.orEmpty()
-                when (item.itemId) {
-                    ITEM_COPY -> copyToClipboard(text)
-                    ITEM_HIGHLIGHT -> callbacks?.onHighlightRequested(selection.locator, text, withNote = false)
-                    ITEM_NOTE -> callbacks?.onHighlightRequested(selection.locator, text, withNote = true)
+                if (item.itemId == ITEM_COPY) {
+                    copyToClipboard(text)
+                } else {
+                    // Asked while the text is still selected.
+                    val place = selection.locator.within(parseSelector(evaluate(current, SELECTION_SELECTOR_SCRIPT)))
+                    callbacks?.onHighlightRequested(place, text, withNote = item.itemId == ITEM_NOTE)
                 }
                 current.clearSelection()
                 // Closed once the selection has been read, which closing it first can clear.

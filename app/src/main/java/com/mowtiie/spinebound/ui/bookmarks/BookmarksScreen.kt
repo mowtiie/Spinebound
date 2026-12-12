@@ -35,6 +35,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +92,8 @@ fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifi
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     UndoSnackbar(uiState.removed, snackbarHostState, actions)
+    // Derived, so that scrolling recomposes only when the chips' color has to change.
+    val isScrolled by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.overlappedFraction > 0.01f } }
     BackHandler(enabled = isBookPage, onBack = actions.onBackToBooks)
     BackHandler(enabled = isSearching) {
         isSearching = false
@@ -154,7 +157,7 @@ fun BookmarksScreen(uiState: BookmarksUiState, actions: BookmarksActions, modifi
     ) { innerPadding ->
         Column(Modifier.padding(innerPadding).fillMaxSize()) {
             if (!uiState.isLoading && uiState.hasBookmarks) {
-                FilterChips(uiState.filters, scrollBehavior.state.overlappedFraction > 0.01f, actions.onFilterToggle)
+                FilterChips(uiState.filters, isScrolled, actions.onFilterToggle)
             }
             Box(Modifier.weight(1f)) {
                 when {

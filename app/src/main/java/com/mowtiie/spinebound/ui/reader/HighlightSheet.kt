@@ -195,7 +195,7 @@ private fun Header(highlight: Highlight, onCopy: () -> Unit, onDelete: () -> Uni
 private fun Quote(highlight: Highlight) {
     val style = MaterialTheme.typography.bodyLarge
     // In lines, so that it grows with the reader's font size.
-    val maxHeight = with(LocalDensity.current) { (style.lineHeight * QUOTE_MAX_LINES).toDp() }
+    val maxHeight = with(LocalDensity.current) { style.lineHeight.toDp() * QUOTE_MAX_LINES }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.medium) {
         Row(
             modifier = Modifier

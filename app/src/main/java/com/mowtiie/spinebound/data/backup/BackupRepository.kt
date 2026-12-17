@@ -34,6 +34,7 @@ import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.ThemeMode
+import java.security.MessageDigest
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -42,9 +43,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
+// hash is the same for the same content, whenever it was taken.
+data class BackupSnapshot(val text: String, val hash: String, val isEmpty: Boolean)
+
 interface BackupRepository {
     // Writes settings, books, places and bookmarks to a document the user chose.
     suspend fun export(uri: String): BackupOutcome
+
+    // What an export would write now.
+    suspend fun snapshot(): BackupSnapshot
 
     // Merges a backup into the library and takes its settings.
     suspend fun import(uri: String): BackupOutcome
@@ -72,6 +79,10 @@ class DefaultBackupRepository @Inject constructor(
     }
 
     override suspend fun export(uri: String): BackupOutcome = withContext(dispatcher) {
+        if (files.write(uri, snapshot().text)) BackupOutcome.Exported else BackupOutcome.Failed
+    }
+
+    override suspend fun snapshot(): BackupSnapshot = withContext(dispatcher) {
         val backup = LibraryBackup(
             format = LibraryBackup.FORMAT,
             version = LibraryBackup.VERSION,
@@ -87,8 +98,16 @@ class DefaultBackupRepository @Inject constructor(
                 }.map { it.toBackup(bookmarks[it.id].orEmpty(), highlights[it.id].orEmpty()) }
             }
         )
-        if (files.write(uri, json.encodeToString(backup))) BackupOutcome.Exported else BackupOutcome.Failed
+        BackupSnapshot(
+            text = json.encodeToString(backup),
+            hash = sha256(json.encodeToString(backup.copy(exportedAt = 0))),
+            isEmpty = backup.books.isEmpty()
+        )
     }
+
+    private fun sha256(text: String) = MessageDigest.getInstance("SHA-256")
+        .digest(text.toByteArray())
+        .joinToString("") { "%02x".format(it) }
 
     // Not cancelled by leaving the screen: half a library merged and no settings would be worse than waiting.
     override suspend fun import(uri: String): BackupOutcome = withContext(dispatcher + NonCancellable) {

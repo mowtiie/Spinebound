@@ -95,13 +95,30 @@ class SafDocumentSource @Inject constructor(
         id.substringAfter(':')
     }.getOrNull()?.ifEmpty { null } ?: Uri.decode(uri)
 
-    override fun takePermission(uri: String): PermissionResult {
+    override fun takePermission(uri: String): PermissionResult = take(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+    override fun takeWritePermission(uri: String): PermissionResult =
+        take(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+
+    override fun releaseWritePermission(uri: String) {
+        if (!isWritable(uri)) return
+        runCatching {
+            resolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+    }
+
+    override fun isWritable(uri: String): Boolean {
+        val parsed = Uri.parse(uri)
+        return resolver.persistedUriPermissions.any { it.uri == parsed && it.isWritePermission }
+    }
+
+    private fun take(uri: String, flags: Int): PermissionResult {
         val parsed = Uri.parse(uri)
         val held = resolver.persistedUriPermissions
         // Past its limit Android silently drops the oldest grant, which would break older books.
         if (held.size >= MAX_PERSISTED_GRANTS && held.none { it.uri == parsed }) return PermissionResult.LIMIT_REACHED
         return try {
-            resolver.takePersistableUriPermission(parsed, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            resolver.takePersistableUriPermission(parsed, flags)
             PermissionResult.GRANTED
         } catch (_: SecurityException) {
             PermissionResult.FAILED

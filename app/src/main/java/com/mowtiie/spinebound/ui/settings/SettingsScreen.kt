@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.settings
 
 import android.content.res.Configuration
+import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -39,7 +41,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.AutoBackupState
+import com.mowtiie.spinebound.domain.model.BACKUPS_KEPT_OPTIONS
+import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.BackupOutcome
+import com.mowtiie.spinebound.domain.model.BackupRunResult
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
@@ -60,8 +66,20 @@ import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
 private const val LIST_SHARE = 0.35f
 
+private val FAILED_RESULTS = setOf(BackupRunResult.FOLDER_UNAVAILABLE, BackupRunResult.FAILED)
+
 // Which single-choice dialog is open.
-private enum class Choice { NONE, THEME, CONTRAST, PAGE_THEME, FONT, LAYOUT, MISSING_BOOKS }
+private enum class Choice {
+    NONE,
+    THEME,
+    CONTRAST,
+    PAGE_THEME,
+    FONT,
+    LAYOUT,
+    MISSING_BOOKS,
+    BACKUP_FREQUENCY,
+    BACKUPS_KEPT
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -81,6 +99,7 @@ fun SettingsScreen(
     var choice by rememberSaveable { mutableStateOf(Choice.NONE) }
     ScanResultSnackbar(uiState, snackbarHostState, actions.onScanResultShown)
     BackupSnackbar(uiState.backupOutcome, snackbarHostState, actions.onBackupOutcomeShown)
+    BackupRunSnackbar(uiState.backupRunResult, snackbarHostState, actions.onBackupRunResultShown)
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -148,8 +167,26 @@ private fun CategorySettings(
 ) {
     val rows = when (category) {
         SettingsCategory.APPEARANCE -> appearanceRows(uiState, actions, isDynamicColorAvailable, open)
+
         SettingsCategory.READING -> readingRows(uiState, actions, open)
+
         SettingsCategory.LIBRARY -> libraryRows(uiState, actions, open)
+
+        // Two groups, each with its own heading.
+        SettingsCategory.BACKUP -> {
+            SettingsGroup(
+                stringResource(R.string.settings_auto_backup),
+                autoBackupRows(uiState.autoBackup, actions, open),
+                Modifier.fillMaxWidth()
+            )
+            SettingsGroup(
+                stringResource(R.string.settings_export_import),
+                exportRows(uiState, actions),
+                Modifier.fillMaxWidth()
+            )
+            return
+        }
+
         SettingsCategory.ABOUT -> aboutRows(actions, version)
     }
     SettingsGroup(stringResource(category.title), rows, Modifier.fillMaxWidth())
@@ -270,20 +307,88 @@ private fun libraryRows(uiState: SettingsUiState, actions: SettingsActions, open
             stringResource(R.string.settings_missing_books),
             stringResource(uiState.app.missingBooksBehavior.label()),
             onClick = { open(Choice.MISSING_BOOKS) }
-        ),
-        SettingRow.Entry(
-            stringResource(R.string.settings_export),
-            stringResource(R.string.settings_export_summary),
-            onClick = actions.onExportClick,
-            isEnabled = !uiState.isBackupRunning
-        ),
-        SettingRow.Entry(
-            stringResource(R.string.settings_import),
-            stringResource(R.string.settings_import_summary),
-            onClick = actions.onImportClick,
-            isEnabled = !uiState.isBackupRunning
         )
     )
+}
+
+@Composable
+private fun exportRows(uiState: SettingsUiState, actions: SettingsActions) = listOf(
+    SettingRow.Entry(
+        stringResource(R.string.settings_export),
+        stringResource(R.string.settings_export_summary),
+        onClick = actions.onExportClick,
+        isEnabled = !uiState.isBackupRunning
+    ),
+    SettingRow.Entry(
+        stringResource(R.string.settings_import),
+        stringResource(R.string.settings_import_summary),
+        onClick = actions.onImportClick,
+        isEnabled = !uiState.isBackupRunning
+    )
+)
+
+@Composable
+private fun autoBackupRows(state: AutoBackupState, actions: SettingsActions, open: (Choice) -> Unit): List<SettingRow> {
+    val settings = state.settings
+    val isOn = settings.isEnabled
+    val isFolderLost = settings.folderUri != null && !state.isFolderUsable
+    val hasFailed = isFolderLost || settings.lastResult in FAILED_RESULTS
+    return listOf(
+        SettingRow.Toggle(stringResource(R.string.settings_auto_backup), isOn, actions.onAutoBackupChanged),
+        SettingRow.Entry(
+            stringResource(R.string.settings_backup_folder),
+            state.folderPath ?: stringResource(R.string.settings_backup_folder_none),
+            onClick = actions.onBackupFolderClick,
+            isEnabled = isOn
+        ),
+        SettingRow.Entry(
+            stringResource(R.string.settings_backup_frequency),
+            stringResource(settings.frequency.label()),
+            onClick = { open(Choice.BACKUP_FREQUENCY) },
+            isEnabled = isOn
+        ),
+        SettingRow.Entry(
+            stringResource(R.string.settings_backups_kept),
+            settings.backupsKept.toString(),
+            onClick = { open(Choice.BACKUPS_KEPT) },
+            isEnabled = isOn
+        ),
+        SettingRow.Entry(
+            stringResource(R.string.settings_back_up_now),
+            backupStatus(state, isFolderLost),
+            onClick = actions.onBackUpNowClick,
+            isEnabled = isOn && !state.isRunning,
+            isError = isOn && !state.isRunning && hasFailed
+        )
+    )
+}
+
+@Composable
+private fun backupStatus(state: AutoBackupState, isFolderLost: Boolean): String {
+    val context = LocalContext.current
+    fun date(time: Long, flags: Int) = DateUtils.formatDateTime(context, time, flags or DateUtils.FORMAT_ABBREV_MONTH)
+
+    val settings = state.settings
+    val failedAt = settings.lastRunAt
+    val backedUpAt = settings.lastBackupAt
+    return when {
+        state.isRunning -> stringResource(R.string.settings_backing_up)
+
+        isFolderLost || settings.lastResult == BackupRunResult.FOLDER_UNAVAILABLE ->
+            stringResource(R.string.settings_backup_folder_lost)
+
+        settings.lastResult == BackupRunResult.NOTHING_TO_BACK_UP -> stringResource(R.string.settings_backup_nothing)
+
+        settings.lastResult == BackupRunResult.FAILED && failedAt != null ->
+            stringResource(R.string.settings_backup_failed_on, date(failedAt, DateUtils.FORMAT_SHOW_DATE))
+
+        backedUpAt != null -> stringResource(
+            R.string.settings_backup_last,
+            date(backedUpAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
+        )
+
+        else -> stringResource(R.string.settings_backup_never)
+    }
 }
 
 @Composable
@@ -364,6 +469,40 @@ private fun ChoiceDialogs(choice: Choice, uiState: SettingsUiState, actions: Set
             actions.onMissingBooksSelected,
             onDismiss
         )
+
+        Choice.BACKUP_FREQUENCY -> ChoiceDialog(
+            stringResource(R.string.settings_backup_frequency),
+            BackupFrequency.entries,
+            uiState.autoBackup.settings.frequency,
+            { stringResource(it.label()) },
+            actions.onBackupFrequencySelected,
+            onDismiss
+        )
+
+        Choice.BACKUPS_KEPT -> ChoiceDialog(
+            stringResource(R.string.settings_backups_kept),
+            BACKUPS_KEPT_OPTIONS,
+            uiState.autoBackup.settings.backupsKept,
+            { it.toString() },
+            actions.onBackupsKeptSelected,
+            onDismiss
+        )
+    }
+}
+
+@Composable
+private fun BackupRunSnackbar(result: BackupRunResult?, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val resources = LocalResources.current
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(result) {
+        val message = when (result ?: return@LaunchedEffect) {
+            BackupRunResult.BACKED_UP -> R.string.settings_backup_done
+            BackupRunResult.NOTHING_TO_BACK_UP -> R.string.settings_backup_nothing
+            BackupRunResult.FOLDER_UNAVAILABLE -> R.string.settings_backup_folder_lost
+            BackupRunResult.FAILED -> R.string.settings_backup_run_failed
+        }
+        hostState.showSnackbar(resources.getString(message), duration = SnackbarDuration.Short)
+        currentOnShown()
     }
 }
 
@@ -405,6 +544,13 @@ private fun BackupSnackbar(outcome: BackupOutcome?, hostState: SnackbarHostState
         hostState.showSnackbar(message, duration = SnackbarDuration.Short)
         currentOnShown()
     }
+}
+
+@StringRes
+private fun BackupFrequency.label() = when (this) {
+    BackupFrequency.DAILY -> R.string.settings_backup_daily
+    BackupFrequency.WEEKLY -> R.string.settings_backup_weekly
+    BackupFrequency.MONTHLY -> R.string.settings_backup_monthly
 }
 
 @StringRes

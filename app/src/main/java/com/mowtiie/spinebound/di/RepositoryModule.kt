@@ -1,9 +1,13 @@
 package com.mowtiie.spinebound.di
 
+import com.mowtiie.spinebound.data.backup.AutoBackupRepository
+import com.mowtiie.spinebound.data.backup.AutoBackupScheduler
 import com.mowtiie.spinebound.data.backup.BackupFiles
 import com.mowtiie.spinebound.data.backup.BackupRepository
+import com.mowtiie.spinebound.data.backup.DefaultAutoBackupRepository
 import com.mowtiie.spinebound.data.backup.DefaultBackupRepository
 import com.mowtiie.spinebound.data.backup.SafBackupFiles
+import com.mowtiie.spinebound.data.backup.WorkManagerAutoBackupScheduler
 import com.mowtiie.spinebound.data.crash.CrashReportStore
 import com.mowtiie.spinebound.data.crash.FileCrashReportStore
 import com.mowtiie.spinebound.data.importer.CoverStore
@@ -13,7 +17,9 @@ import com.mowtiie.spinebound.data.importer.SafDocumentSource
 import com.mowtiie.spinebound.data.importer.ScanScheduler
 import com.mowtiie.spinebound.data.importer.WorkManagerScanScheduler
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
+import com.mowtiie.spinebound.data.preferences.BackupPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.DefaultAppPreferencesRepository
+import com.mowtiie.spinebound.data.preferences.DefaultBackupPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.DefaultReaderPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
@@ -86,4 +92,15 @@ interface RepositoryModule {
 
     @Binds
     fun bindBackupFiles(files: SafBackupFiles): BackupFiles
+
+    @Binds
+    @Singleton
+    fun bindAutoBackupRepository(repository: DefaultAutoBackupRepository): AutoBackupRepository
+
+    @Binds
+    fun bindAutoBackupScheduler(scheduler: WorkManagerAutoBackupScheduler): AutoBackupScheduler
+
+    @Binds
+    @Singleton
+    fun bindBackupPreferencesRepository(repository: DefaultBackupPreferencesRepository): BackupPreferencesRepository
 }

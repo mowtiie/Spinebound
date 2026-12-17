@@ -37,4 +37,15 @@ class FakeDocumentSource : DocumentSource {
     }
 
     override fun heldPermissions(): List<String> = held.toList()
+
+    val writable = mutableSetOf<String>()
+
+    override fun takeWritePermission(uri: String): PermissionResult =
+        takePermission(uri).also { if (it == PermissionResult.GRANTED) writable += uri }
+
+    override fun releaseWritePermission(uri: String) {
+        writable -= uri
+    }
+
+    override fun isWritable(uri: String): Boolean = uri in writable
 }

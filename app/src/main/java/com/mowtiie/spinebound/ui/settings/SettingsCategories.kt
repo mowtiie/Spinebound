@@ -24,6 +24,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     APPEARANCE(R.string.settings_appearance),
     READING(R.string.settings_reading),
     LIBRARY(R.string.settings_library),
+    BACKUP(R.string.settings_backup),
     ABOUT(R.string.settings_about)
 }
 

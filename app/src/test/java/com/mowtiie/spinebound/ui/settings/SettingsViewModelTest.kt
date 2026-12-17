@@ -2,7 +2,9 @@ package com.mowtiie.spinebound.ui.settings
 
 import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.BackupOutcome
+import com.mowtiie.spinebound.domain.model.BackupRunResult
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportState
@@ -14,6 +16,7 @@ import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
+import com.mowtiie.spinebound.fake.FakeAutoBackupRepository
 import com.mowtiie.spinebound.fake.FakeBackupRepository
 import com.mowtiie.spinebound.fake.FakeImportRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
@@ -39,9 +42,10 @@ class SettingsViewModelTest {
     private val reader = FakeReaderPreferencesRepository()
     private val imports = FakeImportRepository()
     private val backups = FakeBackupRepository()
+    private val autoBackups = FakeAutoBackupRepository()
 
     private suspend fun TestScope.loadedViewModel(): SettingsViewModel {
-        val viewModel = SettingsViewModel(app, reader, imports, backups)
+        val viewModel = SettingsViewModel(app, reader, imports, backups, autoBackups)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         app.emit(AppSettings())
         return viewModel
@@ -49,7 +53,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `is loading until the settings are read, then shows them`() = runTest {
-        assertTrue(SettingsViewModel(app, reader, imports, backups).uiState.value.isLoading)
+        assertTrue(SettingsViewModel(app, reader, imports, backups, autoBackups).uiState.value.isLoading)
 
         val state = loadedViewModel().uiState.value
 
@@ -146,5 +150,42 @@ class SettingsViewModelTest {
         assertEquals(listOf("export content://backup", "import content://backup"), backups.calls)
         viewModel.onBackupOutcomeShown()
         assertEquals(null, viewModel.uiState.value.backupOutcome)
+    }
+
+    @Test
+    fun `automatic backup changes are passed on and shown`() = runTest {
+        val viewModel = loadedViewModel()
+
+        viewModel.onBackupFolderPicked("tree:backups")
+        viewModel.onBackupFrequencySelected(BackupFrequency.DAILY)
+        viewModel.onBackupsKeptSelected(10)
+
+        val settings = viewModel.uiState.value.autoBackup.settings
+        assertTrue(settings.isEnabled)
+        assertEquals(BackupFrequency.DAILY, settings.frequency)
+        assertEquals(10, settings.backupsKept)
+    }
+
+    @Test
+    fun `back up now reports how it went until shown`() = runTest {
+        val viewModel = loadedViewModel()
+        autoBackups.result = BackupRunResult.FAILED
+
+        viewModel.onBackUpNowClick()
+        assertEquals(BackupRunResult.FAILED, viewModel.uiState.value.backupRunResult)
+
+        viewModel.onBackupRunResultShown()
+        assertNull(viewModel.uiState.value.backupRunResult)
+    }
+
+    @Test
+    fun `a folder that cannot be used is reported`() = runTest {
+        val viewModel = loadedViewModel()
+        autoBackups.isFolderAccepted = false
+
+        viewModel.onBackupFolderPicked("tree:backups")
+
+        assertEquals(BackupRunResult.FOLDER_UNAVAILABLE, viewModel.uiState.value.backupRunResult)
+        assertFalse(viewModel.uiState.value.autoBackup.settings.isEnabled)
     }
 }

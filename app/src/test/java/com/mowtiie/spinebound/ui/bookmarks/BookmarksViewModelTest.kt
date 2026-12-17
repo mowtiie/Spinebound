@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.bookmarks
 
 import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.spinebound.MainDispatcherRule
+import com.mowtiie.spinebound.data.backup.BackupDocument
 import com.mowtiie.spinebound.data.backup.BackupFiles
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.HighlightColor
@@ -42,6 +43,12 @@ class BookmarksViewModelTest {
         }
 
         override suspend fun read(uri: String): String? = saved[uri]
+
+        override suspend fun list(treeUri: String): List<BackupDocument>? = null
+
+        override suspend fun create(treeUri: String, name: String, text: String): Boolean = false
+
+        override suspend fun delete(uri: String) = Unit
     }
 
     private val emma = testBook(id = 1, title = "Emma", author = "Jane Austen")

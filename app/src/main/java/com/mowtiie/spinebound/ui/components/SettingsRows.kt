@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -48,7 +49,9 @@ internal sealed interface SettingRow {
         override val title: String,
         val summary: String? = null,
         val onClick: (() -> Unit)? = null,
-        val isEnabled: Boolean = true
+        val isEnabled: Boolean = true,
+        // The summary tells of something that went wrong.
+        val isError: Boolean = false
     ) : SettingRow
 }
 
@@ -101,7 +104,9 @@ internal fun SettingsGroup(title: String, rows: List<SettingRow>, modifier: Modi
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EntryRow(row: SettingRow.Entry, shapes: ListItemShapes, colors: ListItemColors) {
-    val supporting: (@Composable () -> Unit)? = row.summary?.let { { Text(it) } }
+    val supporting: (@Composable () -> Unit)? = row.summary?.let {
+        { Text(it, color = if (row.isError) MaterialTheme.colorScheme.error else Color.Unspecified) }
+    }
     val onClick = row.onClick
     if (onClick == null) {
         ListItem(

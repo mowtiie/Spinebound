@@ -44,6 +44,9 @@ fun SettingsRoute(
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.onImportPicked(it.toString()) }
     }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let { viewModel.onBackupFolderPicked(it.toString()) }
+    }
     val backupName = stringResource(R.string.settings_backup_file_name, LocalDate.now().toString())
 
     SettingsScreen(
@@ -66,6 +69,18 @@ fun SettingsRoute(
             onExportClick = { exportPicker.launch(backupName) },
             onImportClick = { importPicker.launch(arrayOf(BACKUP_TYPE, "*/*")) },
             onBackupOutcomeShown = viewModel::onBackupOutcomeShown,
+            onAutoBackupChanged = { enabled ->
+                if (enabled && !uiState.autoBackup.isFolderUsable) {
+                    folderPicker.launch(null)
+                } else {
+                    viewModel.onAutoBackupChanged(enabled)
+                }
+            },
+            onBackupFolderClick = { folderPicker.launch(null) },
+            onBackupFrequencySelected = viewModel::onBackupFrequencySelected,
+            onBackupsKeptSelected = viewModel::onBackupsKeptSelected,
+            onBackUpNowClick = viewModel::onBackUpNowClick,
+            onBackupRunResultShown = viewModel::onBackupRunResultShown,
             onVersionClick = {
                 versionTaps++
                 if (versionTaps == EASTER_EGG_TAPS) {

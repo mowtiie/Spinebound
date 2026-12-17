@@ -3,11 +3,14 @@ package com.mowtiie.spinebound.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
+import com.mowtiie.spinebound.data.backup.AutoBackupRepository
 import com.mowtiie.spinebound.data.backup.BackupRepository
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.data.repository.ImportRepository
+import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.BackupOutcome
+import com.mowtiie.spinebound.domain.model.BackupRunResult
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
@@ -30,7 +33,8 @@ class SettingsViewModel @Inject constructor(
     private val appPreferencesRepository: AppPreferencesRepository,
     private val readerPreferencesRepository: ReaderPreferencesRepository,
     private val importRepository: ImportRepository,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val autoBackupRepository: AutoBackupRepository
 ) : ViewModel() {
     private data class Scan(val isRunning: Boolean = false, val result: ImportSummary? = null)
 
@@ -38,8 +42,9 @@ class SettingsViewModel @Inject constructor(
 
     private val scan = MutableStateFlow(Scan())
     private val backup = MutableStateFlow(Backup())
+    private val backupRunResult = MutableStateFlow<BackupRunResult?>(null)
 
-    val uiState: StateFlow<SettingsUiState> = combine(
+    private val settingsState = combine(
         appPreferencesRepository.settings,
         readerPreferencesRepository.settings,
         scan,
@@ -56,6 +61,12 @@ class SettingsViewModel @Inject constructor(
             isBackupRunning = backup.isRunning,
             backupOutcome = backup.outcome
         )
+    }
+
+    private val autoBackup = combine(autoBackupRepository.state, backupRunResult, ::Pair)
+
+    val uiState: StateFlow<SettingsUiState> = combine(settingsState, autoBackup) { state, (auto, result) ->
+        state.copy(autoBackup = auto, backupRunResult = result)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
 
     fun onThemeModeSelected(mode: ThemeMode) = app { setThemeMode(mode) }
@@ -99,6 +110,27 @@ class SettingsViewModel @Inject constructor(
     fun onImportPicked(uri: String) = runBackup { backupRepository.import(uri) }
 
     fun onBackupOutcomeShown() = backup.update { it.copy(outcome = null) }
+
+    // Turning it on without a usable folder goes through onBackupFolderPicked instead.
+    fun onAutoBackupChanged(enabled: Boolean) = autoBackup { setEnabled(enabled) }
+
+    fun onBackupFolderPicked(uri: String) = autoBackup {
+        if (!chooseFolder(uri)) backupRunResult.value = BackupRunResult.FOLDER_UNAVAILABLE
+    }
+
+    fun onBackupFrequencySelected(frequency: BackupFrequency) = autoBackup { setFrequency(frequency) }
+
+    fun onBackupsKeptSelected(count: Int) = autoBackup { setBackupsKept(count) }
+
+    fun onBackUpNowClick() = autoBackup { backupRunResult.value = backUpNow() }
+
+    fun onBackupRunResultShown() {
+        backupRunResult.value = null
+    }
+
+    private fun autoBackup(work: suspend AutoBackupRepository.() -> Unit) {
+        viewModelScope.launch { autoBackupRepository.work() }
+    }
 
     private fun runBackup(work: suspend () -> BackupOutcome) {
         if (backup.value.isRunning) return

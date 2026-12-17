@@ -1,7 +1,9 @@
 package com.mowtiie.spinebound.ui.settings
 
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.AutoBackupState
 import com.mowtiie.spinebound.domain.model.BackupOutcome
+import com.mowtiie.spinebound.domain.model.BackupRunResult
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.ReaderSettings
@@ -19,5 +21,8 @@ data class SettingsUiState(
     // An export or import is under way, so another cannot be started.
     val isBackupRunning: Boolean = false,
     // How the last one went, until shown.
-    val backupOutcome: BackupOutcome? = null
+    val backupOutcome: BackupOutcome? = null,
+    val autoBackup: AutoBackupState = AutoBackupState(),
+    // How "Back up now" or choosing a folder went, until shown.
+    val backupRunResult: BackupRunResult? = null
 )

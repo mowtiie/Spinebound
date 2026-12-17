@@ -23,7 +23,7 @@ Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expr
 * **In-book search:** results by chapter, with the match marked on the page.
 * **Favorites and ratings:** mark favorites, give 1 to 5 stars and track what you've finished.
 * **History:** see what you read, day by day.
-* **Backup:** export your library, places, bookmarks and settings to a file and import them again.
+* **Backup:** export your library, places, bookmarks and settings to a file and import them again, by hand or with automatic backups to a folder you choose.
 * **Large screens and accessibility:** book details beside the library on tablets, and screen reader support while reading.
 * **Themes and privacy:** light and dark, three contrast levels and optional dynamic color. Crash reports are never sent automatically.
 

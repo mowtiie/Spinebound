@@ -11,7 +11,8 @@ fun isFolderDocument(uri: String): Boolean = "/tree/" in uri && "/document/" in 
 
 private fun isFolder(uri: String): Boolean = "/tree/" in uri && "/document/" !in uri
 
-// A folder that is no longer watched keeps its permission while a book is still read through it. Call with the
+// A folder that is no longer watched keeps its permission while a book is still read through it, and the backup
+// folder, the one held for writing, is always kept. Call with the
 // library lock held, so a folder being added or a book being restored is not missed.
 suspend fun releaseUnusedFolderPermissions(
     folderDao: WatchedFolderDao,
@@ -23,5 +24,6 @@ suspend fun releaseUnusedFolderPermissions(
     val uris = bookDao.getAll().filter { !it.isRemoved || it.id in awaitingUndo }.map { it.uri }
     documentSource.heldPermissions()
         .filter { held -> isFolder(held) && held !in watched && uris.none { isInFolder(it, held) } }
+        .filterNot(documentSource::isWritable)
         .forEach { documentSource.releasePermission(it) }
 }

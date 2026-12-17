@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Automatic backups: your library is saved to a folder you choose, daily, weekly or monthly.
 - App foundation with an empty library screen.
 - Spinebound's own blue theme in light and dark, with wallpaper colors as an option on Android 12 and later.
 - A launcher icon, with a themed version for Android 13 and later.

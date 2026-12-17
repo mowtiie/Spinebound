@@ -23,6 +23,14 @@ interface DocumentSource {
 
     fun releasePermission(uri: String)
 
+    // To read and write, for the folder of automatic backups. Nothing else is held for writing.
+    fun takeWritePermission(uri: String): PermissionResult
+
+    // Leaves the permission to read.
+    fun releaseWritePermission(uri: String)
+
+    fun isWritable(uri: String): Boolean
+
     // Every URI the app holds a lasting permission for.
     fun heldPermissions(): List<String>
 }

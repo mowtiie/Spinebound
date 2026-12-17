@@ -36,6 +36,12 @@ class BackupRepositoryTest : ImporterTest() {
         }
 
         override suspend fun read(uri: String): String? = written[uri]
+
+        override suspend fun list(treeUri: String): List<BackupDocument>? = null
+
+        override suspend fun create(treeUri: String, name: String, text: String): Boolean = false
+
+        override suspend fun delete(uri: String) = Unit
     }
 
     private val files = FakeBackupFiles()

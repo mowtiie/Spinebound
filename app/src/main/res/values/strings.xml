@@ -390,4 +390,23 @@
     <string name="watched_folders_keep">Keep its books in the library</string>
     <string name="watched_folders_remove_books">Remove its books from the library</string>
     <string name="watched_folders_stop">Stop watching</string>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_auto_backup">Automatic backup</string>
+    <string name="settings_export_import">Export and import</string>
+    <string name="settings_backup_folder">Folder</string>
+    <string name="settings_backup_folder_none">Not chosen</string>
+    <string name="settings_backup_frequency">How often</string>
+    <string name="settings_backup_daily">Daily</string>
+    <string name="settings_backup_weekly">Weekly</string>
+    <string name="settings_backup_monthly">Monthly</string>
+    <string name="settings_backups_kept">Backups to keep</string>
+    <string name="settings_back_up_now">Back up now</string>
+    <string name="settings_backing_up">Backing up…</string>
+    <string name="settings_backup_never">No backup yet</string>
+    <string name="settings_backup_last">Last backup: %1$s</string>
+    <string name="settings_backup_nothing">Nothing to back up yet</string>
+    <string name="settings_backup_folder_lost">Couldn\'t reach the folder. Choose it again.</string>
+    <string name="settings_backup_failed_on">Last backup failed on %1$s</string>
+    <string name="settings_backup_done">Library backed up</string>
+    <string name="settings_backup_run_failed">Backup failed</string>
 </resources>

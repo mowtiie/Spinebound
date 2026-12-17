@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.settings
 
+import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReaderFont
@@ -27,6 +28,12 @@ data class SettingsActions(
     val onExportClick: () -> Unit = {},
     val onImportClick: () -> Unit = {},
     val onBackupOutcomeShown: () -> Unit = {},
+    val onAutoBackupChanged: (Boolean) -> Unit = {},
+    val onBackupFolderClick: () -> Unit = {},
+    val onBackupFrequencySelected: (BackupFrequency) -> Unit = {},
+    val onBackupsKeptSelected: (Int) -> Unit = {},
+    val onBackUpNowClick: () -> Unit = {},
+    val onBackupRunResultShown: () -> Unit = {},
     val onVersionClick: () -> Unit = {},
     val onAuthorClick: () -> Unit = {},
     val onSourceClick: () -> Unit = {},

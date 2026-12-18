@@ -24,6 +24,7 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -56,7 +57,6 @@ import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
-import com.mowtiie.spinebound.domain.model.MAX_GROUP_LEVELS
 import com.mowtiie.spinebound.ui.components.OptionChip
 import com.mowtiie.spinebound.ui.components.SectionTitle
 import com.mowtiie.spinebound.ui.components.Tooltip
@@ -71,11 +71,11 @@ internal fun LibraryFilterSheet(
     isFavoritesOnly: Boolean,
     sort: BookSort,
     layout: LibraryLayout,
-    groupLevels: List<GroupLevel>,
+    groupLevel: GroupLevel?,
     groupValues: Map<GroupField, List<String>>,
     horizontalMargin: Dp,
-    onGroupFieldSelect: (Int, GroupField?) -> Unit,
-    onGroupValueSelect: (Int, String?) -> Unit,
+    onGroupFieldSelect: (GroupField?) -> Unit,
+    onGroupValueSelect: (String?) -> Unit,
     onFilterToggle: (BookStatus) -> Unit,
     onFavoritesToggle: () -> Unit,
     onFiltersClear: () -> Unit,
@@ -88,7 +88,7 @@ internal fun LibraryFilterSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         FilterSheetContent(
-            available, filters, isFavoritesOnly, sort, layout, groupLevels, groupValues, horizontalMargin,
+            available, filters, isFavoritesOnly, sort, layout, groupLevel, groupValues, horizontalMargin,
             onGroupFieldSelect, onGroupValueSelect, onFilterToggle, onFavoritesToggle, onFiltersClear,
             onSortSelect, onLayoutSelect
         )
@@ -103,11 +103,11 @@ private fun FilterSheetContent(
     isFavoritesOnly: Boolean,
     sort: BookSort,
     layout: LibraryLayout,
-    groupLevels: List<GroupLevel>,
+    groupLevel: GroupLevel?,
     groupValues: Map<GroupField, List<String>>,
     horizontalMargin: Dp,
-    onGroupFieldSelect: (Int, GroupField?) -> Unit,
-    onGroupValueSelect: (Int, String?) -> Unit,
+    onGroupFieldSelect: (GroupField?) -> Unit,
+    onGroupValueSelect: (String?) -> Unit,
     onFilterToggle: (BookStatus) -> Unit,
     onFavoritesToggle: () -> Unit,
     onFiltersClear: () -> Unit,
@@ -125,8 +125,8 @@ private fun FilterSheetContent(
         // As tall as the button, so the chips do not move when it comes and goes.
         Row(modifier = Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(R.string.library_filter_show, Modifier.weight(1f))
-            if (filters.isNotEmpty() || isFavoritesOnly || groupLevels.any { it.value != null }) {
-                TextButton(onClick = onFiltersClear) { Text(stringResource(R.string.library_filter_clear)) }
+            if (filters.isNotEmpty() || isFavoritesOnly || groupLevel?.value != null) {
+                FilledTonalButton(onClick = onFiltersClear) { Text(stringResource(R.string.library_filter_clear)) }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,75 +135,43 @@ private fun FilterSheetContent(
                 OptionChip(stringResource(status.label()), status in filters) { onFilterToggle(status) }
             }
         }
+        GroupBy(groupLevel, groupValues, onGroupFieldSelect, onGroupValueSelect)
         SectionTitle(R.string.library_sort_by, Modifier.padding(top = 8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BookSort.entries.forEach { option ->
                 OptionChip(stringResource(option.label()), option == sort) { onSortSelect(option) }
             }
         }
-        SectionTitle(R.string.library_group_by, Modifier.padding(top = 8.dp))
-        GroupBy(groupLevels, groupValues, onGroupFieldSelect, onGroupValueSelect)
         SectionTitle(R.string.library_layout, Modifier.padding(top = 8.dp))
         LayoutButtons(layout, onLayoutSelect)
     }
 }
 
-// One row for the field, and one for what to do with it: a section for each value, or only the books of one. A
-// second pair appears once the first is set, for grouping inside the groups.
+// The field the shelf is grouped by, and what to do with it: a section for each value, or only the books of one.
 @Composable
 private fun GroupBy(
-    levels: List<GroupLevel>,
+    level: GroupLevel?,
     values: Map<GroupField, List<String>>,
-    onFieldSelect: (Int, GroupField?) -> Unit,
-    onValueSelect: (Int, String?) -> Unit
+    onFieldSelect: (GroupField?) -> Unit,
+    onValueSelect: (String?) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (index in 0..minOf(levels.size, MAX_GROUP_LEVELS - 1)) {
-            val level = levels.getOrNull(index)
-            // A field already used above makes no second grouping.
-            val fields = GroupField.entries.filter { field ->
-                levels.indices.none {
-                    it != index &&
-                        levels[it].field == field
-                }
-            }
-            if (index > 0) {
-                Text(
-                    text = stringResource(R.string.library_group_then_by),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                FieldDropdown(level?.field, fields, { onFieldSelect(index, it) }, Modifier.weight(1f))
-                if (level != null) {
-                    ValueDropdown(
-                        level.field,
-                        level.value,
-                        values[level.field].orEmpty(),
-                        { onValueSelect(index, it) },
-                        Modifier.weight(1f)
-                    )
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        FieldDropdown(level?.field, onFieldSelect, Modifier.weight(1f))
+        if (level != null) {
+            ValueDropdown(level.field, level.value, values[level.field].orEmpty(), onValueSelect, Modifier.weight(1f))
+        } else {
+            Spacer(Modifier.weight(1f))
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FieldDropdown(
-    field: GroupField?,
-    fields: List<GroupField>,
-    onSelect: (GroupField?) -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun FieldDropdown(field: GroupField?, onSelect: (GroupField?) -> Unit, modifier: Modifier = Modifier) {
     var isExpanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = isExpanded, onExpandedChange = { isExpanded = it }, modifier = modifier) {
         OutlinedTextField(
-            value = stringResource(field?.label() ?: R.string.library_group_none),
+            value = stringResource(field?.label() ?: R.string.library_group_by),
             onValueChange = {},
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
             readOnly = true,
@@ -219,7 +187,7 @@ private fun FieldDropdown(
                 },
                 contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
             )
-            fields.forEach { option ->
+            GroupField.entries.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(stringResource(option.label())) },
                     onClick = {
@@ -410,11 +378,11 @@ private fun FilterSheetContentPreview() {
                 isFavoritesOnly = true,
                 sort = BookSort.RECENTLY_READ,
                 layout = LibraryLayout.GRID,
-                groupLevels = listOf(GroupLevel(GroupField.AUTHOR), GroupLevel(GroupField.SERIES, "Emma")),
-                groupValues = mapOf(GroupField.AUTHOR to listOf("Jane Austen"), GroupField.SERIES to listOf("Emma")),
+                groupLevel = GroupLevel(GroupField.AUTHOR),
+                groupValues = mapOf(GroupField.AUTHOR to listOf("Jane Austen")),
                 horizontalMargin = 16.dp,
-                onGroupFieldSelect = { _, _ -> },
-                onGroupValueSelect = { _, _ -> },
+                onGroupFieldSelect = {},
+                onGroupValueSelect = {},
                 onFilterToggle = {},
                 onFavoritesToggle = {},
                 onFiltersClear = {},

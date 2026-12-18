@@ -15,9 +15,9 @@ data class LibraryUiState(
     // What the shelf shows: the library after its filters.
     val books: List<Book> = emptyList(),
     // The same books as entries, under headings when the library is grouped.
-    val shelf: List<ShelfEntry> = shelfOf(books, emptyList()),
-    // From the outer level in; empty when the books are not grouped.
-    val groupLevels: List<GroupLevel> = emptyList(),
+    val shelf: List<ShelfEntry> = shelfOf(books, null),
+    // Null when the books are not grouped.
+    val groupLevel: GroupLevel? = null,
     // Every value the library has for each field, for choosing one.
     val groupValues: Map<GroupField, List<String>> = emptyMap(),
     val isLibraryEmpty: Boolean = false,
@@ -44,7 +44,7 @@ data class LibraryUiState(
     val isSelecting: Boolean get() = selectedIds.isNotEmpty()
 
     val isAnyFilterOn: Boolean
-        get() = libraryFilters.isNotEmpty() || libraryFavoritesOnly || groupLevels.any { it.value != null }
+        get() = libraryFilters.isNotEmpty() || libraryFavoritesOnly || groupLevel?.value != null
 
     // Every selected book is a favorite already, so the action takes the heart away.
     val isSelectionFavorite: Boolean

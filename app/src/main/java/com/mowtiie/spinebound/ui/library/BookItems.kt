@@ -105,7 +105,7 @@ internal fun BookGrid(
             contentType = { it::class }
         ) { entry ->
             when (entry) {
-                is ShelfEntry.Header -> GroupHeader(entry, Modifier.padding(top = if (entry.depth == 0) 8.dp else 0.dp))
+                is ShelfEntry.Header -> GroupHeader(entry, Modifier.padding(top = 8.dp))
 
                 is ShelfEntry.Item -> {
                     val book = entry.book
@@ -265,13 +265,9 @@ internal fun BookList(
     ) {
         for (entry in entries) {
             when (entry) {
-                // Only the outer level stays at the top, so the group being read is always named.
-                is ShelfEntry.Header -> if (entry.depth == 0) {
-                    stickyHeader(key = entry.key, contentType = ShelfEntry.Header::class) {
-                        GroupHeader(entry, Modifier.background(MaterialTheme.colorScheme.surface))
-                    }
-                } else {
-                    item(key = entry.key, contentType = ShelfEntry.Header::class) { GroupHeader(entry) }
+                // Stays at the top while its books go by.
+                is ShelfEntry.Header -> stickyHeader(key = entry.key, contentType = ShelfEntry.Header::class) {
+                    GroupHeader(entry, Modifier.background(MaterialTheme.colorScheme.surface))
                 }
 
                 is ShelfEntry.Item -> item(key = entry.key, contentType = ShelfEntry.Item::class) {
@@ -311,14 +307,8 @@ private fun GroupHeader(header: ShelfEntry.Header, modifier: Modifier = Modifier
         Text(
             text = name,
             modifier = Modifier.weight(1f, fill = false),
-            style = if (header.depth ==
-                0
-            ) {
-                MaterialTheme.typography.titleMedium
-            } else {
-                MaterialTheme.typography.titleSmall
-            },
-            color = if (header.depth == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

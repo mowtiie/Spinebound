@@ -7,7 +7,6 @@ import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
-import com.mowtiie.spinebound.domain.model.MAX_GROUP_LEVELS
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -38,8 +37,7 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
     override suspend fun setLibraryFavoritesOnly(favoritesOnly: Boolean) =
         emit(current.copy(libraryFavoritesOnly = favoritesOnly))
 
-    override suspend fun setLibraryGroups(levels: List<GroupLevel>) =
-        emit(current.copy(libraryGroups = levels.distinctBy { it.field }.take(MAX_GROUP_LEVELS)))
+    override suspend fun setLibraryGroup(level: GroupLevel?) = emit(current.copy(libraryGroup = level))
 
     override suspend fun setThemeMode(themeMode: ThemeMode) = emit(current.copy(themeMode = themeMode))
 

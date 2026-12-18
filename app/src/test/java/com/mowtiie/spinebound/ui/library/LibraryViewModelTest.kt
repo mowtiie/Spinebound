@@ -390,46 +390,51 @@ class LibraryViewModelTest {
     fun `grouping puts headings in the shelf, and a pinned value narrows the books`() = runTest {
         val viewModel = loadedViewModel()
 
-        viewModel.onGroupFieldSelected(0, GroupField.AUTHOR)
+        viewModel.onGroupFieldSelected(GroupField.AUTHOR)
         assertEquals(listOf("Bram Stoker", "Jane Austen"), viewModel.uiState.value.shelf.headerNames())
         assertEquals(listOf(emma, dracula), viewModel.uiState.value.books)
         assertEquals(listOf("Bram Stoker", "Jane Austen"), viewModel.uiState.value.groupValues[GroupField.AUTHOR])
         assertFalse(viewModel.uiState.value.isAnyFilterOn)
 
-        viewModel.onGroupValueSelected(0, "Jane Austen")
+        viewModel.onGroupValueSelected("Jane Austen")
         assertEquals(listOf(emma), viewModel.uiState.value.books)
         assertTrue(viewModel.uiState.value.shelf.none { it is ShelfEntry.Header })
         assertTrue(viewModel.uiState.value.isAnyFilterOn)
     }
 
     @Test
-    fun `fields can be changed and cleared, the second level going with the first`() = runTest {
+    fun `a field can be changed, which starts at all its values, and cleared`() = runTest {
         val viewModel = loadedViewModel()
 
-        viewModel.onGroupFieldSelected(0, GroupField.AUTHOR)
-        viewModel.onGroupFieldSelected(1, GroupField.PUBLISHER)
-        assertEquals(
-            listOf(GroupLevel(GroupField.AUTHOR), GroupLevel(GroupField.PUBLISHER)),
-            viewModel.uiState.value.groupLevels
-        )
+        viewModel.onGroupFieldSelected(GroupField.AUTHOR)
+        viewModel.onGroupValueSelected("Jane Austen")
+        assertEquals(GroupLevel(GroupField.AUTHOR, "Jane Austen"), viewModel.uiState.value.groupLevel)
 
-        // The same field twice makes no second level.
-        viewModel.onGroupFieldSelected(0, GroupField.PUBLISHER)
-        assertEquals(listOf(GroupLevel(GroupField.PUBLISHER)), viewModel.uiState.value.groupLevels)
+        viewModel.onGroupFieldSelected(GroupField.PUBLISHER)
+        assertEquals(GroupLevel(GroupField.PUBLISHER), viewModel.uiState.value.groupLevel)
 
-        viewModel.onGroupFieldSelected(0, null)
-        assertEquals(emptyList<GroupLevel>(), viewModel.uiState.value.groupLevels)
+        viewModel.onGroupFieldSelected(null)
+        assertEquals(null, viewModel.uiState.value.groupLevel)
     }
 
     @Test
-    fun `clearing filters drops the chosen values but keeps the grouping`() = runTest {
+    fun `a value cannot be chosen without a field`() = runTest {
         val viewModel = loadedViewModel()
-        viewModel.onGroupFieldSelected(0, GroupField.AUTHOR)
-        viewModel.onGroupValueSelected(0, "Bram Stoker")
+
+        viewModel.onGroupValueSelected("Jane Austen")
+
+        assertEquals(null, viewModel.uiState.value.groupLevel)
+    }
+
+    @Test
+    fun `clearing filters drops the chosen value but keeps the grouping`() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.onGroupFieldSelected(GroupField.AUTHOR)
+        viewModel.onGroupValueSelected("Bram Stoker")
 
         viewModel.onFiltersCleared()
 
-        assertEquals(listOf(GroupLevel(GroupField.AUTHOR)), viewModel.uiState.value.groupLevels)
+        assertEquals(GroupLevel(GroupField.AUTHOR), viewModel.uiState.value.groupLevel)
         assertEquals(listOf(emma, dracula), viewModel.uiState.value.books)
     }
 
@@ -438,7 +443,7 @@ class LibraryViewModelTest {
         val together = testBook(id = 3, title = "Good Omens", author = "Neil Gaiman, Terry Pratchett")
         val viewModel = loadedViewModel()
         books.emit(listOf(together))
-        viewModel.onGroupFieldSelected(0, GroupField.AUTHOR)
+        viewModel.onGroupFieldSelected(GroupField.AUTHOR)
 
         viewModel.onSelectAll()
 

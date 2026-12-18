@@ -10,8 +10,8 @@ data class AppSettings(
     val libraryFilters: Set<BookStatus> = emptySet(),
     // Narrows the library to favorites, besides any status filters.
     val libraryFavoritesOnly: Boolean = false,
-    // From the outer level in; empty shows the books ungrouped.
-    val libraryGroups: List<GroupLevel> = emptyList(),
+    // Null shows the books ungrouped.
+    val libraryGroup: GroupLevel? = null,
     val keepScreenOn: Boolean = true,
     val volumeKeysTurnPages: Boolean = false,
     val tapZonesEnabled: Boolean = true,

@@ -69,14 +69,14 @@ class LibraryViewModel @Inject constructor(
         }
         val fields = SearchField.entries.filter { it.name in fieldNames }.toSet()
         val libraryFilters = settings.libraryFilters.intersect(availableFilters.toSet())
-        val groupLevels = settings.libraryGroups
+        val groupLevel = settings.libraryGroup
         val shown = sorted.withStatus(libraryFilters).favoritesIf(settings.libraryFavoritesOnly)
-            .pinnedBy(groupLevels)
+            .pinnedBy(groupLevel)
         LibraryUiState(
             isLoading = false,
             books = shown,
-            shelf = shelfOf(shown, groupLevels),
-            groupLevels = groupLevels,
+            shelf = shelfOf(shown, groupLevel),
+            groupLevel = groupLevel,
             groupValues = GroupField.entries.associateWith { books.valuesFor(it) },
             isLibraryEmpty = books.isEmpty(),
             libraryFilters = libraryFilters,
@@ -124,29 +124,19 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             appPreferencesRepository.setLibraryFilters(emptySet())
             appPreferencesRepository.setLibraryFavoritesOnly(false)
-            // Only the values chosen go; how the books are grouped is not a filter.
-            appPreferencesRepository.setLibraryGroups(uiState.value.groupLevels.map { it.copy(value = null) })
+            // Only the value chosen goes; how the books are grouped is not a filter.
+            appPreferencesRepository.setLibraryGroup(uiState.value.groupLevel?.copy(value = null))
         }
     }
 
-    // None clears the level and those after it; a field takes the place of the one at that level.
-    fun onGroupFieldSelected(index: Int, field: GroupField?) {
-        val levels = uiState.value.groupLevels.toMutableList()
-        if (field == null) {
-            while (levels.size > index) levels.removeAt(levels.lastIndex)
-        } else if (index < levels.size) {
-            levels[index] = GroupLevel(field)
-        } else {
-            levels += GroupLevel(field)
-        }
-        viewModelScope.launch { appPreferencesRepository.setLibraryGroups(levels) }
+    // A field starts with a section for each of its values; None takes the grouping away.
+    fun onGroupFieldSelected(field: GroupField?) {
+        viewModelScope.launch { appPreferencesRepository.setLibraryGroup(field?.let { GroupLevel(it) }) }
     }
 
-    fun onGroupValueSelected(index: Int, value: String?) {
-        val levels = uiState.value.groupLevels.toMutableList()
-        if (index !in levels.indices) return
-        levels[index] = levels[index].copy(value = value)
-        viewModelScope.launch { appPreferencesRepository.setLibraryGroups(levels) }
+    fun onGroupValueSelected(value: String?) {
+        val field = uiState.value.groupLevel?.field ?: return
+        viewModelScope.launch { appPreferencesRepository.setLibraryGroup(GroupLevel(field, value)) }
     }
 
     fun onQueryChanged(query: String) = interaction.update { it.copy(query = query) }

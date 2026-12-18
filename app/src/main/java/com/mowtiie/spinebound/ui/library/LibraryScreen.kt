@@ -291,7 +291,7 @@ fun LibraryScreen(
                 isFavoritesOnly = uiState.libraryFavoritesOnly,
                 sort = uiState.sort,
                 layout = uiState.layout,
-                groupLevels = uiState.groupLevels,
+                groupLevel = uiState.groupLevel,
                 groupValues = uiState.groupValues,
                 horizontalMargin = horizontalMargin,
                 onGroupFieldSelect = actions.onGroupFieldSelected,

@@ -74,39 +74,26 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
     }
 
     @Test
-    fun `the grouping is stored with its values, at most two levels and no field twice`() = runTest {
+    fun `the grouping is stored with its value, and cleared`() = runTest {
         val repository = DefaultAppPreferencesRepository(createDataStore())
 
-        repository.setLibraryGroups(
-            listOf(
-                GroupLevel(GroupField.AUTHOR, "Jane Austen"),
-                GroupLevel(GroupField.AUTHOR),
-                GroupLevel(GroupField.SERIES),
-                GroupLevel(GroupField.TAGS)
-            )
-        )
-        assertEquals(
-            listOf(GroupLevel(GroupField.AUTHOR, "Jane Austen"), GroupLevel(GroupField.SERIES)),
-            repository.settings.first().libraryGroups
-        )
+        repository.setLibraryGroup(GroupLevel(GroupField.AUTHOR, "Jane Austen"))
+        assertEquals(GroupLevel(GroupField.AUTHOR, "Jane Austen"), repository.settings.first().libraryGroup)
 
-        repository.setLibraryGroups(emptyList())
-        assertEquals(emptyList<GroupLevel>(), repository.settings.first().libraryGroups)
+        repository.setLibraryGroup(GroupLevel(GroupField.SERIES))
+        assertEquals(GroupLevel(GroupField.SERIES), repository.settings.first().libraryGroup)
+
+        repository.setLibraryGroup(null)
+        assertEquals(null, repository.settings.first().libraryGroup)
     }
 
     @Test
-    fun `a second level without a first, or for the same field, is not read`() = runTest {
+    fun `a value without a known field is not read`() = runTest {
         val dataStore = createDataStore()
-        dataStore.edit { it[stringPreferencesKey(DefaultAppPreferencesRepository.KEY_LIBRARY_GROUP_2_FIELD)] = "TAGS" }
-        assertEquals(emptyList<GroupLevel>(), DefaultAppPreferencesRepository(dataStore).settings.first().libraryGroups)
+        dataStore.edit { it[stringPreferencesKey(DefaultAppPreferencesRepository.KEY_LIBRARY_GROUP_VALUE)] = "Austen" }
+        assertEquals(null, DefaultAppPreferencesRepository(dataStore).settings.first().libraryGroup)
 
-        dataStore.edit {
-            it[stringPreferencesKey(DefaultAppPreferencesRepository.KEY_LIBRARY_GROUP_1_FIELD)] = "TAGS"
-            it[stringPreferencesKey(DefaultAppPreferencesRepository.KEY_LIBRARY_GROUP_2_FIELD)] = "TAGS"
-        }
-        assertEquals(
-            listOf(GroupLevel(GroupField.TAGS)),
-            DefaultAppPreferencesRepository(dataStore).settings.first().libraryGroups
-        )
+        dataStore.edit { it[stringPreferencesKey(DefaultAppPreferencesRepository.KEY_LIBRARY_GROUP_FIELD)] = "SHELF" }
+        assertEquals(null, DefaultAppPreferencesRepository(dataStore).settings.first().libraryGroup)
     }
 }

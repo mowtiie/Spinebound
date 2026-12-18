@@ -201,7 +201,7 @@ private fun FieldDropdown(field: GroupField?, onSelect: (GroupField?) -> Unit, m
     }
 }
 
-// Typing narrows the list, as there may be hundreds of authors.
+// The value to keep the books of, or all of them with a section each.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ValueDropdown(
@@ -212,40 +212,26 @@ private fun ValueDropdown(
     modifier: Modifier = Modifier
 ) {
     val allLabel = stringResource(field.allLabel())
-    var text by remember(value, allLabel) { mutableStateOf(value ?: allLabel) }
     var isExpanded by remember { mutableStateOf(false) }
-    // What was chosen shows the whole list, so it can be changed.
-    val isTyping = text != allLabel && text != value
-    val options = if (isTyping) values.filter { it.contains(text.trim(), ignoreCase = true) } else values
     ExposedDropdownMenuBox(expanded = isExpanded, onExpandedChange = { isExpanded = it }, modifier = modifier) {
         OutlinedTextField(
-            value = text,
-            onValueChange = {
-                text = it
-                isExpanded = true
-            },
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+            value = value ?: allLabel,
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            readOnly = true,
             singleLine = true,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isExpanded) }
         )
-        ExposedDropdownMenu(
-            expanded = isExpanded,
-            onDismissRequest = {
-                isExpanded = false
-                text = value ?: allLabel
-            }
-        ) {
-            if (!isTyping) {
-                DropdownMenuItem(
-                    text = { Text(allLabel) },
-                    onClick = {
-                        onSelect(null)
-                        isExpanded = false
-                    },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
-                )
-            }
-            options.forEach { option ->
+        ExposedDropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
+            DropdownMenuItem(
+                text = { Text(allLabel) },
+                onClick = {
+                    onSelect(null)
+                    isExpanded = false
+                },
+                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+            )
+            values.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     onClick = {

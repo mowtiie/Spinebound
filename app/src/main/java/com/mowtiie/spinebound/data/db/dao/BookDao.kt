@@ -50,9 +50,18 @@ interface BookDao {
 
     @Query(
         "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_AUTHOR} = :author, " +
-            "${BookEntity.COLUMN_COVER_PATH} = :coverPath WHERE ${BookEntity.COLUMN_ID} = :id"
+            "${BookEntity.COLUMN_COVER_PATH} = :coverPath, ${BookEntity.COLUMN_SERIES} = :series, " +
+            "${BookEntity.COLUMN_SERIES_INDEX} = :seriesIndex, ${BookEntity.COLUMN_SUBJECTS} = :subjects " +
+            "WHERE ${BookEntity.COLUMN_ID} = :id"
     )
-    suspend fun updateMetadata(id: Long, author: String?, coverPath: String?)
+    suspend fun updateMetadata(
+        id: Long,
+        author: String?,
+        coverPath: String?,
+        series: String?,
+        seriesIndex: Double?,
+        subjects: List<String>?
+    )
 
     @Query(
         "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_LOCATOR_JSON} = :locator, " +

@@ -334,4 +334,28 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(MissingBooksBehavior.KEEP, settings.missingBooksBehavior)
         assertEquals(emptySet<BookStatus>(), settings.libraryFilters)
     }
+
+    @Test
+    fun `series and subjects come back, and an older file without them still imports`() = runTest {
+        appPreferences.emit(AppSettings())
+        metadata.add("picker:emma", title = "Emma", series = "The Saga", seriesIndex = 2.0, subjects = listOf("Gothic"))
+        documents.file("picker:emma", 100)
+        importer.import(documents.files.getValue("picker:emma"), folderId = null)
+        repository.export("file:backup")
+        clearLibrary()
+
+        repository.import("file:backup")
+
+        val restored = books().single()
+        assertEquals("The Saga", restored.series)
+        assertEquals(2.0, restored.seriesIndex)
+        assertEquals(listOf("Gothic"), restored.subjects)
+
+        clearLibrary()
+        files.written["file:old"] = files.written.getValue("file:backup")
+            .replace(Regex("\\s*\"(series|seriesIndex)\": [^,\\n]+,"), "")
+            .replace(Regex("\\s*\"subjects\": \\[[^\\]]*\\],"), "")
+        assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 0), repository.import("file:old"))
+        assertEquals(null, books().single().series)
+    }
 }

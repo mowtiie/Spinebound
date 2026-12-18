@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.library
 
 import android.text.format.DateUtils
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -37,8 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.RatingLabel
 import com.mowtiie.spinebound.ui.components.sharedCover
@@ -59,7 +64,7 @@ private const val COVERS_COMPACT_COLUMNS = 3
 
 @Composable
 internal fun BookGrid(
-    books: List<Book>,
+    entries: List<ShelfEntry>,
     selectedIds: Set<Long>,
     horizontalMargin: Dp,
     onClick: (Long) -> Unit,
@@ -91,18 +96,33 @@ internal fun BookGrid(
         horizontalArrangement = Arrangement.spacedBy(if (isCoversOnly) 8.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(if (isCoversOnly) 8.dp else 16.dp)
     ) {
-        items(books, key = { it.id }) { book ->
-            BookGridItem(
-                book = book,
-                isSelected = book.id in selectedIds,
-                isSelecting = selectedIds.isNotEmpty(),
-                isCoversOnly = isCoversOnly,
-                modifier = Modifier.combinedClickable(
-                    onLongClickLabel = selectLabel,
-                    onClick = { onClick(book.id) },
-                    onLongClick = { onLongClick(book.id) }
-                )
-            )
+        items(
+            entries,
+            key = { it.key },
+            span = { entry ->
+                if (entry is ShelfEntry.Header) GridItemSpan(maxLineSpan) else GridItemSpan(1)
+            },
+            contentType = { it::class }
+        ) { entry ->
+            when (entry) {
+                is ShelfEntry.Header -> GroupHeader(entry, Modifier.padding(top = if (entry.depth == 0) 8.dp else 0.dp))
+
+                is ShelfEntry.Item -> {
+                    val book = entry.book
+                    BookGridItem(
+                        book = book,
+                        isSelected = book.id in selectedIds,
+                        isSelecting = selectedIds.isNotEmpty(),
+                        isCoversOnly = isCoversOnly,
+                        isCoverShared = entry.isFirst,
+                        modifier = Modifier.combinedClickable(
+                            onLongClickLabel = selectLabel,
+                            onClick = { onClick(book.id) },
+                            onLongClick = { onLongClick(book.id) }
+                        )
+                    )
+                }
+            }
         }
     }
 }
@@ -113,10 +133,11 @@ private fun BookGridItem(
     isSelected: Boolean,
     isSelecting: Boolean,
     isCoversOnly: Boolean,
+    isCoverShared: Boolean,
     modifier: Modifier = Modifier
 ) {
     if (isCoversOnly) {
-        CoverOnlyItem(book, isSelected, isSelecting, modifier)
+        CoverOnlyItem(book, isSelected, isSelecting, isCoverShared, modifier)
         return
     }
     Column(
@@ -125,7 +146,7 @@ private fun BookGridItem(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Box {
-            BookCover(book.title, book.coverPath, Modifier.fillMaxWidth().sharedCover(book.id))
+            BookCover(book.title, book.coverPath, Modifier.fillMaxWidth().sharedCover(book.id, isCoverShared))
             if (isSelected) SelectedMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
             if (book.isFavorite) FavoriteBadge(stringResource(R.string.library_book_favorite))
         }
@@ -153,7 +174,13 @@ private fun BookGridItem(
 
 // Nothing is written, so the book's title, author and state are said to screen readers instead.
 @Composable
-private fun CoverOnlyItem(book: Book, isSelected: Boolean, isSelecting: Boolean, modifier: Modifier = Modifier) {
+private fun CoverOnlyItem(
+    book: Book,
+    isSelected: Boolean,
+    isSelecting: Boolean,
+    isCoverShared: Boolean,
+    modifier: Modifier = Modifier
+) {
     val status = book.statusLabel()
     val favorite = stringResource(R.string.library_book_favorite).takeIf { book.isFavorite }
     val rating = book.rating?.let { stringResource(R.string.library_book_rating, it) }
@@ -166,7 +193,7 @@ private fun CoverOnlyItem(book: Book, isSelected: Boolean, isSelecting: Boolean,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Box {
-            BookCover(book.title, book.coverPath, Modifier.fillMaxWidth().sharedCover(book.id))
+            BookCover(book.title, book.coverPath, Modifier.fillMaxWidth().sharedCover(book.id, isCoverShared))
             when {
                 isSelected -> SelectedMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
                 book.isMissing -> StatusBadge(R.drawable.ic_warning, MaterialTheme.colorScheme.error)
@@ -215,7 +242,7 @@ private fun BoxScope.StatusBadge(icon: Int, tint: Color) {
 
 @Composable
 internal fun BookList(
-    books: List<Book>,
+    entries: List<ShelfEntry>,
     selectedIds: Set<Long>,
     horizontalMargin: Dp,
     onClick: (Long) -> Unit,
@@ -236,17 +263,70 @@ internal fun BookList(
         ),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
     ) {
-        itemsIndexed(books, key = { _, book -> book.id }) { index, book ->
-            BookListItem(
-                book = book,
-                isSelected = book.id in selectedIds,
-                isSelecting = selectedIds.isNotEmpty(),
-                isDetailed = isDetailed,
-                shapes = ListItemDefaults.segmentedShapes(index, books.size),
-                onClick = { onClick(book.id) },
-                onLongClick = { onLongClick(book.id) }
-            )
+        for (entry in entries) {
+            when (entry) {
+                // Only the outer level stays at the top, so the group being read is always named.
+                is ShelfEntry.Header -> if (entry.depth == 0) {
+                    stickyHeader(key = entry.key, contentType = ShelfEntry.Header::class) {
+                        GroupHeader(entry, Modifier.background(MaterialTheme.colorScheme.surface))
+                    }
+                } else {
+                    item(key = entry.key, contentType = ShelfEntry.Header::class) { GroupHeader(entry) }
+                }
+
+                is ShelfEntry.Item -> item(key = entry.key, contentType = ShelfEntry.Item::class) {
+                    val book = entry.book
+                    BookListItem(
+                        book = book,
+                        isSelected = book.id in selectedIds,
+                        isSelecting = selectedIds.isNotEmpty(),
+                        isDetailed = isDetailed,
+                        isCoverShared = entry.isFirst,
+                        shapes = ListItemDefaults.segmentedShapes(entry.indexInGroup, entry.groupSize),
+                        onClick = { onClick(book.id) },
+                        onLongClick = { onLongClick(book.id) }
+                    )
+                }
+            }
         }
+    }
+}
+
+// Names a group, and how many books are in it. Said as one phrase to a screen reader.
+@Composable
+private fun GroupHeader(header: ShelfEntry.Header, modifier: Modifier = Modifier) {
+    val name = header.name ?: stringResource(header.field.unassignedLabel())
+    val description = pluralStringResource(R.plurals.library_group_books, header.count, name, header.count)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 4.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                heading()
+            },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = name,
+            modifier = Modifier.weight(1f, fill = false),
+            style = if (header.depth ==
+                0
+            ) {
+                MaterialTheme.typography.titleMedium
+            } else {
+                MaterialTheme.typography.titleSmall
+            },
+            color = if (header.depth == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = header.count.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -256,12 +336,17 @@ private fun BookListItem(
     isSelected: Boolean,
     isSelecting: Boolean,
     isDetailed: Boolean,
+    isCoverShared: Boolean,
     shapes: ListItemShapes,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val cover: @Composable () -> Unit = {
-        BookCover(book.title, book.coverPath, Modifier.width(if (isDetailed) 72.dp else 48.dp).sharedCover(book.id))
+        BookCover(
+            book.title,
+            book.coverPath,
+            Modifier.width(if (isDetailed) 72.dp else 48.dp).sharedCover(book.id, isCoverShared)
+        )
     }
     val author: (@Composable () -> Unit)? = if (isDetailed) {
         { BookDetailLines(book) }
@@ -386,4 +471,12 @@ private fun Book.statusColor() = if (isMissing) {
     MaterialTheme.colorScheme.error
 } else {
     MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+@StringRes
+internal fun GroupField.unassignedLabel(): Int = when (this) {
+    GroupField.AUTHOR -> R.string.library_group_no_author
+    GroupField.PUBLISHER -> R.string.library_group_no_publisher
+    GroupField.SERIES -> R.string.library_group_no_series
+    GroupField.TAGS -> R.string.library_group_no_tags
 }

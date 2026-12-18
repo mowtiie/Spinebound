@@ -10,6 +10,8 @@ import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.ImportRepository
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.GroupField
+import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
@@ -67,10 +69,15 @@ class LibraryViewModel @Inject constructor(
         }
         val fields = SearchField.entries.filter { it.name in fieldNames }.toSet()
         val libraryFilters = settings.libraryFilters.intersect(availableFilters.toSet())
+        val groupLevels = settings.libraryGroups
         val shown = sorted.withStatus(libraryFilters).favoritesIf(settings.libraryFavoritesOnly)
+            .pinnedBy(groupLevels)
         LibraryUiState(
             isLoading = false,
             books = shown,
+            shelf = shelfOf(shown, groupLevels),
+            groupLevels = groupLevels,
+            groupValues = GroupField.entries.associateWith { books.valuesFor(it) },
             isLibraryEmpty = books.isEmpty(),
             libraryFilters = libraryFilters,
             libraryFavoritesOnly = settings.libraryFavoritesOnly,
@@ -117,7 +124,29 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             appPreferencesRepository.setLibraryFilters(emptySet())
             appPreferencesRepository.setLibraryFavoritesOnly(false)
+            // Only the values chosen go; how the books are grouped is not a filter.
+            appPreferencesRepository.setLibraryGroups(uiState.value.groupLevels.map { it.copy(value = null) })
         }
+    }
+
+    // None clears the level and those after it; a field takes the place of the one at that level.
+    fun onGroupFieldSelected(index: Int, field: GroupField?) {
+        val levels = uiState.value.groupLevels.toMutableList()
+        if (field == null) {
+            while (levels.size > index) levels.removeAt(levels.lastIndex)
+        } else if (index < levels.size) {
+            levels[index] = GroupLevel(field)
+        } else {
+            levels += GroupLevel(field)
+        }
+        viewModelScope.launch { appPreferencesRepository.setLibraryGroups(levels) }
+    }
+
+    fun onGroupValueSelected(index: Int, value: String?) {
+        val levels = uiState.value.groupLevels.toMutableList()
+        if (index !in levels.indices) return
+        levels[index] = levels[index].copy(value = value)
+        viewModelScope.launch { appPreferencesRepository.setLibraryGroups(levels) }
     }
 
     fun onQueryChanged(query: String) = interaction.update { it.copy(query = query) }

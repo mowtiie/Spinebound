@@ -371,6 +371,16 @@ private fun Details(book: Book, location: String) {
     val context = LocalContext.current
     val rows = listOfNotNull(
         book.publisher?.let { SettingRow.Entry(stringResource(R.string.details_publisher), it) },
+        book.series?.let { series ->
+            val number = book.seriesIndex?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }
+            SettingRow.Entry(
+                stringResource(R.string.details_series),
+                if (number == null) series else stringResource(R.string.details_series_number, series, number)
+            )
+        },
+        book.subjects.takeIf { it.isNotEmpty() }?.let {
+            SettingRow.Entry(stringResource(R.string.details_tags), it.joinToString())
+        },
         book.language?.let {
             val language = Locale.forLanguageTag(it).displayName.ifEmpty { it }
             SettingRow.Entry(stringResource(R.string.details_language), language)

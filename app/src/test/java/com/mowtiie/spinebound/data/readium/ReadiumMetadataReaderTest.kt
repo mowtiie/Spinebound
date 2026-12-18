@@ -94,14 +94,40 @@ class ReadiumMetadataReaderTest {
         assertNull(read().cover)
     }
 
+    @Test
+    fun `reads the series with its number, and the subjects`() = runBlocking {
+        val extra =
+            """<dc:subject>Gothic</dc:subject><dc:subject> Horror </dc:subject><dc:subject>Gothic</dc:subject>""" +
+                """<meta property="belongs-to-collection" id="s1">The Saga</meta>""" +
+                """<meta refines="#s1" property="collection-type">series</meta>""" +
+                """<meta refines="#s1" property="group-position">2.5</meta>"""
+
+        val metadata = read(extraMetadata = extra)
+
+        assertEquals("The Saga", metadata.series)
+        assertEquals(2.5, metadata.seriesIndex)
+        assertEquals(listOf("Gothic", "Horror"), metadata.subjects)
+    }
+
+    @Test
+    fun `a book without a series or subjects has none`() = runBlocking {
+        val metadata = read()
+
+        assertNull(metadata.series)
+        assertNull(metadata.seriesIndex)
+        assertEquals(emptyList<String>(), metadata.subjects)
+    }
+
     private suspend fun read(
         creators: String = "<dc:creator>George Eliot</dc:creator>",
+        extraMetadata: String = "",
         images: Map<String, ByteArray> = emptyMap(),
         firstPage: String? = null
     ): PublicationMetadata {
         val file = writeTestEpub(
             temporaryFolder.newFile(),
             creators = creators,
+            extraMetadata = extraMetadata,
             images = images,
             firstPage = firstPage
         )

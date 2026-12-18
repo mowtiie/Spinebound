@@ -79,7 +79,7 @@ com.mowtiie.spinebound
     ├── library/  details/  reader/  settings/  folders/
 ```
 
-## 3. Data model (Room, version 3)
+## 3. Data model (Room, version 8)
 
 **books** (`BookEntity`)
 
@@ -105,6 +105,9 @@ com.mowtiie.spinebound
 | removed_with_folder | Boolean | removed along with its watched folder; kept until added again (version 3) |
 | is_favorite | Boolean | marked as a favorite (version 5) |
 | rating | Int? | 1 to 5 stars; null when not rated (version 5) |
+| series | String? | the series the book declares it belongs to (version 8) |
+| series_index | Double? | its place in the series, as declared; may be fractional (version 8) |
+| subjects | String? | JSON list of the subjects the book declares, shown as tags (version 8) |
 
 **bookmarks** (`BookmarkEntity`)
 
@@ -148,7 +151,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 
 - Authors are the creators the book declares as authors (Readium lists illustrators and translators too).
 - A book that declares no cover uses an image named like one, or the picture on an image-only first page.
-- When the way details are read improves, the library is read again once in the background (`metadata_version`).
+- When the way details are read improves, the library is read again once in the background (`metadata_version`: 1 authors by role, 2 series and subjects). Books whose file is missing are skipped, so they get the new details only when the version next goes up.
 - A file is a duplicate if it is the same document, or has the same file size, title and author as a book in the library.
 - A new file matching a missing book relinks that book, keeping its position and bookmarks.
 - Removing sets `is_removed`, so a folder rescan does not bring the book back; adding the file by hand does. Files are never deleted. Once Undo is no longer offered, a book added one by one releases its file permission, and its record is deleted only if no folder is watched.
@@ -222,7 +225,9 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - Selecting text in the reader (long press) shows the system's selection menu with Highlight, Note and Copy. Highlight marks the words with the style and color last picked (filled yellow first, remembered across books) with an Undo notice; Note marks them and opens the highlight's sheet. Tapping a marked passage opens that sheet: the words drawn with their pen, the style (highlight, underline, strikethrough or squiggly) and four colors, a note that starts as one line and takes new ones, and a bar with Delete (with Undo), Copy, Share and Done. Share sends the words in quotes, the book's title and author, and the note. The same words in the same place are not marked twice. A highlight records the element it was selected in, so a passage that repeats is drawn where it was chosen. One with a note has a small note icon in the page margin, which also opens the sheet. Highlights are drawn as Readium decorations, and are kept with a quote of their text so they still find their place after the layout changes. The Chapters and Bookmarks sheet has a Highlights tab with its own search, and export and import carry them. The action bar stays above the keyboard; opened by Note the sheet starts in the note field. The Bookmarks page has filter chips under its app bar: Bookmarks and Highlights choose the kinds shown (none means both) and Notes keeps only what has a note; they combine with the search, and an empty result offers to clear them.
 - Bookmarks lists the books that have bookmarks or highlights, each with how many; choosing a book lists its bookmarks and highlights (beside the list where there is room for two panes, otherwise instead of it). Tapping a bookmark or a highlight opens the book at that spot, and either can be removed with Undo. A book's More menu exports its notes as Markdown, shared as text or saved to a file: the highlights, with their notes, and the bookmarks that have a note, as the chips and the search leave them, in reading order under their chapters. A Sort menu orders the books (recently marked, title, author, most marked) or a book's bookmarks (reading order, newest, oldest), and a search narrows the books by title, author and what their bookmarks and highlights say, or a book's marks by what they say. History lists books that were opened, newest first, grouped by Today, Yesterday, This week and month; it is read-only.
 - Settings has a small top app bar. In About, Author opens the author's GitHub page, and seven taps on Version show a greeting.
-- The library has no Continue reading row and no controls row. A funnel button ("Library Filter") in the top app bar, after Search, opens a sheet with Filter by (status chips: Not started, Reading, Finished, and Missing while missing books are shown), Sort by (chips) and, last, Layout (grid, covers only, list, detailed list). The covers-only grid has 3 columns on a phone. Filters and sort are saved; the filters narrow the shelf only, not the search. Filters that leave no books show "No books match these filters" with "Clear filters".
+- The library has no Continue reading row and no controls row. A funnel button ("Library Filter") in the top app bar, after Search, opens a sheet with Filter by (status chips: Not started, Reading, Finished, and Missing while missing books are shown), Sort by (chips), Group by and, last, Layout (grid, covers only, list, detailed list). The covers-only grid has 3 columns on a phone. Filters and sort are saved; the filters narrow the shelf only, not the search. Filters that leave no books show "No books match these filters" with "Clear filters".
+- Group by (Library Filter sheet, after Sort by): up to two levels, each a field dropdown (None, Author, Publisher, Series, Tags) beside a value dropdown. "Then by" appears once the first level is set; a field already used is not offered again; None clears that level and the ones after it. The value dropdown starts at "All Authors" / "All Publishers" / "All Series" / "All Tags", which gives every value its own heading, outer level first; opening it lists the values, and typing narrows them. Choosing one value keeps only the books that have it and adds no heading for that level, so the filter icon shows as active and "Clear filters" clears it (the grouping stays). Headings show the name and how many books; in the list layouts the outer heading stays at the top while scrolling, in the grids headings span the row. Groups go A to Z; books without a value (Unknown author, No publisher, No series, No tags) are last. A book with several authors, publishers or tags is listed under each; Select all counts it once. In a series the books follow their numbers, those without one last. Grouping and chosen values are saved (`library_group_1_field`, `library_group_1_value`, `library_group_2_field`, `library_group_2_value`), kept out of export and import like the filters, and apply to the shelf only, not the search.
+- Authors and publishers are stored as one text, so grouping splits it at commas ("Doe, John" would be two). Tags are the book's own subjects; series and subjects are read from the file (`belongs-to-collection` of type series, `dc:subject`), shown on Book details, and carried by export and import.
 - The library's top bar takes a tint once content is scrolled under it. The Add button hides while scrolling down and returns on the way up; it stays while a screen reader is on.
 - Library messages (books added, removed with Undo) show at the bottom, under the Add button, which moves up while one shows.
 - The Add menu's items are "Files" and "Folder".

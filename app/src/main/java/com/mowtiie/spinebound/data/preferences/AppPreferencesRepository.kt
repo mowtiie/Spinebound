@@ -10,7 +10,10 @@ import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ContrastLevel
+import com.mowtiie.spinebound.domain.model.GroupField
+import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.MAX_GROUP_LEVELS
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import javax.inject.Inject
@@ -37,6 +40,9 @@ interface AppPreferencesRepository {
     suspend fun toggleLibraryFilter(status: BookStatus)
 
     suspend fun setLibraryFavoritesOnly(favoritesOnly: Boolean)
+
+    // At most two levels; a second one for the same field is dropped.
+    suspend fun setLibraryGroups(levels: List<GroupLevel>)
 
     suspend fun setKeepScreenOn(enabled: Boolean)
 
@@ -79,6 +85,24 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     override suspend fun setLibraryFavoritesOnly(favoritesOnly: Boolean) = set(LIBRARY_FAVORITES_ONLY, favoritesOnly)
 
+    override suspend fun setLibraryGroups(levels: List<GroupLevel>) {
+        val kept = levels.distinctBy { it.field }.take(MAX_GROUP_LEVELS)
+        dataStore.edit {
+            it.remove(GROUP_1_FIELD)
+            it.remove(GROUP_1_VALUE)
+            it.remove(GROUP_2_FIELD)
+            it.remove(GROUP_2_VALUE)
+            kept.getOrNull(0)?.let { level ->
+                it[GROUP_1_FIELD] = level.field.name
+                level.value?.let { value -> it[GROUP_1_VALUE] = value }
+            }
+            kept.getOrNull(1)?.let { level ->
+                it[GROUP_2_FIELD] = level.field.name
+                level.value?.let { value -> it[GROUP_2_VALUE] = value }
+            }
+        }
+    }
+
     override suspend fun setKeepScreenOn(enabled: Boolean) = set(KEEP_SCREEN_ON, enabled)
 
     override suspend fun setVolumeKeysTurnPages(enabled: Boolean) = set(VOLUME_KEYS_TURN_PAGES, enabled)
@@ -105,12 +129,26 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
                 .mapNotNull { name -> BookStatus.entries.firstOrNull { it.name == name } }
                 .toSet(),
             libraryFavoritesOnly = this[LIBRARY_FAVORITES_ONLY] ?: defaults.libraryFavoritesOnly,
+            libraryGroups = groupLevels(),
             keepScreenOn = this[KEEP_SCREEN_ON] ?: defaults.keepScreenOn,
             volumeKeysTurnPages = this[VOLUME_KEYS_TURN_PAGES] ?: defaults.volumeKeysTurnPages,
             tapZonesEnabled = this[TAP_ZONES_ENABLED] ?: defaults.tapZonesEnabled,
             missingBooksBehavior = enum(MISSING_BOOKS_BEHAVIOR, defaults.missingBooksBehavior)
         )
     }
+
+    // A second level only counts with a first, and never for the same field.
+    private fun Preferences.groupLevels(): List<GroupLevel> {
+        val first = groupField(GROUP_1_FIELD) ?: return emptyList()
+        val second = groupField(GROUP_2_FIELD)?.takeIf { it != first }
+        return listOfNotNull(
+            GroupLevel(first, this[GROUP_1_VALUE]),
+            second?.let { GroupLevel(it, this[GROUP_2_VALUE]) }
+        )
+    }
+
+    private fun Preferences.groupField(key: Preferences.Key<String>): GroupField? =
+        GroupField.entries.firstOrNull { it.name == this[key] }
 
     companion object {
         const val KEY_THEME_MODE = "theme_mode"
@@ -120,6 +158,10 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_LIBRARY_LAYOUT = "library_layout"
         const val KEY_LIBRARY_FILTERS = "library_filters"
         const val KEY_LIBRARY_FAVORITES_ONLY = "library_favorites_only"
+        const val KEY_LIBRARY_GROUP_1_FIELD = "library_group_1_field"
+        const val KEY_LIBRARY_GROUP_1_VALUE = "library_group_1_value"
+        const val KEY_LIBRARY_GROUP_2_FIELD = "library_group_2_field"
+        const val KEY_LIBRARY_GROUP_2_VALUE = "library_group_2_value"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_VOLUME_KEYS_TURN_PAGES = "volume_keys_turn_pages"
         const val KEY_TAP_ZONES_ENABLED = "tap_zones_enabled"
@@ -132,6 +174,10 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         private val LIBRARY_LAYOUT = stringPreferencesKey(KEY_LIBRARY_LAYOUT)
         private val LIBRARY_FILTERS = stringSetPreferencesKey(KEY_LIBRARY_FILTERS)
         private val LIBRARY_FAVORITES_ONLY = booleanPreferencesKey(KEY_LIBRARY_FAVORITES_ONLY)
+        private val GROUP_1_FIELD = stringPreferencesKey(KEY_LIBRARY_GROUP_1_FIELD)
+        private val GROUP_1_VALUE = stringPreferencesKey(KEY_LIBRARY_GROUP_1_VALUE)
+        private val GROUP_2_FIELD = stringPreferencesKey(KEY_LIBRARY_GROUP_2_FIELD)
+        private val GROUP_2_VALUE = stringPreferencesKey(KEY_LIBRARY_GROUP_2_VALUE)
         private val KEEP_SCREEN_ON = booleanPreferencesKey(KEY_KEEP_SCREEN_ON)
         private val VOLUME_KEYS_TURN_PAGES = booleanPreferencesKey(KEY_VOLUME_KEYS_TURN_PAGES)
         private val TAP_ZONES_ENABLED = booleanPreferencesKey(KEY_TAP_ZONES_ENABLED)

@@ -150,6 +150,9 @@ class BookImporter @Inject constructor(
             publisher = metadata.publisher,
             language = metadata.language,
             coverPath = metadata.cover?.let { coverStore.save(it) },
+            series = metadata.series,
+            seriesIndex = metadata.seriesIndex,
+            subjects = metadata.subjects.ifEmpty { null },
             fileSize = document.size,
             addedAt = clock.now(),
             folderId = folderId

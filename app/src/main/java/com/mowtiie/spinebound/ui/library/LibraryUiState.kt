@@ -3,6 +3,8 @@ package com.mowtiie.spinebound.ui.library
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.GroupField
+import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
@@ -12,6 +14,12 @@ data class LibraryUiState(
     val isLoading: Boolean = true,
     // What the shelf shows: the library after its filters.
     val books: List<Book> = emptyList(),
+    // The same books as entries, under headings when the library is grouped.
+    val shelf: List<ShelfEntry> = shelfOf(books, emptyList()),
+    // From the outer level in; empty when the books are not grouped.
+    val groupLevels: List<GroupLevel> = emptyList(),
+    // Every value the library has for each field, for choosing one.
+    val groupValues: Map<GroupField, List<String>> = emptyMap(),
     val isLibraryEmpty: Boolean = false,
     // Statuses the shelf is narrowed to; none means all books.
     val libraryFilters: Set<BookStatus> = emptySet(),
@@ -35,7 +43,8 @@ data class LibraryUiState(
     val isFilteredOut: Boolean get() = !isLoading && !isLibraryEmpty && books.isEmpty()
     val isSelecting: Boolean get() = selectedIds.isNotEmpty()
 
-    val isAnyFilterOn: Boolean get() = libraryFilters.isNotEmpty() || libraryFavoritesOnly
+    val isAnyFilterOn: Boolean
+        get() = libraryFilters.isNotEmpty() || libraryFavoritesOnly || groupLevels.any { it.value != null }
 
     // Every selected book is a favorite already, so the action takes the heart away.
     val isSelectionFavorite: Boolean

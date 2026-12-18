@@ -26,7 +26,14 @@ class MetadataRefresher @Inject constructor(
                 val current = bookDao.getById(book.id) ?: return@withLock
                 // A cover that already worked is kept.
                 val cover = current.coverPath ?: metadata.cover?.let { coverStore.save(it) }
-                bookDao.updateMetadata(current.id, metadata.author, cover)
+                bookDao.updateMetadata(
+                    current.id,
+                    metadata.author,
+                    cover,
+                    metadata.series,
+                    metadata.seriesIndex,
+                    metadata.subjects.ifEmpty { null }
+                )
             }
         }
         // Set last, so an interrupted refresh runs again.
@@ -45,14 +52,22 @@ class MetadataRefresher @Inject constructor(
                 val current = bookDao.getById(book.id) ?: return@withLock
                 // If it cannot be written, the old path stays so that the next scan tries again.
                 val saved = coverStore.save(cover) ?: return@withLock
-                bookDao.updateMetadata(current.id, current.author, saved)
+                bookDao.updateMetadata(
+                    current.id,
+                    current.author,
+                    saved,
+                    current.series,
+                    current.seriesIndex,
+                    current.subjects
+                )
             }
         }
     }
 
     companion object {
         // 1: authors follow their declared roles, and undeclared covers are found.
-        const val CURRENT_VERSION = 1
+        // 2: series, the place in it, and subjects are read.
+        const val CURRENT_VERSION = 2
         const val KEY_VERSION = "metadata_version"
         private val VERSION = intPreferencesKey(KEY_VERSION)
     }

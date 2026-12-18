@@ -24,5 +24,17 @@ data class Book(
     val folderId: Long?,
     val isFavorite: Boolean = false,
     // 1 to 5; null when not rated.
-    val rating: Int? = null
-)
+    val rating: Int? = null,
+    val series: String? = null,
+    val seriesIndex: Double? = null,
+    // The subjects the book declares, shown as tags.
+    val subjects: List<String> = emptyList()
+) {
+    // The author line holds every author, joined with commas.
+    val authors: List<String> get() = author.splitNames()
+
+    val publishers: List<String> get() = publisher.splitNames()
+}
+
+private fun String?.splitNames(): List<String> =
+    this?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()

@@ -15,7 +15,7 @@ import com.mowtiie.spinebound.data.db.entity.WatchedFolderEntity
 
 @Database(
     entities = [BookEntity::class, BookmarkEntity::class, HighlightEntity::class, WatchedFolderEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -23,7 +23,8 @@ import com.mowtiie.spinebound.data.db.entity.WatchedFolderEntity
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
-        AutoMigration(from = 6, to = 7)
+        AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8)
     ]
 )
 @TypeConverters(Converters::class)

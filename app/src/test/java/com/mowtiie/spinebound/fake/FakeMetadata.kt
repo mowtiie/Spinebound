@@ -7,8 +7,16 @@ import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
 class FakeMetadataReader : PublicationMetadataReader {
     private val books = mutableMapOf<String, PublicationMetadata>()
 
-    fun add(uri: String, title: String? = "Middlemarch", author: String? = "George Eliot", cover: ByteArray? = null) {
-        books[uri] = PublicationMetadata(title, author, null, null, "en", cover)
+    fun add(
+        uri: String,
+        title: String? = "Middlemarch",
+        author: String? = "George Eliot",
+        cover: ByteArray? = null,
+        series: String? = null,
+        seriesIndex: Double? = null,
+        subjects: List<String> = emptyList()
+    ) {
+        books[uri] = PublicationMetadata(title, author, null, null, "en", cover, series, seriesIndex, subjects)
     }
 
     // Unknown URIs behave like broken files.

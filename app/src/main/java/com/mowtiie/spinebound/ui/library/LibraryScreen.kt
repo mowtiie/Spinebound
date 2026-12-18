@@ -286,7 +286,11 @@ fun LibraryScreen(
                 isFavoritesOnly = uiState.libraryFavoritesOnly,
                 sort = uiState.sort,
                 layout = uiState.layout,
+                groupLevels = uiState.groupLevels,
+                groupValues = uiState.groupValues,
                 horizontalMargin = horizontalMargin,
+                onGroupFieldSelect = actions.onGroupFieldSelected,
+                onGroupValueSelect = actions.onGroupValueSelected,
                 onFilterToggle = actions.onFilterToggled,
                 onFavoritesToggle = actions.onFavoritesFilterToggled,
                 onFiltersClear = actions.onFiltersCleared,
@@ -351,7 +355,7 @@ private fun LibraryContent(
             }
             when (uiState.layout) {
                 LibraryLayout.GRID, LibraryLayout.COVERS -> BookGrid(
-                    books = uiState.books,
+                    entries = uiState.shelf,
                     selectedIds = uiState.selectedIds,
                     horizontalMargin = horizontalMargin,
                     onClick = onClick,
@@ -362,7 +366,7 @@ private fun LibraryContent(
                 )
 
                 LibraryLayout.LIST, LibraryLayout.DETAILS -> BookList(
-                    books = uiState.books,
+                    entries = uiState.shelf,
                     selectedIds = uiState.selectedIds,
                     horizontalMargin = horizontalMargin,
                     onClick = onClick,

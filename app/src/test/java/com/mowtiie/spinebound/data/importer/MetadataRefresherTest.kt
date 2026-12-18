@@ -48,6 +48,19 @@ class MetadataRefresherTest : ImporterTest() {
     }
 
     @Test
+    fun `reads the series and subjects of books already in the library`() = runTest {
+        val id = database.bookDao().insert(book(uri = "picker:a"))
+        metadata.add("picker:a", series = "The Saga", seriesIndex = 2.0, subjects = listOf("Gothic", "Horror"))
+
+        refresher().refreshOutdated()
+
+        val updated = checkNotNull(database.bookDao().getById(id))
+        assertEquals("The Saga", updated.series)
+        assertEquals(2.0, updated.seriesIndex)
+        assertEquals(listOf("Gothic", "Horror"), updated.subjects)
+    }
+
+    @Test
     fun `leaves removed, missing and unreadable books alone`() = runTest {
         val removed = database.bookDao().insert(book(uri = "picker:removed").copy(isRemoved = true))
         val missing = database.bookDao().insert(book(uri = "picker:missing").copy(isMissing = true))

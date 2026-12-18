@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Automatic backups: your library is saved to a folder you choose, daily, weekly or monthly.
+- Group the library by author, publisher, series or tags, two levels deep, or narrow it to one author, publisher, series or tag, from the Library Filter sheet. Series and tags are read from your books, which are checked again in the background once.
 - On a book's page, Mark as finished and Bookmarks are in the top bar, in a menu when there is no room.
 - A button while reading that rotates the screen, even with auto-rotate off.
 - Actions for selected books are in the top bar, which shows how many are selected.

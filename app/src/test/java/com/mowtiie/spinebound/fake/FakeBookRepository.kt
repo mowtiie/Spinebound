@@ -85,7 +85,10 @@ fun testBook(
     rating: Int? = null,
     publisher: String? = null,
     language: String? = "en",
-    description: String? = null
+    description: String? = null,
+    series: String? = null,
+    seriesIndex: Double? = null,
+    subjects: List<String> = emptyList()
 ) = Book(
     id = id,
     uri = "content://books/$id",
@@ -104,5 +107,8 @@ fun testBook(
     isMissing = false,
     folderId = null,
     isFavorite = isFavorite,
-    rating = rating
+    rating = rating,
+    series = series,
+    seriesIndex = seriesIndex,
+    subjects = subjects
 )

@@ -213,6 +213,9 @@ class DefaultBackupRepository @Inject constructor(
         isFinished = isFinished,
         isFavorite = isFavorite,
         rating = rating,
+        series = series,
+        seriesIndex = seriesIndex,
+        subjects = subjects.orEmpty(),
         bookmarks = bookmarks.map {
             BookmarkBackup(it.locatorJson, it.chapterTitle, it.snippet, it.progression, it.createdAt, it.note)
         },
@@ -236,7 +239,10 @@ class DefaultBackupRepository @Inject constructor(
         isFinished = isFinished,
         isMissing = true,
         isFavorite = isFavorite,
-        rating = rating.asRating()
+        rating = rating.asRating(),
+        series = series,
+        seriesIndex = seriesIndex?.takeIf { it.isFinite() },
+        subjects = subjects.ifEmpty { null }
     )
 
     private fun HighlightBackup.toEntity(bookId: Long) = HighlightEntity(

@@ -410,4 +410,26 @@
     <string name="settings_backup_failed_on">Last backup failed on %1$s</string>
     <string name="settings_backup_done">Library backed up</string>
     <string name="settings_backup_run_failed">Backup failed</string>
+    <string name="library_group_by">Group by</string>
+    <string name="library_group_then_by">Then by</string>
+    <string name="library_group_none">None</string>
+    <string name="library_group_author">Author</string>
+    <string name="library_group_publisher">Publisher</string>
+    <string name="library_group_series">Series</string>
+    <string name="library_group_tags">Tags</string>
+    <string name="library_group_all_authors">All Authors</string>
+    <string name="library_group_all_publishers">All Publishers</string>
+    <string name="library_group_all_series">All Series</string>
+    <string name="library_group_all_tags">All Tags</string>
+    <string name="library_group_no_author">Unknown author</string>
+    <string name="library_group_no_publisher">No publisher</string>
+    <string name="library_group_no_series">No series</string>
+    <string name="library_group_no_tags">No tags</string>
+    <plurals name="library_group_books">
+        <item quantity="one">%1$s, %2$d book</item>
+        <item quantity="other">%1$s, %2$d books</item>
+    </plurals>
+    <string name="details_series">Series</string>
+    <string name="details_series_number">%1$s, number %2$s</string>
+    <string name="details_tags">Tags</string>
 </resources>

@@ -15,7 +15,8 @@ val LocalAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> 
 // Carries a cover from the library to its details screen. Does nothing outside the NavHost, as in previews.
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.sharedCover(bookId: Long): Modifier {
+fun Modifier.sharedCover(bookId: Long, isEnabled: Boolean = true): Modifier {
+    if (!isEnabled) return this
     val sharedScope = LocalSharedTransitionScope.current ?: return this
     val visibilityScope = LocalAnimatedVisibilityScope.current ?: return this
     return with(sharedScope) {

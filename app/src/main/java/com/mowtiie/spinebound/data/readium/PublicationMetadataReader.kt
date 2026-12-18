@@ -15,7 +15,11 @@ class PublicationMetadata(
     val publisher: String?,
     val language: String?,
     // JPEG bytes, already scaled down.
-    val cover: ByteArray?
+    val cover: ByteArray?,
+    val series: String? = null,
+    // Where the book comes in its series, if it says.
+    val seriesIndex: Double? = null,
+    val subjects: List<String> = emptyList()
 )
 
 interface PublicationMetadataReader {
@@ -67,7 +71,10 @@ class ReadiumMetadataReader @Inject constructor(
         }.clean(),
         publisher = metadata.publishers.joinToString { it.name }.clean(),
         language = metadata.languages.firstOrNull().clean(),
-        cover = coverExtractor.extract(this)
+        cover = coverExtractor.extract(this),
+        series = metadata.belongsToSeries.firstOrNull()?.name.clean(),
+        seriesIndex = metadata.belongsToSeries.firstOrNull()?.position,
+        subjects = metadata.subjects.mapNotNull { it.name.clean() }.distinct()
     )
 
     private fun String?.clean(): String? = this?.trim()?.ifEmpty { null }

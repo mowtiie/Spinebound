@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.library
 
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SearchField
@@ -18,6 +19,8 @@ data class LibraryActions(
     val onLayoutSelected: (LibraryLayout) -> Unit = {},
     val onFilterToggled: (BookStatus) -> Unit = {},
     val onFiltersCleared: () -> Unit = {},
+    val onGroupFieldSelected: (Int, GroupField?) -> Unit = { _, _ -> },
+    val onGroupValueSelected: (Int, String?) -> Unit = { _, _ -> },
     val onQueryChanged: (String) -> Unit = {},
     val onSearchFieldToggled: (SearchField) -> Unit = {},
     val onSelectionToggled: (Long) -> Unit = {},

@@ -18,4 +18,18 @@ class ConvertersTest : DatabaseTest() {
         assertNull(converters.jsonToLocator("not json"))
         assertNull(converters.jsonToLocator("{}"))
     }
+
+    @Test
+    fun `a list of strings survives the round trip, with quotes and commas in them`() {
+        val strings = listOf("Gothic", "Science fiction, early", "\"Quoted\"")
+
+        assertEquals(strings, converters.jsonToStrings(converters.stringsToJson(strings)))
+        assertNull(converters.stringsToJson(null))
+    }
+
+    @Test
+    fun `missing or unreadable json gives no list`() {
+        assertNull(converters.jsonToStrings(null))
+        assertNull(converters.jsonToStrings("not json"))
+    }
 }

@@ -177,6 +177,30 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate7To8_keepsBooks_withNoSeriesOrSubjectsYet() {
+        helper.createDatabase(DATABASE, 7).use { database ->
+            database.execSQL(
+                "INSERT INTO books (id, uri, title, author, file_size, added_at, progression, locator_json, " +
+                    "is_finished, is_missing, folder_id, is_removed, removed_with_folder, is_favorite, rating) " +
+                    "VALUES (1, 'content://books/1', 'Middlemarch', 'George Eliot', 1024, 5, 0.5, '{}', 0, 0, NULL, " +
+                    "0, 0, 1, 4)"
+            )
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 8, true).use { database ->
+            database.query("SELECT title, author, rating, series, series_index, subjects FROM books").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("Middlemarch", cursor.getString(0))
+                assertEquals("George Eliot", cursor.getString(1))
+                assertEquals(4, cursor.getInt(2))
+                assertTrue(cursor.isNull(3))
+                assertTrue(cursor.isNull(4))
+                assertTrue(cursor.isNull(5))
+            }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

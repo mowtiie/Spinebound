@@ -216,7 +216,10 @@ private fun BookEntity.toBook() = Book(
     isMissing = isMissing,
     folderId = folderId,
     isFavorite = isFavorite,
-    rating = rating
+    rating = rating,
+    series = series,
+    seriesIndex = seriesIndex,
+    subjects = subjects.orEmpty()
 )
 
 private fun BookEntity.toSnapshot() = ReadingSnapshot(id, isFinished, lastOpenedAt, progression, locator)

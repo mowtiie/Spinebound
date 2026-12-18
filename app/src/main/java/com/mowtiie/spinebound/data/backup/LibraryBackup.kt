@@ -62,6 +62,9 @@ data class BookBackup(
     val isFinished: Boolean = false,
     val isFavorite: Boolean = false,
     val rating: Int? = null,
+    val series: String? = null,
+    val seriesIndex: Double? = null,
+    val subjects: List<String> = emptyList(),
     val bookmarks: List<BookmarkBackup> = emptyList(),
     val highlights: List<HighlightBackup> = emptyList()
 )

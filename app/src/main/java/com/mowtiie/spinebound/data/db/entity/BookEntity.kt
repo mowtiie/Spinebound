@@ -68,7 +68,15 @@ data class BookEntity(
     val isFavorite: Boolean = false,
     // 1 to 5; null when the book has not been rated.
     @ColumnInfo(name = COLUMN_RATING)
-    val rating: Int? = null
+    val rating: Int? = null,
+    @ColumnInfo(name = COLUMN_SERIES)
+    val series: String? = null,
+    // Where the book comes in its series, as the book declares it; may be fractional.
+    @ColumnInfo(name = COLUMN_SERIES_INDEX)
+    val seriesIndex: Double? = null,
+    // The subjects the book declares, shown as tags.
+    @ColumnInfo(name = COLUMN_SUBJECTS)
+    val subjects: List<String>? = null
 ) {
     companion object {
         const val TABLE_NAME = "books"
@@ -92,5 +100,8 @@ data class BookEntity(
         const val COLUMN_REMOVED_WITH_FOLDER = "removed_with_folder"
         const val COLUMN_IS_FAVORITE = "is_favorite"
         const val COLUMN_RATING = "rating"
+        const val COLUMN_SERIES = "series"
+        const val COLUMN_SERIES_INDEX = "series_index"
+        const val COLUMN_SUBJECTS = "subjects"
     }
 }

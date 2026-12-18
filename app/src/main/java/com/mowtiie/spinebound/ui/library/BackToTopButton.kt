@@ -24,7 +24,9 @@ internal fun BackToTopButton(visible: Boolean, onClick: () -> Unit, modifier: Mo
         SmallFloatingActionButton(
             onClick = onClick,
             modifier = Modifier.animateFloatingActionButton(visible, Alignment.BottomEnd),
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
+            // Not the primary container of the add button beside it.
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
         ) {
             Icon(painterResource(R.drawable.ic_arrow_upward), contentDescription = label)
         }

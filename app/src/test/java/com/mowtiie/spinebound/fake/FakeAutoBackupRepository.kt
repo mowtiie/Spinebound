@@ -30,5 +30,9 @@ class FakeAutoBackupRepository : AutoBackupRepository {
 
     override suspend fun backUpNow(): BackupRunResult = result
 
-    override suspend fun runScheduled() = Unit
+    var scheduledRuns = 0
+
+    override suspend fun runScheduled() {
+        scheduledRuns++
+    }
 }

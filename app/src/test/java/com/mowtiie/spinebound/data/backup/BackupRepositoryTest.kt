@@ -358,4 +358,45 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 0), repository.import("file:old"))
         assertEquals(null, books().single().series)
     }
+
+    @Test
+    fun `a snapshot has the same hash whenever it is taken, and another once the library changes`() = runTest {
+        appPreferences.emit(AppSettings())
+        importer.import(epub("picker:emma", title = "Emma"), folderId = null)
+        var time = 0L
+        val stepping = object : Clock() {
+            override fun now(): Long = ++time * 1000
+        }
+        val repository = DefaultBackupRepository(
+            database,
+            database.bookDao(),
+            database.bookmarkDao(),
+            database.highlightDao(),
+            appPreferences,
+            readerPreferences,
+            documents,
+            files,
+            stepping,
+            lock,
+            Dispatchers.Unconfined
+        )
+
+        val first = repository.snapshot()
+        val second = repository.snapshot()
+
+        assertFalse(first.isEmpty)
+        // Only the time of the export differs.
+        assertTrue(first.text != second.text)
+        assertEquals(first.hash, second.hash)
+
+        database.bookmarkDao().insert(bookmark(books().single().id))
+        assertTrue(first.hash != repository.snapshot().hash)
+    }
+
+    @Test
+    fun `a library without books is an empty snapshot`() = runTest {
+        appPreferences.emit(AppSettings())
+
+        assertTrue(repository.snapshot().isEmpty)
+    }
 }

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Automatic backups: your library is saved to a folder you choose, daily, weekly or monthly.
+- On a book's page, Mark as finished and Bookmarks are in the top bar, in a menu when there is no room.
 - A button while reading that rotates the screen, even with auto-rotate off.
 - Actions for selected books are in the top bar, which shows how many are selected.
 - App foundation with an empty library screen.

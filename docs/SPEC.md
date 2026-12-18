@@ -233,7 +233,7 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - The reader's Chapters and Bookmarks sheet has a search field on each tab that narrows its list; chapters match by title, bookmarks by chapter, note and snippet.
 - The Display settings sheet opens at half the screen and can be dragged up to show every setting.
 - On Book details the cover opens full screen (pinch, drag, double tap). Covers are stored at up to 400×600; the viewer reads a copy of up to 1600×2400 from the book file for it, in memory only, and keeps the stored one if the file is missing or has no cover.
-- The reader's toolbar has a Book details button. Details opened from there has no Bookmarks, and its reading button, like Back, returns to the page. Removing the book from there closes the reader too and returns to where the book was opened from.
+- The reader's toolbar has a Book details button. Details opened from there has no Bookmarks action, and its reading button, like Back, returns to the page. Removing the book from there closes the reader too and returns to where the book was opened from.
 
 ### Accessibility
 - While a screen reader explores by touch, the reader keeps its controls and system bars shown, lays the page out between them, adds Previous/Next page buttons (Previous/Next chapter when scrolling), ignores tap zones, and saves the places the screen reader scrolls to.

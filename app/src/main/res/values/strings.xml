@@ -282,6 +282,7 @@
     <string name="reader_display_settings_symbol">Aa</string>
     <string name="reader_switch_to_day">Switch to day</string>
     <string name="reader_switch_to_night">Switch to night</string>
+    <string name="reader_rotate">Rotate screen</string>
     <string name="display_theme">Theme</string>
     <string name="display_theme_auto">Auto</string>
     <string name="display_theme_day">Day</string>

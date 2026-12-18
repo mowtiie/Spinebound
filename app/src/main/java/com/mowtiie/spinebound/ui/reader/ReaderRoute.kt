@@ -1,5 +1,8 @@
 package com.mowtiie.spinebound.ui.reader
 
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -10,13 +13,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.view.WindowCompat
@@ -33,6 +39,8 @@ import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.ui.components.rememberTouchExploration
 import kotlinx.coroutines.delay
 import org.readium.r2.shared.publication.Locator
+
+private const val LARGE_SCREEN_DP = 600
 
 private const val SETTLE_MILLIS = 300L
 
@@ -108,6 +116,7 @@ fun ReaderRoute(
         isImmersive = uiState.status == ReaderStatus.READING && !uiState.showsControls && !uiState.search.isOpen,
         keepScreenOn = uiState.status == ReaderStatus.READING && uiState.keepScreenOn
     )
+    val onRotateClick = rotateAction()
     // In scroll mode a "page turn" would skip a whole chapter, so the keys keep changing the volume.
     VolumeKeys(
         isEnabled = uiState.status == ReaderStatus.READING && uiState.volumeKeysTurnPages && !appearance.isScrolling &&
@@ -120,6 +129,7 @@ fun ReaderRoute(
         actions = ReaderActions(
             onBackClick = onBackClick,
             onInfoClick = onInfoClick,
+            onRotateClick = onRotateClick,
             onPageButtonClick = viewModel::onPageButtonClick,
             onContentsClick = viewModel::onContentsClick,
             onContentsDismiss = viewModel::onContentsDismissed,
@@ -209,6 +219,36 @@ private fun ReaderWindowEffects(isImmersive: Boolean, keepScreenOn: Boolean) {
     DisposableEffect(view, keepScreenOn) {
         view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }
+    }
+}
+
+// Turns the screen on its side and back, and holds it there while the reader is open. Null where the system would
+// not listen.
+@Composable
+private fun rotateAction(): (() -> Unit)? {
+    val activity = LocalActivity.current ?: return null
+    val configuration = LocalConfiguration.current
+    // From Android 16, large screens ignore what an app asks for.
+    val isIgnored = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+        configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP
+    var requested by rememberSaveable { mutableIntStateOf(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) }
+    LaunchedEffect(activity, requested) { activity.requestedOrientation = requested }
+    DisposableEffect(activity) {
+        onDispose {
+            // Not while the rotation itself is recreating the activity, which would turn it straight back.
+            if (!activity.isChangingConfigurations) {
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
+    if (isIgnored) return null
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    return {
+        requested = if (isLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
     }
 }
 

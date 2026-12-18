@@ -469,6 +469,9 @@ private fun ReaderToolbar(actions: ReaderActions, pageTheme: PageTheme) {
             label = stringResource(if (isNight) R.string.reader_switch_to_day else R.string.reader_switch_to_night),
             onClick = actions.onDayNightToggle
         )
+        actions.onRotateClick?.let {
+            TooltipIconButton(R.drawable.ic_screen_rotation, stringResource(R.string.reader_rotate), onClick = it)
+        }
     }
 }
 

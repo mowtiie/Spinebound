@@ -181,6 +181,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 - Reader settings apply to all books. The Auto theme follows the app's light or dark theme; the page theme changes only the page.
 - Changing line spacing or alignment turns publisher styles off, with a notice, because Readium ignores both while they are on.
 - The Day/Night button switches to the opposite of what is showing; Auto and Sepia are chosen in the settings sheet.
+- The Rotate screen button switches between portrait and landscape and holds it, even with auto-rotate off, until the reader is left, which returns to the device's own rotation. It is hidden on screens 600dp and wider on Android 16 and later, where the system ignores such requests.
 - Night pages keep pictures in their own colors, including those on pages marked as title pages, which Readium would invert. Pictures with "gaiji" in their class are small characters and stay inverted. This is done by adding a style to pages as they are read.
 - Two pages are shown in landscape windows at least 600dp wide, phones included.
 - Tapping the bookmark button opens "Bookmark page" with a Note field that may be left empty (Save / Cancel); Cancel adds nothing. The note shows in the bookmarks list above the snippet.

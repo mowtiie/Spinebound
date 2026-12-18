@@ -28,8 +28,6 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -192,7 +190,15 @@ fun LibraryScreen(
                 .nestedScroll(hidesFabOnScroll),
             topBar = {
                 if (uiState.isSelecting) {
-                    SelectionTopBar(uiState.selectedIds.size, actions.onSelectionCleared, scrollBehavior)
+                    SelectionTopBar(
+                        count = uiState.selectedIds.size,
+                        isFavorite = uiState.isSelectionFavorite,
+                        isAllSelected = uiState.isAllSelected,
+                        actions = actions,
+                        onRateClick = { isRatingOpen = true },
+                        onStatusClick = { isStatusOpen = true },
+                        scrollBehavior = scrollBehavior
+                    )
                 } else {
                     LibraryTopBar(
                         hasFilters = uiState.isAnyFilterOn,
@@ -242,21 +248,6 @@ fun LibraryScreen(
                     gridState = gridState,
                     listState = listState
                 )
-                if (uiState.isSelecting) {
-                    SelectionToolbar(
-                        actions = actions,
-                        isFavorite = uiState.isSelectionFavorite,
-                        isAllSelected = uiState.isAllSelected,
-                        hasOneSelected = uiState.selectedIds.size == 1,
-                        onRateClick = { isRatingOpen = true },
-                        onStatusClick = { isStatusOpen = true },
-                        // Out of the way of a message, such as the one offering Undo.
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .offset(y = -fabLift)
-                            .padding(16.dp)
-                    )
-                }
             }
         }
 
@@ -441,77 +432,72 @@ private fun LibraryTopBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SelectionTopBar(count: Int, onClose: () -> Unit, scrollBehavior: TopAppBarScrollBehavior) {
-    TopAppBar(
-        scrollBehavior = scrollBehavior,
-        title = { AppBarTitle(pluralStringResource(R.plurals.library_selection_count, count, count)) },
-        navigationIcon = {
-            TooltipIconButton(R.drawable.ic_close, stringResource(R.string.library_selection_clear), onClick = onClose)
-        }
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SelectionToolbar(
-    actions: LibraryActions,
+private fun SelectionTopBar(
+    count: Int,
     isFavorite: Boolean,
     isAllSelected: Boolean,
-    hasOneSelected: Boolean,
+    actions: LibraryActions,
     onRateClick: () -> Unit,
     onStatusClick: () -> Unit,
-    modifier: Modifier = Modifier
+    scrollBehavior: TopAppBarScrollBehavior
 ) {
     var isMenuOpen by remember { mutableStateOf(false) }
-    HorizontalFloatingToolbar(
-        expanded = true,
-        modifier = modifier,
-        // Standard colors match the list rows behind it.
-        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
-    ) {
-        TooltipIconButton(
-            R.drawable.ic_delete,
-            stringResource(R.string.library_remove),
-            onClick = actions.onRemoveSelected
-        )
-        TooltipIconButton(
-            icon = if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
-            label = stringResource(if (isFavorite) R.string.library_unfavorite else R.string.library_favorite),
-            onClick = actions.onFavoriteSelectedToggled
-        )
-        // Tapping a book reads it, so its details are asked for here.
-        if (hasOneSelected) {
+    // The number alone says little when read out.
+    val description = pluralStringResource(R.plurals.library_selection_count, count, count)
+    TopAppBar(
+        scrollBehavior = scrollBehavior,
+        title = { AppBarTitle(count.toString(), Modifier.semantics { contentDescription = description }) },
+        navigationIcon = {
             TooltipIconButton(
-                R.drawable.ic_info,
-                stringResource(R.string.library_book_details),
-                onClick = actions.onSelectedDetailsClick
+                R.drawable.ic_close,
+                stringResource(R.string.library_selection_clear),
+                onClick = actions.onSelectionCleared
             )
-        }
-        Box {
+        },
+        actions = {
             TooltipIconButton(
-                R.drawable.ic_more_vert,
-                stringResource(R.string.library_more),
-                onClick = { isMenuOpen = true }
+                icon = if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
+                label = stringResource(if (isFavorite) R.string.library_unfavorite else R.string.library_favorite),
+                onClick = actions.onFavoriteSelectedToggled
             )
-            DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                MoreItem(R.string.library_set_status, R.drawable.ic_checklist) {
-                    isMenuOpen = false
-                    onStatusClick()
-                }
-                MoreItem(R.string.library_rate, R.drawable.ic_star) {
-                    isMenuOpen = false
-                    onRateClick()
-                }
-                MoreItem(
-                    label = if (isAllSelected) R.string.library_deselect_all else R.string.library_select_all,
-                    icon = R.drawable.ic_select_all
-                ) {
-                    isMenuOpen = false
-                    if (isAllSelected) actions.onSelectionCleared() else actions.onSelectAll()
+            TooltipIconButton(
+                R.drawable.ic_delete,
+                stringResource(R.string.library_remove),
+                onClick = actions.onRemoveSelected
+            )
+            Box {
+                TooltipIconButton(
+                    R.drawable.ic_more_vert,
+                    stringResource(R.string.library_more),
+                    onClick = { isMenuOpen = true }
+                )
+                DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                    // Tapping a book reads it, so its details are asked for here.
+                    if (count == 1) {
+                        MoreItem(R.string.library_book_details, R.drawable.ic_info) {
+                            isMenuOpen = false
+                            actions.onSelectedDetailsClick()
+                        }
+                    }
+                    MoreItem(R.string.library_set_status, R.drawable.ic_checklist) {
+                        isMenuOpen = false
+                        onStatusClick()
+                    }
+                    MoreItem(R.string.library_rate, R.drawable.ic_star) {
+                        isMenuOpen = false
+                        onRateClick()
+                    }
+                    MoreItem(
+                        label = if (isAllSelected) R.string.library_deselect_all else R.string.library_select_all,
+                        icon = R.drawable.ic_select_all
+                    ) {
+                        isMenuOpen = false
+                        if (isAllSelected) actions.onSelectionCleared() else actions.onSelectAll()
+                    }
                 }
             }
         }
-    }
+    )
 }
 
 @Composable

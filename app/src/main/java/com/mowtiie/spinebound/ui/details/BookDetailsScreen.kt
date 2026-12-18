@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AppBarMenuState
-import androidx.compose.material3.AppBarRow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -136,14 +134,14 @@ fun BookDetailsScreen(
                     )
                 },
                 actions = {
-                    BookActionsRow(
-                        book = uiState.book,
-                        // A missing file has to be located before its bookmarks can be gone to.
-                        showsBookmarks = !isOpenedFromReader && uiState.book?.isMissing == false,
-                        onFavoriteToggle = onFavoriteToggle,
-                        onFinishedToggle = onFinishedToggle,
-                        onBookmarksClick = onBookmarksClick,
-                        onRemoveClick = { isConfirmingRemoval = true }
+                    uiState.book?.let { book ->
+                        FavoriteToggle(book.isFavorite, onFavoriteToggle)
+                    }
+                    TooltipIconButton(
+                        icon = R.drawable.ic_delete,
+                        label = stringResource(R.string.details_remove),
+                        onClick = { isConfirmingRemoval = true },
+                        enabled = uiState.book != null
                     )
                 },
                 scrollBehavior = scrollBehavior
@@ -153,7 +151,15 @@ fun BookDetailsScreen(
     ) { innerPadding ->
         val book = uiState.book ?: return@Scaffold
         val actions: @Composable () -> Unit = {
-            Actions(book, onReadClick, onRatingSelected, onLocateClick)
+            Actions(
+                book,
+                isOpenedFromReader,
+                onReadClick,
+                onFinishedToggle,
+                onRatingSelected,
+                onBookmarksClick,
+                onLocateClick
+            )
         }
         val about: @Composable () -> Unit = {
             book.description?.let { Description(it) }
@@ -305,13 +311,22 @@ private fun ColumnScope.ReadButton(book: Book, onReadClick: () -> Unit) {
 }
 
 @Composable
-private fun Actions(book: Book, onReadClick: () -> Unit, onRatingSelected: (Int?) -> Unit, onLocateClick: () -> Unit) {
+private fun Actions(
+    book: Book,
+    isOpenedFromReader: Boolean,
+    onReadClick: () -> Unit,
+    onFinishedToggle: () -> Unit,
+    onRatingSelected: (Int?) -> Unit,
+    onBookmarksClick: () -> Unit,
+    onLocateClick: () -> Unit
+) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // A missing file has to be located before it can be read.
         if (book.isMissing) MissingCard(onLocateClick) else ReadButton(book, onReadClick)
+        SecondaryActions(book, !isOpenedFromReader, onFinishedToggle, onBookmarksClick)
         Rating(book.rating, onRatingSelected)
     }
 }
@@ -434,63 +449,56 @@ private val PREVIEW_BOOK = Book(
     folderId = null
 )
 
-// Icons while the bar has room; what does not fit moves into its menu, the last first.
-@OptIn(ExperimentalMaterial3Api::class)
+// A standard button group; a button that does not fit moves into its menu. Finished is a toggle: tonal while
+// unread, in the primary color once finished.
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BookActionsRow(
-    book: Book?,
+private fun SecondaryActions(
+    book: Book,
     showsBookmarks: Boolean,
-    onFavoriteToggle: () -> Unit,
     onFinishedToggle: () -> Unit,
-    onBookmarksClick: () -> Unit,
-    onRemoveClick: () -> Unit
+    onBookmarksClick: () -> Unit
 ) {
-    val favoriteLabel = stringResource(
-        if (book?.isFavorite == true) R.string.details_favorite else R.string.details_add_favorite
-    )
     val finishedLabel =
-        stringResource(if (book?.isFinished == true) R.string.details_finished else R.string.details_mark_finished)
+        stringResource(if (book.isFinished) R.string.details_finished else R.string.details_mark_finished)
     val bookmarksLabel = stringResource(R.string.details_bookmarks)
-    val removeLabel = stringResource(R.string.details_remove)
-    AppBarRow {
-        if (book != null) {
-            customItem(
-                appbarContent = { FavoriteToggle(book.isFavorite, favoriteLabel, onFavoriteToggle) },
-                menuContent = { menu -> MenuItem(favoriteLabel, menu, onFavoriteToggle) }
-            )
-            toggleableItem(
-                checked = book.isFinished,
-                onCheckedChange = { onFinishedToggle() },
-                icon = {
-                    Icon(
-                        painter = painterResource(
-                            if (book.isFinished) R.drawable.ic_check_circle_filled else R.drawable.ic_check_circle
-                        ),
-                        contentDescription = finishedLabel
+    ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
+        customItem(
+            buttonGroupContent = {
+                FilledTonalToggleButton(
+                    checked = book.isFinished,
+                    onCheckedChange = { onFinishedToggle() },
+                    colors = FilledTonalToggleButtonDefaults.colors(
+                        checkedContainerColor = MaterialTheme.colorScheme.primary,
+                        checkedContentColor = MaterialTheme.colorScheme.onPrimary
                     )
-                },
-                label = finishedLabel
-            )
-            if (showsBookmarks) {
-                clickableItem(
-                    onClick = onBookmarksClick,
-                    icon = { Icon(painterResource(R.drawable.ic_bookmark), contentDescription = bookmarksLabel) },
-                    label = bookmarksLabel
-                )
-            }
-        }
-        clickableItem(
-            onClick = onRemoveClick,
-            icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = removeLabel) },
-            label = removeLabel,
-            enabled = book != null
+                ) {
+                    LabelWithIcon(
+                        icon = if (book.isFinished) R.drawable.ic_check_circle_filled else R.drawable.ic_check_circle,
+                        label = finishedLabel
+                    )
+                }
+            },
+            menuContent = { menu -> MenuItem(finishedLabel, menu, onFinishedToggle) }
         )
+        // A missing file has to be located before its bookmarks can be gone to.
+        if (showsBookmarks && !book.isMissing) {
+            customItem(
+                buttonGroupContent = {
+                    FilledTonalButton(onClick = onBookmarksClick) {
+                        LabelWithIcon(R.drawable.ic_bookmark, bookmarksLabel)
+                    }
+                },
+                menuContent = { menu -> MenuItem(bookmarksLabel, menu, onBookmarksClick) }
+            )
+        }
     }
 }
 
 // A filled button in the app bar: primary once the book is a favorite.
 @Composable
-private fun FavoriteToggle(isFavorite: Boolean, label: String, onToggle: () -> Unit) {
+private fun FavoriteToggle(isFavorite: Boolean, onToggle: () -> Unit) {
+    val label = stringResource(if (isFavorite) R.string.details_favorite else R.string.details_add_favorite)
     Tooltip(label) {
         FilledIconToggleButton(
             checked = isFavorite,
@@ -515,7 +523,14 @@ private fun Rating(rating: Int?, onRatingSelected: (Int?) -> Unit) {
 }
 
 @Composable
-private fun MenuItem(label: String, menu: AppBarMenuState, onClick: () -> Unit) {
+private fun LabelWithIcon(icon: Int, label: String) {
+    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    Text(label)
+}
+
+@Composable
+private fun MenuItem(label: String, menu: ButtonGroupMenuState, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label) },
         onClick = {

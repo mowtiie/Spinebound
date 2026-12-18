@@ -393,11 +393,10 @@ private fun backupStatus(state: AutoBackupState, isFolderLost: Boolean): String 
 
 @Composable
 private fun aboutRows(actions: SettingsActions, version: String) = listOf(
-    SettingRow.Entry(stringResource(R.string.settings_version), version, onClick = actions.onVersionClick),
     SettingRow.Entry(
-        stringResource(R.string.settings_author),
-        stringResource(R.string.settings_author_name),
-        onClick = actions.onAuthorClick
+        stringResource(R.string.settings_license),
+        stringResource(R.string.settings_license_name),
+        onClick = actions.onLicenseClick
     ),
     SettingRow.Entry(
         stringResource(R.string.settings_source),
@@ -405,10 +404,16 @@ private fun aboutRows(actions: SettingsActions, version: String) = listOf(
         onClick = actions.onSourceClick
     ),
     SettingRow.Entry(
-        stringResource(R.string.settings_license),
-        stringResource(R.string.settings_license_name),
-        onClick = actions.onLicenseClick
-    )
+        stringResource(R.string.settings_support),
+        stringResource(R.string.settings_support_summary),
+        onClick = actions.onSupportClick
+    ),
+    SettingRow.Entry(
+        stringResource(R.string.settings_author),
+        stringResource(R.string.settings_author_name),
+        onClick = actions.onAuthorClick
+    ),
+    SettingRow.Entry(stringResource(R.string.settings_version), version, onClick = actions.onVersionClick)
 )
 
 @Composable

@@ -378,6 +378,9 @@
     <string name="settings_source">Source code</string>
     <string name="settings_source_url" translatable="false">https://github.com/mowtiie/Spinebound</string>
     <string name="settings_license">License</string>
+    <string name="settings_support">Support the developer</string>
+    <string name="settings_support_summary">If you enjoy using Spinebound, you can support its development</string>
+    <string name="settings_support_url" translatable="false">https://ko-fi.com/mowtiie</string>
     <string name="settings_license_name">GNU General Public License v3.0</string>
     <string name="watched_folders_title">Watched folders</string>
     <string name="watched_folders_add">Add folder</string>

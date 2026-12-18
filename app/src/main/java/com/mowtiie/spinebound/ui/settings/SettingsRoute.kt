@@ -34,6 +34,7 @@ fun SettingsRoute(
     val uriHandler = LocalUriHandler.current
     val sourceUrl = stringResource(R.string.settings_source_url)
     val authorUrl = stringResource(R.string.settings_author_url)
+    val supportUrl = stringResource(R.string.settings_support_url)
     val context = LocalContext.current
     val greeting = stringResource(R.string.settings_easter_egg)
     var versionTaps by remember { mutableIntStateOf(0) }
@@ -91,6 +92,7 @@ fun SettingsRoute(
             // No app able to open a link is not worth a crash.
             onAuthorClick = { runCatching { uriHandler.openUri(authorUrl) } },
             onSourceClick = { runCatching { uriHandler.openUri(sourceUrl) } },
+            onSupportClick = { runCatching { uriHandler.openUri(supportUrl) } },
             onLicenseClick = onLicenseClick
         ),
         version = BuildConfig.VERSION_NAME,

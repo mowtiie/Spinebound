@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AppBarRow
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -94,6 +94,11 @@ import kotlinx.coroutines.launch
 
 // Movement smaller than this, in pixels, is not taken as scrolling.
 private const val SCROLL_SLOP = 1f
+
+// What the selection bar shows before the rest goes into its menu: Favorite and Remove, with the menu itself
+// as the last, and Details before them while one book is selected.
+private const val BAR_ITEMS = 3
+private const val DETAILS_BAR_ITEMS = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -445,9 +450,15 @@ private fun SelectionTopBar(
     onStatusClick: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior
 ) {
-    var isMenuOpen by remember { mutableStateOf(false) }
     // The number alone says little when read out.
     val description = pluralStringResource(R.plurals.library_selection_count, count, count)
+    val favoriteLabel = stringResource(if (isFavorite) R.string.library_unfavorite else R.string.library_favorite)
+    val removeLabel = stringResource(R.string.library_remove)
+    val detailsLabel = stringResource(R.string.library_book_details)
+    val statusLabel = stringResource(R.string.library_set_status)
+    val rateLabel = stringResource(R.string.library_rate)
+    val selectAllLabel =
+        stringResource(if (isAllSelected) R.string.library_deselect_all else R.string.library_select_all)
     TopAppBar(
         scrollBehavior = scrollBehavior,
         title = { AppBarTitle(count.toString(), Modifier.semantics { contentDescription = description }) },
@@ -459,57 +470,51 @@ private fun SelectionTopBar(
             )
         },
         actions = {
-            TooltipIconButton(
-                icon = if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
-                label = stringResource(if (isFavorite) R.string.library_unfavorite else R.string.library_favorite),
-                onClick = actions.onFavoriteSelectedToggled
-            )
-            TooltipIconButton(
-                R.drawable.ic_delete,
-                stringResource(R.string.library_remove),
-                onClick = actions.onRemoveSelected
-            )
-            Box {
-                TooltipIconButton(
-                    R.drawable.ic_more_vert,
-                    stringResource(R.string.library_more),
-                    onClick = { isMenuOpen = true }
-                )
-                DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                    // Tapping a book reads it, so its details are asked for here.
-                    if (count == 1) {
-                        MoreItem(R.string.library_book_details, R.drawable.ic_info) {
-                            isMenuOpen = false
-                            actions.onSelectedDetailsClick()
-                        }
-                    }
-                    MoreItem(R.string.library_set_status, R.drawable.ic_checklist) {
-                        isMenuOpen = false
-                        onStatusClick()
-                    }
-                    MoreItem(R.string.library_rate, R.drawable.ic_star) {
-                        isMenuOpen = false
-                        onRateClick()
-                    }
-                    MoreItem(
-                        label = if (isAllSelected) R.string.library_deselect_all else R.string.library_select_all,
-                        icon = R.drawable.ic_select_all
-                    ) {
-                        isMenuOpen = false
-                        if (isAllSelected) actions.onSelectionCleared() else actions.onSelectAll()
-                    }
+            // Icons while there is room, and the rest in the menu, the last first. Three show with the menu, or
+            // four with Details, so Reading status, Rate and Select all stay in the menu unless there is room.
+            AppBarRow(maxItemCount = if (count == 1) DETAILS_BAR_ITEMS else BAR_ITEMS) {
+                // Tapping a book reads it, so its details are asked for here.
+                if (count == 1) {
+                    clickableItem(
+                        onClick = actions.onSelectedDetailsClick,
+                        icon = { Icon(painterResource(R.drawable.ic_info), contentDescription = detailsLabel) },
+                        label = detailsLabel
+                    )
                 }
+                clickableItem(
+                    onClick = actions.onFavoriteSelectedToggled,
+                    icon = {
+                        Icon(
+                            painter = painterResource(
+                                if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite
+                            ),
+                            contentDescription = favoriteLabel
+                        )
+                    },
+                    label = favoriteLabel
+                )
+                clickableItem(
+                    onClick = actions.onRemoveSelected,
+                    icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = removeLabel) },
+                    label = removeLabel
+                )
+                clickableItem(
+                    onClick = onStatusClick,
+                    icon = { Icon(painterResource(R.drawable.ic_checklist), contentDescription = statusLabel) },
+                    label = statusLabel
+                )
+                clickableItem(
+                    onClick = onRateClick,
+                    icon = { Icon(painterResource(R.drawable.ic_star), contentDescription = rateLabel) },
+                    label = rateLabel
+                )
+                clickableItem(
+                    onClick = { if (isAllSelected) actions.onSelectionCleared() else actions.onSelectAll() },
+                    icon = { Icon(painterResource(R.drawable.ic_select_all), contentDescription = selectAllLabel) },
+                    label = selectAllLabel
+                )
             }
         }
-    )
-}
-
-@Composable
-private fun MoreItem(@StringRes label: Int, @DrawableRes icon: Int, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(stringResource(label)) },
-        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
-        onClick = onClick
     )
 }
 

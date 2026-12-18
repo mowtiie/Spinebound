@@ -167,7 +167,7 @@
     <string name="library_status_field">Status</string>
     <string name="library_status_auto">Auto</string>
     <string name="library_status_apply">Apply</string>
-    <string name="library_rate">Rate</string>
+    <string name="library_rate">Rating</string>
     <string name="library_select_all">Select all</string>
     <string name="library_deselect_all">Deselect all</string>
     <plurals name="library_rating_title">

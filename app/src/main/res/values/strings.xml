@@ -414,7 +414,6 @@
     <string name="settings_backup_done">Library backed up</string>
     <string name="settings_backup_run_failed">Backup failed</string>
     <string name="library_group_by">Group by</string>
-    <string name="library_group_none">None</string>
     <string name="library_group_author">Author</string>
     <string name="library_group_publisher">Publisher</string>
     <string name="library_group_series">Series</string>

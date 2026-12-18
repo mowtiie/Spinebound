@@ -25,6 +25,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,7 +137,10 @@ private fun FilterSheetContent(
                 OptionChip(stringResource(status.label()), status in filters) { onFilterToggle(status) }
             }
         }
+        // The grouping is a block of its own, so its chips are not taken for more filters.
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
         GroupBy(groupLevel, groupValues, onGroupFieldSelect, onGroupValueSelect)
+        HorizontalDivider(Modifier.padding(top = 8.dp))
         SectionTitle(R.string.library_sort_by, Modifier.padding(top = 8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BookSort.entries.forEach { option ->
@@ -147,7 +152,9 @@ private fun FilterSheetContent(
     }
 }
 
-// The field the shelf is grouped by, and what to do with it: a section for each value, or only the books of one.
+// The field the shelf is grouped by, as chips; tapping the chosen one takes the grouping away. Once there is one,
+// what to do with it: a section for each value, or only the books of one.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GroupBy(
     level: GroupLevel?,
@@ -155,48 +162,27 @@ private fun GroupBy(
     onFieldSelect: (GroupField?) -> Unit,
     onValueSelect: (String?) -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-        FieldDropdown(level?.field, onFieldSelect, Modifier.weight(1f))
-        if (level != null) {
-            ValueDropdown(level.field, level.value, values[level.field].orEmpty(), onValueSelect, Modifier.weight(1f))
-        } else {
-            Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FieldDropdown(field: GroupField?, onSelect: (GroupField?) -> Unit, modifier: Modifier = Modifier) {
-    var isExpanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = isExpanded, onExpandedChange = { isExpanded = it }, modifier = modifier) {
-        OutlinedTextField(
-            value = stringResource(field?.label() ?: R.string.library_group_by),
-            onValueChange = {},
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            readOnly = true,
-            singleLine = true,
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isExpanded) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.library_group_by),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        ExposedDropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.library_group_none)) },
-                onClick = {
-                    onSelect(null)
-                    isExpanded = false
-                },
-                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
-            )
-            GroupField.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(option.label())) },
-                    onClick = {
-                        onSelect(option)
-                        isExpanded = false
-                    },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
-                )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GroupField.entries.forEach { field ->
+                val isSelected = level?.field == field
+                OptionChip(stringResource(field.label()), isSelected) { onFieldSelect(if (isSelected) null else field) }
             }
+        }
+        if (level != null) {
+            ValueDropdown(
+                level.field,
+                level.value,
+                values[level.field].orEmpty(),
+                onValueSelect,
+                Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -217,9 +203,11 @@ private fun ValueDropdown(
         OutlinedTextField(
             value = value ?: allLabel,
             onValueChange = {},
+            label = { Text(stringResource(field.label())) },
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
             readOnly = true,
-            singleLine = true,
+            // A long name wraps rather than being cut off.
+            maxLines = 2,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isExpanded) }
         )
         ExposedDropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
@@ -233,7 +221,7 @@ private fun ValueDropdown(
             )
             values.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = { Text(option, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     onClick = {
                         onSelect(option)
                         isExpanded = false

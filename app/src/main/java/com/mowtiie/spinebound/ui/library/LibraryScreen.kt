@@ -95,10 +95,10 @@ import kotlinx.coroutines.launch
 // Movement smaller than this, in pixels, is not taken as scrolling.
 private const val SCROLL_SLOP = 1f
 
-// What the selection bar shows before the rest goes into its menu: Favorite and Remove, with the menu itself
-// as the last, and Details before them while one book is selected.
-private const val BAR_ITEMS = 3
-private const val DETAILS_BAR_ITEMS = 4
+// What the selection bar shows before the rest goes into its menu: Favorite, with the menu itself as the last, and
+// Details before it while one book is selected.
+private const val BAR_ITEMS = 2
+private const val DETAILS_BAR_ITEMS = 3
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -470,8 +470,8 @@ private fun SelectionTopBar(
             )
         },
         actions = {
-            // Icons while there is room, and the rest in the menu, the last first. Three show with the menu, or
-            // four with Details, so Reading status, Rate and Select all stay in the menu unless there is room.
+            // Favorite, and Details for one book, show as icons; the rest is in the menu, in this order, with Remove
+            // last since it is the one to be careful with. The count includes the menu's own button.
             AppBarRow(maxItemCount = if (count == 1) DETAILS_BAR_ITEMS else BAR_ITEMS) {
                 // Tapping a book reads it, so its details are asked for here.
                 if (count == 1) {
@@ -494,11 +494,6 @@ private fun SelectionTopBar(
                     label = favoriteLabel
                 )
                 clickableItem(
-                    onClick = actions.onRemoveSelected,
-                    icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = removeLabel) },
-                    label = removeLabel
-                )
-                clickableItem(
                     onClick = onStatusClick,
                     icon = { Icon(painterResource(R.drawable.ic_checklist), contentDescription = statusLabel) },
                     label = statusLabel
@@ -512,6 +507,11 @@ private fun SelectionTopBar(
                     onClick = { if (isAllSelected) actions.onSelectionCleared() else actions.onSelectAll() },
                     icon = { Icon(painterResource(R.drawable.ic_select_all), contentDescription = selectAllLabel) },
                     label = selectAllLabel
+                )
+                clickableItem(
+                    onClick = actions.onRemoveSelected,
+                    icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = removeLabel) },
+                    label = removeLabel
                 )
             }
         }

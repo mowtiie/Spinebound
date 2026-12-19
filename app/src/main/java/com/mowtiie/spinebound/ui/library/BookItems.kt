@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -61,6 +60,7 @@ import kotlin.math.roundToInt
 private val BOTTOM_CLEARANCE = 96.dp
 private val COVERS_MIN_WIDTH = 120.dp
 private const val COVERS_COMPACT_COLUMNS = 3
+private const val CONTINUE_READING_KEY = "continue-reading"
 
 @Composable
 internal fun BookGrid(
@@ -73,6 +73,7 @@ internal fun BookGrid(
     // Only covers, closer together: what the cover shows is all that is said about a book.
     isCoversOnly: Boolean = false,
     isAtLeastMedium: Boolean = false,
+    continueReading: List<Book> = emptyList(),
     state: LazyGridState = rememberLazyGridState()
 ) {
     val selectLabel = stringResource(R.string.library_select_book)
@@ -96,6 +97,11 @@ internal fun BookGrid(
         horizontalArrangement = Arrangement.spacedBy(if (isCoversOnly) 8.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(if (isCoversOnly) 8.dp else 16.dp)
     ) {
+        if (continueReading.isNotEmpty()) {
+            item(key = CONTINUE_READING_KEY, span = { GridItemSpan(maxLineSpan) }, contentType = CONTINUE_READING_KEY) {
+                ContinueReading(continueReading, onClick)
+            }
+        }
         items(
             entries,
             key = { it.key },
@@ -250,6 +256,7 @@ internal fun BookList(
     modifier: Modifier = Modifier,
     // A larger cover, and a line each for how far it is read and when it was last read.
     isDetailed: Boolean = false,
+    continueReading: List<Book> = emptyList(),
     state: LazyListState = rememberLazyListState()
 ) {
     LazyColumn(
@@ -263,6 +270,11 @@ internal fun BookList(
         ),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
     ) {
+        if (continueReading.isNotEmpty()) {
+            item(key = CONTINUE_READING_KEY, contentType = CONTINUE_READING_KEY) {
+                ContinueReading(continueReading, onClick)
+            }
+        }
         for (entry in entries) {
             when (entry) {
                 // Stays at the top while its books go by.

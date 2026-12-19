@@ -26,18 +26,28 @@ import java.io.File
 fun BookCover(title: String, coverPath: String?, modifier: Modifier = Modifier) =
     CoverFrame(title, coverPath?.let(::File), modifier)
 
+// Fills whatever room it is given, cropped, for a frame that sets the shape itself, as a carousel item does.
+@Composable
+fun BookCoverFill(title: String, coverPath: String?, modifier: Modifier = Modifier) =
+    CoverFrame(title, coverPath?.let(::File), modifier, hasCoverShape = false)
+
 // A cover from a picture the reader has just chosen, which is a content URI and not yet a file of the library's.
 @Composable
 fun BookCoverPicture(title: String, picture: String?, modifier: Modifier = Modifier) =
     CoverFrame(title, picture, modifier)
 
 @Composable
-private fun CoverFrame(title: String, model: Any?, modifier: Modifier) {
+private fun CoverFrame(title: String, model: Any?, modifier: Modifier, hasCoverShape: Boolean = true) {
     Box(
         modifier = modifier
-            .aspectRatio(2f / 3f)
-            // 12dp rather than the carousel's 28dp, so covers look like books.
-            .clip(RoundedCornerShape(12.dp))
+            .then(
+                if (hasCoverShape) {
+                    // 12dp rather than the carousel's 28dp, so covers look like books.
+                    Modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))
+                } else {
+                    Modifier
+                }
+            )
             .background(MaterialTheme.colorScheme.secondaryContainer)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center

@@ -79,6 +79,9 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
     override suspend fun setContrastLevel(contrastLevel: ContrastLevel) =
         emit(current.copy(contrastLevel = contrastLevel))
 
+    override suspend fun setContinueReadingCarousel(enabled: Boolean) =
+        emit(current.copy(continueReadingCarousel = enabled))
+
     override suspend fun setKeepScreenOn(enabled: Boolean) = emit(current.copy(keepScreenOn = enabled))
 
     override suspend fun setVolumeKeysTurnPages(enabled: Boolean) = emit(current.copy(volumeKeysTurnPages = enabled))

@@ -30,6 +30,7 @@ data class AppSettingsBackup(
     val historySortDirection: String? = null,
     val libraryLayout: String? = null,
     val libraryFilters: List<String>? = null,
+    val continueReadingCarousel: Boolean? = null,
     val keepScreenOn: Boolean? = null,
     val volumeKeysTurnPages: Boolean? = null,
     val tapZonesEnabled: Boolean? = null,

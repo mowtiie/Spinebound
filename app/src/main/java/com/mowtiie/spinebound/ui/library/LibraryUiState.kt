@@ -35,7 +35,11 @@ data class LibraryUiState(
     val removedIds: Set<Long> = emptySet(),
     // Just reset to not started, and still undoable.
     val resetStates: List<ReadingSnapshot> = emptyList(),
-    val importState: ImportState = ImportState()
+    val importState: ImportState = ImportState(),
+    val isRefreshing: Boolean = false,
+    val isUpToDate: Boolean = false,
+    // The books being read, latest first; empty unless the shelf is whole and the reader has asked for them.
+    val continueReading: List<Book> = emptyList()
 ) {
     val isEmpty: Boolean get() = !isLoading && isLibraryEmpty
 

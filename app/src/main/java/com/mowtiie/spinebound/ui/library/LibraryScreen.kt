@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.mowtiie.spinebound.ui.library
 
 import android.content.res.Configuration
@@ -41,6 +43,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -176,13 +181,32 @@ fun LibraryScreen(
             }
         }
     }
+    // Pulling the list down to refresh moves the bar's offset though nothing is scrolled under it.
+    LaunchedEffect(scrolled) {
+        snapshotFlow { !scrolled.canScrollBackward && scrollBehavior.state.contentOffset != 0f }.collect { isStranded ->
+            if (isStranded) scrollBehavior.state.contentOffset = 0f
+        }
+    }
 
     LaunchedEffect(searchText) {
         snapshotFlow { searchText.text.toString() }.collect(actions.onQueryChanged)
     }
+    // A row added above the books leaves a list that was at its top on the first book, which hides the row.
+    val hasContinueReading = uiState.continueReading.isNotEmpty()
+    LaunchedEffect(hasContinueReading) {
+        if (!hasContinueReading) return@LaunchedEffect
+        if (isGrid) {
+            if (gridState.firstVisibleItemIndex <= 1 && gridState.firstVisibleItemScrollOffset == 0) {
+                gridState.scrollToItem(0)
+            }
+        } else if (listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset == 0) {
+            listState.scrollToItem(0)
+        }
+    }
     UndoRemovalSnackbar(uiState.removedIds, snackbarHostState, actions)
     UndoResetSnackbar(uiState.resetStates, snackbarHostState, actions)
     ImportSummarySnackbar(uiState.importState.summary, snackbarHostState, actions.onImportSummaryShown)
+    UpToDateSnackbar(uiState.isUpToDate, snackbarHostState, actions.onUpToDateShown)
     BackHandler(enabled = uiState.isSelecting, onBack = actions.onSelectionCleared)
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -335,7 +359,20 @@ private fun LibraryContent(
     gridState: LazyGridState,
     listState: LazyListState
 ) {
-    Column(Modifier.fillMaxSize()) {
+    val pullState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = actions.onRefresh,
+        modifier = Modifier.fillMaxSize(),
+        state = pullState,
+        indicator = {
+            PullToRefreshDefaults.LoadingIndicator(
+                state = pullState,
+                isRefreshing = uiState.isRefreshing,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        }
+    ) {
         if (uiState.isEmpty) {
             EmptyState(
                 illustration = R.drawable.ic_empty_shelf,
@@ -354,7 +391,7 @@ private fun LibraryContent(
                         }
                     }
                 )
-                return@Column
+                return@PullToRefreshBox
             }
             val onClick: (Long) -> Unit = { id ->
                 if (uiState.isSelecting) actions.onSelectionToggled(id) else actions.onBookClick(id)
@@ -368,6 +405,7 @@ private fun LibraryContent(
                     onLongClick = actions.onSelectionToggled,
                     isCoversOnly = uiState.layout == LibraryLayout.COVERS,
                     isAtLeastMedium = isAtLeastMedium,
+                    continueReading = uiState.continueReading,
                     state = gridState
                 )
 
@@ -378,6 +416,7 @@ private fun LibraryContent(
                     onClick = onClick,
                     onLongClick = actions.onSelectionToggled,
                     isDetailed = uiState.layout == LibraryLayout.DETAILS,
+                    continueReading = uiState.continueReading,
                     state = listState
                 )
             }
@@ -638,6 +677,17 @@ private fun UndoRemovalSnackbar(removedIds: Set<Long>, hostState: SnackbarHostSt
             SnackbarResult.ActionPerformed -> currentActions.onUndoRemove(removedIds)
             SnackbarResult.Dismissed -> currentActions.onUndoExpired(removedIds)
         }
+    }
+}
+
+@Composable
+private fun UpToDateSnackbar(isUpToDate: Boolean, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val message = stringResource(R.string.library_refresh_up_to_date)
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(isUpToDate) {
+        if (!isUpToDate) return@LaunchedEffect
+        hostState.showSnackbar(message)
+        currentOnShown()
     }
 }
 

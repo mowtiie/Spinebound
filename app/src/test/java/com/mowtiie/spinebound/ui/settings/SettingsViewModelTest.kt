@@ -72,6 +72,7 @@ class SettingsViewModelTest {
         viewModel.onTapZonesChanged(false)
         viewModel.onVolumeKeysChanged(true)
         viewModel.onKeepScreenOnChanged(false)
+        viewModel.onContinueReadingCarouselChanged(true)
         viewModel.onMissingBooksSelected(MissingBooksBehavior.REMOVE)
         viewModel.onReaderThemeSelected(ReaderTheme.SEPIA)
         viewModel.onFontSelected(ReaderFont.SERIF)
@@ -86,6 +87,7 @@ class SettingsViewModelTest {
                 tapZonesEnabled = false,
                 volumeKeysTurnPages = true,
                 keepScreenOn = false,
+                continueReadingCarousel = true,
                 missingBooksBehavior = MissingBooksBehavior.REMOVE
             ),
             state.app

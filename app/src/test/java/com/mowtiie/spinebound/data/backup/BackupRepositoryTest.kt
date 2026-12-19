@@ -504,4 +504,23 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(HistorySort.LAST_READ, appPreferences.settings.first().historySort)
         assertEquals(SortDirection.DESCENDING, appPreferences.settings.first().historySortDirection)
     }
+
+    @Test
+    fun `the continue reading shelf setting comes back, and a file from before it leaves it as it is`() = runTest {
+        appPreferences.emit(AppSettings(continueReadingCarousel = true))
+        repository.export("file:backup")
+        appPreferences.emit(AppSettings())
+
+        repository.import("file:backup")
+
+        assertTrue(appPreferences.settings.first().continueReadingCarousel)
+
+        files.written["file:old"] = files.written.getValue("file:backup")
+            .replace(Regex("\\s*\"continueReadingCarousel\": (true|false),"), "")
+        appPreferences.emit(AppSettings(continueReadingCarousel = true))
+
+        repository.import("file:old")
+
+        assertTrue(appPreferences.settings.first().continueReadingCarousel)
+    }
 }

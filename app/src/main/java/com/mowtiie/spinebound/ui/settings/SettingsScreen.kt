@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.mowtiie.spinebound.ui.settings
 
 import android.content.res.Configuration
@@ -11,14 +13,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -94,7 +93,7 @@ fun SettingsScreen(
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val margin: Dp = if (isAtLeastMedium) 24.dp else 16.dp
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     var choice by rememberSaveable { mutableStateOf(Choice.NONE) }
     ScanResultSnackbar(uiState, snackbarHostState, actions.onScanResultShown)
@@ -104,7 +103,7 @@ fun SettingsScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = { AppBarTitle(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     actions.onMenuClick?.let {
@@ -292,6 +291,12 @@ private fun libraryRows(uiState: SettingsUiState, actions: SettingsActions, open
         else -> stringResource(R.string.settings_rescan_summary)
     }
     return listOf(
+        SettingRow.Toggle(
+            stringResource(R.string.settings_continue_reading),
+            uiState.app.continueReadingCarousel,
+            actions.onContinueReadingCarouselChanged,
+            summary = stringResource(R.string.settings_continue_reading_summary)
+        ),
         SettingRow.Entry(
             stringResource(R.string.watched_folders_title),
             stringResource(R.string.settings_watched_folders_summary),

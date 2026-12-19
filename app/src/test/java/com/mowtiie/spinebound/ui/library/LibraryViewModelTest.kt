@@ -8,6 +8,7 @@ import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportState
+import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
@@ -46,6 +47,101 @@ class LibraryViewModelTest {
         preferences.emit(AppSettings())
         books.emit(listOf(dracula, emma))
         return viewModel
+    }
+
+    private fun readingBook(id: Long, openedAt: Long, isFinished: Boolean = false, isMissing: Boolean = false) =
+        testBook(id = id, title = "Book $id", lastOpenedAt = openedAt, isFinished = isFinished)
+            .copy(isMissing = isMissing)
+
+    @Test
+    fun `the continue reading shelf is empty until it is switched on`() = runTest {
+        val viewModel = loadedViewModel()
+        books.emit(listOf(readingBook(1, 10)))
+
+        assertTrue(viewModel.uiState.value.continueReading.isEmpty())
+
+        preferences.emit(AppSettings(continueReadingCarousel = true))
+
+        assertEquals(listOf(1L), viewModel.uiState.value.continueReading.map { it.id })
+    }
+
+    @Test
+    fun `the continue reading shelf has the books being read, latest first, up to the limit`() = runTest {
+        val viewModel = loadedViewModel()
+        preferences.emit(AppSettings(continueReadingCarousel = true))
+        val reading = (1L..(CONTINUE_READING_LIMIT + 2)).map { readingBook(it, openedAt = it * 10) }
+        books.emit(
+            reading + listOf(
+                readingBook(100, 1000, isFinished = true),
+                readingBook(101, 1001, isMissing = true),
+                testBook(id = 102, title = "Unopened")
+            )
+        )
+
+        val shelf = viewModel.uiState.value.continueReading
+
+        assertEquals(CONTINUE_READING_LIMIT, shelf.size)
+        assertEquals(((CONTINUE_READING_LIMIT + 2L) downTo 3L).toList(), shelf.map { it.id })
+        assertTrue(shelf.none { it.id >= 100 })
+    }
+
+    @Test
+    fun `the continue reading shelf steps aside for a filter, grouping, a search or a selection`() = runTest {
+        val viewModel = loadedViewModel()
+        preferences.emit(AppSettings(continueReadingCarousel = true))
+        books.emit(listOf(readingBook(1, 10), readingBook(2, 20)))
+        assertEquals(2, viewModel.uiState.value.continueReading.size)
+
+        preferences.emit(AppSettings(continueReadingCarousel = true, libraryFavoritesOnly = true))
+        assertTrue(viewModel.uiState.value.continueReading.isEmpty())
+
+        preferences.emit(AppSettings(continueReadingCarousel = true, libraryFilters = setOf(BookStatus.READING)))
+        assertTrue(viewModel.uiState.value.continueReading.isEmpty())
+
+        preferences.emit(AppSettings(continueReadingCarousel = true, libraryGroup = GroupLevel(GroupField.AUTHOR)))
+        assertTrue(viewModel.uiState.value.continueReading.isEmpty())
+
+        preferences.emit(AppSettings(continueReadingCarousel = true))
+        viewModel.onQueryChanged("book")
+        assertTrue(viewModel.uiState.value.continueReading.isEmpty())
+
+        viewModel.onQueryChanged("")
+        assertEquals(2, viewModel.uiState.value.continueReading.size)
+
+        viewModel.onSelectionToggled(1)
+        assertTrue(viewModel.uiState.value.continueReading.isEmpty())
+    }
+
+    @Test
+    fun `pulling down scans the folders and says when nothing was found`() = runTest {
+        val viewModel = loadedViewModel()
+
+        viewModel.onRefresh()
+
+        assertTrue(viewModel.uiState.value.isRefreshing)
+        assertFalse(viewModel.uiState.value.isUpToDate)
+
+        imports.scan.complete(Unit)
+
+        assertFalse(viewModel.uiState.value.isRefreshing)
+        assertTrue(viewModel.uiState.value.isUpToDate)
+
+        viewModel.onUpToDateShown()
+
+        assertFalse(viewModel.uiState.value.isUpToDate)
+    }
+
+    @Test
+    fun `a scan that found books leaves them to the import summary`() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.onRefresh()
+
+        imports.state.value = ImportState(summary = ImportSummary(added = 2))
+        imports.scan.complete(Unit)
+
+        assertFalse(viewModel.uiState.value.isRefreshing)
+        assertFalse(viewModel.uiState.value.isUpToDate)
+        assertEquals(2, viewModel.uiState.value.importState.summary?.added)
     }
 
     @Test

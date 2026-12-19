@@ -52,6 +52,8 @@ interface AppPreferencesRepository {
 
     suspend fun setLibraryGroup(level: GroupLevel?)
 
+    suspend fun setContinueReadingCarousel(enabled: Boolean)
+
     suspend fun setKeepScreenOn(enabled: Boolean)
 
     suspend fun setVolumeKeysTurnPages(enabled: Boolean)
@@ -122,6 +124,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         }
     }
 
+    override suspend fun setContinueReadingCarousel(enabled: Boolean) = set(CONTINUE_READING_CAROUSEL, enabled)
+
     override suspend fun setKeepScreenOn(enabled: Boolean) = set(KEEP_SCREEN_ON, enabled)
 
     override suspend fun setVolumeKeysTurnPages(enabled: Boolean) = set(VOLUME_KEYS_TURN_PAGES, enabled)
@@ -155,6 +159,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
                 .toSet(),
             libraryFavoritesOnly = this[LIBRARY_FAVORITES_ONLY] ?: defaults.libraryFavoritesOnly,
             libraryGroup = groupLevel(),
+            continueReadingCarousel = this[CONTINUE_READING_CAROUSEL] ?: defaults.continueReadingCarousel,
             keepScreenOn = this[KEEP_SCREEN_ON] ?: defaults.keepScreenOn,
             volumeKeysTurnPages = this[VOLUME_KEYS_TURN_PAGES] ?: defaults.volumeKeysTurnPages,
             tapZonesEnabled = this[TAP_ZONES_ENABLED] ?: defaults.tapZonesEnabled,
@@ -181,6 +186,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_LIBRARY_FAVORITES_ONLY = "library_favorites_only"
         const val KEY_LIBRARY_GROUP_FIELD = "library_group_field"
         const val KEY_LIBRARY_GROUP_VALUE = "library_group_value"
+        const val KEY_CONTINUE_READING_CAROUSEL = "continue_reading_carousel"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_VOLUME_KEYS_TURN_PAGES = "volume_keys_turn_pages"
         const val KEY_TAP_ZONES_ENABLED = "tap_zones_enabled"
@@ -198,6 +204,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         private val LIBRARY_FAVORITES_ONLY = booleanPreferencesKey(KEY_LIBRARY_FAVORITES_ONLY)
         private val GROUP_FIELD = stringPreferencesKey(KEY_LIBRARY_GROUP_FIELD)
         private val GROUP_VALUE = stringPreferencesKey(KEY_LIBRARY_GROUP_VALUE)
+        private val CONTINUE_READING_CAROUSEL = booleanPreferencesKey(KEY_CONTINUE_READING_CAROUSEL)
         private val KEEP_SCREEN_ON = booleanPreferencesKey(KEY_KEEP_SCREEN_ON)
         private val VOLUME_KEYS_TURN_PAGES = booleanPreferencesKey(KEY_VOLUME_KEYS_TURN_PAGES)
         private val TAP_ZONES_ENABLED = booleanPreferencesKey(KEY_TAP_ZONES_ENABLED)

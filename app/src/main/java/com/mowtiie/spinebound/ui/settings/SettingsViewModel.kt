@@ -87,6 +87,8 @@ class SettingsViewModel @Inject constructor(
 
     fun onKeepScreenOnChanged(enabled: Boolean) = app { setKeepScreenOn(enabled) }
 
+    fun onContinueReadingCarouselChanged(enabled: Boolean) = app { setContinueReadingCarousel(enabled) }
+
     fun onMissingBooksSelected(behavior: MissingBooksBehavior) = app { setMissingBooksBehavior(behavior) }
 
     fun onRescanClick() {

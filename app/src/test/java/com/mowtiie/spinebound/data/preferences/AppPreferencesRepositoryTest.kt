@@ -35,6 +35,7 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
         repository.setContrastLevel(ContrastLevel.HIGH)
         repository.setLibrarySort(BookSort.AUTHOR)
         repository.setLibraryLayout(LibraryLayout.LIST)
+        repository.setContinueReadingCarousel(true)
         repository.setKeepScreenOn(false)
         repository.setVolumeKeysTurnPages(true)
         repository.setTapZonesEnabled(false)
@@ -47,6 +48,7 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
                 contrastLevel = ContrastLevel.HIGH,
                 librarySort = BookSort.AUTHOR,
                 libraryLayout = LibraryLayout.LIST,
+                continueReadingCarousel = true,
                 keepScreenOn = false,
                 volumeKeysTurnPages = true,
                 tapZonesEnabled = false,

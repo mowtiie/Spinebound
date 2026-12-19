@@ -63,7 +63,9 @@ fun LibraryRoute(
             onUndoReset = viewModel::onUndoReset,
             onUndoResetExpired = viewModel::onUndoResetExpired,
             onFavoritesFilterToggled = viewModel::onFavoritesFilterToggled,
-            onImportSummaryShown = viewModel::onImportSummaryShown
+            onImportSummaryShown = viewModel::onImportSummaryShown,
+            onRefresh = viewModel::onRefresh,
+            onUpToDateShown = viewModel::onUpToDateShown
         ),
         modifier = modifier,
         onMenuClick = onMenuClick,

@@ -66,3 +66,9 @@ fun List<Book>.favoritesIf(favoritesOnly: Boolean): List<Book> = if (favoritesOn
 // Several statuses widen the choice; none leaves every book.
 fun List<Book>.withStatus(statuses: Set<BookStatus>): List<Book> =
     if (statuses.isEmpty()) this else filter { it.status in statuses }
+
+const val CONTINUE_READING_LIMIT = 8
+
+// The ones the Reading filter would show, the latest first: what a reader is likely to want to carry on with.
+fun List<Book>.continueReading(): List<Book> =
+    filter { it.status == BookStatus.READING }.sortedByDescending { it.lastOpenedAt }.take(CONTINUE_READING_LIMIT)

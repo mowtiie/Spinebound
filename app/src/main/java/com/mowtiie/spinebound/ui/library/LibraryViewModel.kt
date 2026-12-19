@@ -39,7 +39,10 @@ class LibraryViewModel @Inject constructor(
         val query: String = "",
         val selectedIds: Set<Long> = emptySet(),
         val removedIds: Set<Long> = emptySet(),
-        val resetStates: List<ReadingSnapshot> = emptyList()
+        val resetStates: List<ReadingSnapshot> = emptyList(),
+        val isRefreshing: Boolean = false,
+        // A refresh that found nothing, to be said once.
+        val isUpToDate: Boolean = false
     )
 
     private val interaction = MutableStateFlow(Interaction())
@@ -63,6 +66,8 @@ class LibraryViewModel @Inject constructor(
         }
         val libraryFilters = settings.libraryFilters.intersect(availableFilters.toSet())
         val groupLevel = settings.libraryGroup
+        val isNarrowed = libraryFilters.isNotEmpty() || settings.libraryFavoritesOnly || groupLevel != null ||
+            interaction.query.isNotBlank()
         val shown = sorted.withStatus(libraryFilters).favoritesIf(settings.libraryFavoritesOnly)
             .pinnedBy(groupLevel)
         LibraryUiState(
@@ -88,7 +93,18 @@ class LibraryViewModel @Inject constructor(
             selectedIds = interaction.selectedIds.intersect(shown.map { it.id }.toSet()),
             removedIds = interaction.removedIds,
             resetStates = interaction.resetStates,
-            importState = importState
+            importState = importState,
+            isRefreshing = interaction.isRefreshing,
+            isUpToDate = interaction.isUpToDate,
+            // Only on the whole library: with a filter, grouping, search or selection it would show books the
+            // shelf below leaves out.
+            continueReading = if (
+                settings.continueReadingCarousel && !isNarrowed && interaction.selectedIds.isEmpty()
+            ) {
+                books.continueReading()
+            } else {
+                emptyList()
+            }
         )
     }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LibraryUiState())
 
@@ -215,6 +231,24 @@ class LibraryViewModel @Inject constructor(
     fun onFolderPicked(treeUri: String) = importRepository.addFolder(treeUri)
 
     fun onImportSummaryShown() = importRepository.consumeSummary()
+
+    // Looks in the watched folders again, for the reader who pulls the shelf down.
+    fun onRefresh() {
+        if (interaction.value.isRefreshing) return
+        interaction.update { it.copy(isRefreshing = true) }
+        // A summary left over from elsewhere is not what this scan found.
+        importRepository.consumeSummary()
+        viewModelScope.launch {
+            importRepository.scanNow()
+            val summary = importRepository.state.value.summary
+            val foundNothing = summary == null || summary.isEmpty
+            // What a scan found is announced with the other import results, so only silence is said here.
+            if (foundNothing) importRepository.consumeSummary()
+            interaction.update { it.copy(isRefreshing = false, isUpToDate = foundNothing) }
+        }
+    }
+
+    fun onUpToDateShown() = interaction.update { it.copy(isUpToDate = false) }
 
     private fun forgetRemoval(ids: Set<Long>) = interaction.update {
         if (it.removedIds == ids) it.copy(removedIds = emptySet()) else it

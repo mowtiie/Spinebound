@@ -21,6 +21,7 @@ data class SettingsActions(
     val onTapZonesChanged: (Boolean) -> Unit = {},
     val onVolumeKeysChanged: (Boolean) -> Unit = {},
     val onKeepScreenOnChanged: (Boolean) -> Unit = {},
+    val onContinueReadingCarouselChanged: (Boolean) -> Unit = {},
     val onWatchedFoldersClick: () -> Unit = {},
     val onRescanClick: () -> Unit = {},
     val onScanResultShown: () -> Unit = {},

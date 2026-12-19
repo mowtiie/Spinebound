@@ -35,5 +35,7 @@ data class LibraryActions(
     val onUndoReset: (List<ReadingSnapshot>) -> Unit = {},
     val onUndoResetExpired: (List<ReadingSnapshot>) -> Unit = {},
     val onFavoritesFilterToggled: () -> Unit = {},
-    val onImportSummaryShown: () -> Unit = {}
+    val onImportSummaryShown: () -> Unit = {},
+    val onRefresh: () -> Unit = {},
+    val onUpToDateShown: () -> Unit = {}
 )

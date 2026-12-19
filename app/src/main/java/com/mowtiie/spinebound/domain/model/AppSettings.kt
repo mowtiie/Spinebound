@@ -15,6 +15,8 @@ data class AppSettings(
     val libraryFavoritesOnly: Boolean = false,
     // Null shows the books ungrouped.
     val libraryGroup: GroupLevel? = null,
+    // The books being read, as a row above the library. Off until the reader asks for it.
+    val continueReadingCarousel: Boolean = false,
     val keepScreenOn: Boolean = true,
     val volumeKeysTurnPages: Boolean = false,
     val tapZonesEnabled: Boolean = true,

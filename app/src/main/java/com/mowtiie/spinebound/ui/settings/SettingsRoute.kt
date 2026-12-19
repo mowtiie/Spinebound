@@ -63,6 +63,7 @@ fun SettingsRoute(
             onTapZonesChanged = viewModel::onTapZonesChanged,
             onVolumeKeysChanged = viewModel::onVolumeKeysChanged,
             onKeepScreenOnChanged = viewModel::onKeepScreenOnChanged,
+            onContinueReadingCarouselChanged = viewModel::onContinueReadingCarouselChanged,
             onWatchedFoldersClick = onWatchedFoldersClick,
             onRescanClick = viewModel::onRescanClick,
             onScanResultShown = viewModel::onScanResultShown,

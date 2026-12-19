@@ -328,6 +328,7 @@ private fun AppSettings.toBackup() = AppSettingsBackup(
     historySortDirection = historySortDirection.name,
     libraryLayout = libraryLayout.name,
     libraryFilters = libraryFilters.map { it.name },
+    continueReadingCarousel = continueReadingCarousel,
     keepScreenOn = keepScreenOn,
     volumeKeysTurnPages = volumeKeysTurnPages,
     tapZonesEnabled = tapZonesEnabled,
@@ -364,6 +365,7 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
     enumOrNull<HistorySort>(historySort)?.let { preferences.setHistorySort(it) }
     enumOrNull<SortDirection>(historySortDirection)?.let { preferences.setHistorySortDirection(it) }
     enumOrNull<LibraryLayout>(libraryLayout)?.let { preferences.setLibraryLayout(it) }
+    continueReadingCarousel?.let { preferences.setContinueReadingCarousel(it) }
     keepScreenOn?.let { preferences.setKeepScreenOn(it) }
     volumeKeysTurnPages?.let { preferences.setVolumeKeysTurnPages(it) }
     tapZonesEnabled?.let { preferences.setTapZonesEnabled(it) }

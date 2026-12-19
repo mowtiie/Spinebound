@@ -23,7 +23,7 @@ Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expr
 * **Notebook:** bookmarks, highlights and the notes on them in one place, in tabs, with a search of their own.
 * **In-book search:** results by chapter, with the match marked on the page.
 * **Favorites and ratings:** mark favorites, give 1 to 5 stars and track what you've finished.
-* **History:** see what you read, day by day.
+* **History:** see what you read, day by day, with search and sorting.
 * **Backup:** export your library, places, bookmarks and settings to a file and import them again, by hand or with automatic backups to a folder you choose.
 * **Large screens and accessibility:** book details beside the library on tablets, and screen reader support while reading.
 * **Themes and privacy:** light and dark, three contrast levels and optional dynamic color. Crash reports are never sent automatically.
@@ -48,7 +48,7 @@ To build the app yourself, see [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Download
 
-The first release isn't out yet. When it is, you'll find the `.apk` on the [Releases](https://github.com/mowtiie/Spinebound/releases) page.
+Download the latest `.apk` from the [Releases](https://github.com/mowtiie/Spinebound/releases) page. Each release also has a `.asc` signature file, so you can check that the APK is the one the developer published.
 
 ## License
 

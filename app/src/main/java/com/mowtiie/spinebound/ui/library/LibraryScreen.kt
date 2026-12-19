@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -472,47 +473,51 @@ private fun SelectionTopBar(
         actions = {
             // Favorite, and Details for one book, show as icons; the rest is in the menu, in this order, with Remove
             // last since it is the one to be careful with. The count includes the menu's own button.
-            AppBarRow(maxItemCount = if (count == 1) DETAILS_BAR_ITEMS else BAR_ITEMS) {
-                // Tapping a book reads it, so its details are asked for here.
-                if (count == 1) {
+            // Keyed on the item count: Material's menu reads a stale count and crashes if Details appears or goes
+            // while it is open (Select all with one book chosen).
+            key(count == 1) {
+                AppBarRow(maxItemCount = if (count == 1) DETAILS_BAR_ITEMS else BAR_ITEMS) {
+                    // Tapping a book reads it, so its details are asked for here.
+                    if (count == 1) {
+                        clickableItem(
+                            onClick = actions.onSelectedDetailsClick,
+                            icon = { Icon(painterResource(R.drawable.ic_info), contentDescription = detailsLabel) },
+                            label = detailsLabel
+                        )
+                    }
                     clickableItem(
-                        onClick = actions.onSelectedDetailsClick,
-                        icon = { Icon(painterResource(R.drawable.ic_info), contentDescription = detailsLabel) },
-                        label = detailsLabel
+                        onClick = actions.onFavoriteSelectedToggled,
+                        icon = {
+                            Icon(
+                                painter = painterResource(
+                                    if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite
+                                ),
+                                contentDescription = favoriteLabel
+                            )
+                        },
+                        label = favoriteLabel
+                    )
+                    clickableItem(
+                        onClick = onStatusClick,
+                        icon = { Icon(painterResource(R.drawable.ic_checklist), contentDescription = statusLabel) },
+                        label = statusLabel
+                    )
+                    clickableItem(
+                        onClick = onRateClick,
+                        icon = { Icon(painterResource(R.drawable.ic_star), contentDescription = rateLabel) },
+                        label = rateLabel
+                    )
+                    clickableItem(
+                        onClick = { if (isAllSelected) actions.onSelectionCleared() else actions.onSelectAll() },
+                        icon = { Icon(painterResource(R.drawable.ic_select_all), contentDescription = selectAllLabel) },
+                        label = selectAllLabel
+                    )
+                    clickableItem(
+                        onClick = actions.onRemoveSelected,
+                        icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = removeLabel) },
+                        label = removeLabel
                     )
                 }
-                clickableItem(
-                    onClick = actions.onFavoriteSelectedToggled,
-                    icon = {
-                        Icon(
-                            painter = painterResource(
-                                if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite
-                            ),
-                            contentDescription = favoriteLabel
-                        )
-                    },
-                    label = favoriteLabel
-                )
-                clickableItem(
-                    onClick = onStatusClick,
-                    icon = { Icon(painterResource(R.drawable.ic_checklist), contentDescription = statusLabel) },
-                    label = statusLabel
-                )
-                clickableItem(
-                    onClick = onRateClick,
-                    icon = { Icon(painterResource(R.drawable.ic_star), contentDescription = rateLabel) },
-                    label = rateLabel
-                )
-                clickableItem(
-                    onClick = { if (isAllSelected) actions.onSelectionCleared() else actions.onSelectAll() },
-                    icon = { Icon(painterResource(R.drawable.ic_select_all), contentDescription = selectAllLabel) },
-                    label = selectAllLabel
-                )
-                clickableItem(
-                    onClick = actions.onRemoveSelected,
-                    icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = removeLabel) },
-                    label = removeLabel
-                )
             }
         }
     )

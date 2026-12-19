@@ -36,7 +36,6 @@ import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +45,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
@@ -123,7 +123,7 @@ fun BookDetailsScreen(
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val margin = if (isAtLeastMedium) 24.dp else 16.dp
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     var isConfirmingRemoval by rememberSaveable { mutableStateOf(false) }
     LocateResultSnackbar(uiState.locateResult, snackbarHostState, onLocateResultShown)
@@ -132,10 +132,8 @@ fun BookDetailsScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                // The book's own title, large until the page is scrolled; the author is its subtitle.
-                title = { AppBarTitle(uiState.book?.title ?: stringResource(R.string.details_title), maxLines = 2) },
-                subtitle = uiState.book?.author?.let { author -> { Text(author) } },
+            TopAppBar(
+                title = { AppBarTitle(stringResource(R.string.details_title)) },
                 navigationIcon = {
                     TooltipIconButton(
                         icon = if (isInPane) R.drawable.ic_close else R.drawable.ic_arrow_back,
@@ -297,10 +295,15 @@ private fun Modifier.viewable(book: Book, onClick: () -> Unit): Modifier {
 @Composable
 private fun Summary(book: Book, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // The title and the author are in the app bar.
+        Text(
+            text = book.title,
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.headlineSmall
+        )
         book.subtitle?.let {
             Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        book.author?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         val percent = (book.progression * 100).roundToInt()
         val chapter = book.locator?.title
         Text(

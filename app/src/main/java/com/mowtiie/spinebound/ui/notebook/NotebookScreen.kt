@@ -4,7 +4,6 @@ package com.mowtiie.spinebound.ui.notebook
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +43,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,8 +113,11 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
     val snackbarHostState = remember { SnackbarHostState() }
     UndoSnackbar(uiState.removed, snackbarHostState, actions)
     NotesSavedSnackbar(uiState.areNotesSaved, snackbarHostState, actions.onNotesNoticeShown)
-    // Derived, so that scrolling recomposes only when the tabs' color has to change.
-    val isScrolled by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.overlappedFraction > 0.01f } }
+    // The bar stays the color of the page: the tabs under it would otherwise be the only part to lift.
+    val barColors = TopAppBarDefaults.topAppBarColors(
+        containerColor = MaterialTheme.colorScheme.surface,
+        scrolledContainerColor = MaterialTheme.colorScheme.surface
+    )
     BackHandler(enabled = isBookPage, onBack = actions.onBackToBooks)
 
     Box(modifier) {
@@ -158,6 +159,7 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
                         title = { AppBarTitle(selected.title) },
                         navigationIcon = navigationIcon,
                         actions = barActions,
+                        colors = barColors,
                         scrollBehavior = scrollBehavior
                     )
                 } else {
@@ -178,6 +180,7 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
                         },
                         navigationIcon = navigationIcon,
                         actions = barActions,
+                        colors = barColors,
                         scrollBehavior = scrollBehavior
                     )
                 }
@@ -186,7 +189,7 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
         ) { innerPadding ->
             Column(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
                 if (!uiState.isLoading && uiState.hasBookmarks) {
-                    NotebookTabs(uiState.tab, isScrolled, actions.onTabSelected)
+                    NotebookTabs(uiState.tab, actions.onTabSelected)
                 }
                 Box(Modifier.weight(1f)) {
                     when {
@@ -221,13 +224,10 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
     }
 }
 
-// Under the app bar, and in its color once the list has scrolled under it. The tab chosen has the filled icon.
+// Under the app bar. The tab chosen has the filled icon.
 @Composable
-private fun NotebookTabs(selected: NotebookTab, isScrolled: Boolean, onSelect: (NotebookTab) -> Unit) {
-    val color by animateColorAsState(
-        if (isScrolled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
-    )
-    PrimaryTabRow(selectedTabIndex = selected.ordinal, containerColor = color) {
+private fun NotebookTabs(selected: NotebookTab, onSelect: (NotebookTab) -> Unit) {
+    PrimaryTabRow(selectedTabIndex = selected.ordinal, containerColor = MaterialTheme.colorScheme.surface) {
         NotebookTab.entries.forEach { tab ->
             val isSelected = tab == selected
             Tab(

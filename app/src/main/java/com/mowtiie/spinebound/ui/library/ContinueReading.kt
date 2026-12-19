@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,5 +77,7 @@ internal fun ContinueReading(books: List<Book>, onClick: (Long) -> Unit, modifie
                 )
             }
         }
+        // Sets the row apart from the shelf under it.
+        HorizontalDivider(Modifier.padding(top = 8.dp))
     }
 }

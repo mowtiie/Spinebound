@@ -12,18 +12,13 @@ import androidx.compose.ui.text.style.TextOverflow
 
 // Every top app bar title is serif.
 @Composable
-fun AppBarTitle(
-    text: String,
-    modifier: Modifier = Modifier,
-    style: TextStyle = LocalTextStyle.current,
-    maxLines: Int = 1
-) {
+fun AppBarTitle(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current) {
     Text(
         text = text,
         modifier = modifier.semantics { heading() },
         style = style,
         fontFamily = FontFamily.Serif,
-        maxLines = maxLines,
+        maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
 }

@@ -8,11 +8,10 @@
     <string name="cancel">Cancel</string>
 
     <string name="crash_title">Spinebound closed unexpectedly</string>
-    <string name="crash_message">A report of what went wrong is saved on this device. Error messages that appear to name a file are left out. Nothing is sent unless you copy or export it yourself.</string>
-    <string name="crash_copy">Copy to clipboard</string>
-    <string name="crash_export">Export to file</string>
-    <string name="crash_view">View report</string>
-    <string name="crash_hide">Hide report</string>
+    <string name="crash_screen_title">Crash report</string>
+    <string name="crash_message">The report stays on this device, with anything that looks like a file name left out. Nothing is sent unless you copy it or save it yourself.</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_export">Save to file</string>
     <string name="crash_dismiss">Dismiss</string>
     <string name="crash_clip_label">Spinebound crash report</string>
     <string name="crash_copied">Crash report copied</string>
@@ -195,7 +194,11 @@
         <item quantity="other">%1$d books removed</item>
     </plurals>
     <string name="library_undo">Undo</string>
-    <string name="library_importing">Adding book</string>
+    <string name="library_importing">Adding a book</string>
+    <plurals name="library_importing_progress">
+        <item quantity="one">Adding %1$d of %2$d book</item>
+        <item quantity="other">Adding %1$d of %2$d books</item>
+    </plurals>
     <string name="library_importing_count">Adding books: %1$d of %2$d</string>
     <plurals name="library_summary_added">
         <item quantity="one">Added %1$d book</item>

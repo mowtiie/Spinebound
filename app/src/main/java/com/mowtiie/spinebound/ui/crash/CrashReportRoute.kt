@@ -41,9 +41,8 @@ fun CrashReportRoute(viewModel: CrashReportViewModel = hiltViewModel()) {
     }
 
     val report = uiState.report ?: return
-    CrashReportDialog(
+    CrashReportScreen(
         report = report,
-        isShowingReport = uiState.isShowingReport,
         onCopyClick = {
             copy(context, resources.getString(R.string.crash_clip_label), report)
             viewModel.onCopied()
@@ -52,7 +51,6 @@ fun CrashReportRoute(viewModel: CrashReportViewModel = hiltViewModel()) {
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             exporter.launch("spinebound_crash_$stamp.txt")
         },
-        onShowReportClick = viewModel::onShowReportToggled,
         onDismiss = viewModel::onDismissed
     )
 }

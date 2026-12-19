@@ -174,7 +174,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 
 - An uncaught error is written to app-private storage, replacing any earlier report, and then crashes as usual. The report is not backed up and the app sends nothing.
 - Messages that look like they name a file or path are removed whole.
-- On the next start a dialog offers Copy, Export, View and Dismiss. Only its buttons close it. Copying, a successful export and dismissing delete the report.
+- On the next start a full-screen dialog shows the report, with Copy at the top, Save to file at the bottom and a close button. Only those close it, not Back or a tap outside. Copying, a successful save and closing delete the report.
 - Release builds keep line numbers and copy the R8 mapping to `release/mapping-<version>.txt`; see `docs/CRASH_REPORTS.md`.
 
 ### Reading rules

@@ -2,11 +2,9 @@ package com.mowtiie.spinebound.ui.library
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,11 +27,8 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -62,7 +57,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -72,15 +66,17 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
-import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.LibraryLayout
@@ -195,24 +191,29 @@ fun LibraryScreen(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .nestedScroll(hidesFabOnScroll),
             topBar = {
-                if (uiState.isSelecting) {
-                    SelectionTopBar(
-                        count = uiState.selectedIds.size,
-                        isFavorite = uiState.isSelectionFavorite,
-                        isAllSelected = uiState.isAllSelected,
-                        actions = actions,
-                        onRateClick = { isRatingOpen = true },
-                        onStatusClick = { isStatusOpen = true },
-                        scrollBehavior = scrollBehavior
-                    )
-                } else {
-                    LibraryTopBar(
-                        hasFilters = uiState.isAnyFilterOn,
-                        onFilterClick = { isFilterSheetOpen = true },
-                        onSearchClick = { isSearchOpen = true },
-                        onMenuClick = onMenuClick,
-                        scrollBehavior = scrollBehavior
-                    )
+                // The line is laid over the bar's lower edge, so the books do not move while it shows.
+                Box {
+                    if (uiState.isSelecting) {
+                        SelectionTopBar(
+                            count = uiState.selectedIds.size,
+                            isFavorite = uiState.isSelectionFavorite,
+                            isAllSelected = uiState.isAllSelected,
+                            actions = actions,
+                            onRateClick = { isRatingOpen = true },
+                            onStatusClick = { isStatusOpen = true },
+                            scrollBehavior = scrollBehavior
+                        )
+                    } else {
+                        LibraryTopBar(
+                            progress = uiState.importState.progress,
+                            hasFilters = uiState.isAnyFilterOn,
+                            onFilterClick = { isFilterSheetOpen = true },
+                            onSearchClick = { isSearchOpen = true },
+                            onMenuClick = onMenuClick,
+                            scrollBehavior = scrollBehavior
+                        )
+                    }
+                    uiState.importState.progress?.let { ImportProgressLine(it, Modifier.align(Alignment.BottomCenter)) }
                 }
             },
             floatingActionButton = {
@@ -335,7 +336,6 @@ private fun LibraryContent(
     listState: LazyListState
 ) {
     Column(Modifier.fillMaxSize()) {
-        uiState.importState.progress?.let { ImportIndicator(it, horizontalMargin) }
         if (uiState.isEmpty) {
             EmptyState(
                 illustration = R.drawable.ic_empty_shelf,
@@ -385,34 +385,38 @@ private fun LibraryContent(
     }
 }
 
-// A single book gets a loading indicator; several get a determinate bar with a count.
+// One book has no count to show, so its line just runs; several fill as they are read.
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ImportIndicator(progress: ImportProgress, horizontalMargin: Dp) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalMargin, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (progress.total == 1) {
-            val description = stringResource(R.string.library_importing)
-            LoadingIndicator(Modifier.semantics { contentDescription = description })
-        } else {
-            LinearProgressIndicator(
-                progress = { progress.done.toFloat() / progress.total },
-                modifier = Modifier.fillMaxWidth(),
-                trackColor = LocalProgressTrack.current
-            )
-            Text(stringResource(R.string.library_importing_count, progress.done, progress.total))
-        }
+private fun ImportProgressLine(progress: ImportProgress, modifier: Modifier = Modifier) {
+    if (progress.total == 1) {
+        LinearWavyProgressIndicator(modifier = modifier.fillMaxWidth(), trackColor = LocalProgressTrack.current)
+    } else {
+        LinearWavyProgressIndicator(
+            progress = { progress.done.toFloat() / progress.total },
+            modifier = modifier.fillMaxWidth(),
+            trackColor = LocalProgressTrack.current
+        )
     }
+}
+
+@Composable
+private fun importSubtitle(progress: ImportProgress): String = if (progress.total == 1) {
+    stringResource(R.string.library_importing)
+} else {
+    // The book being read counts, so a first one shows as 1 of n.
+    pluralStringResource(
+        R.plurals.library_importing_progress,
+        progress.total,
+        (progress.done + 1).coerceAtMost(progress.total),
+        progress.total
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryTopBar(
+    progress: ImportProgress?,
     hasFilters: Boolean,
     onFilterClick: () -> Unit,
     onSearchClick: () -> Unit,
@@ -421,7 +425,21 @@ private fun LibraryTopBar(
 ) {
     TopAppBar(
         scrollBehavior = scrollBehavior,
-        title = { AppBarTitle(stringResource(R.string.library_title)) },
+        title = {
+            Column {
+                AppBarTitle(stringResource(R.string.library_title))
+                if (progress != null) {
+                    Text(
+                        text = importSubtitle(progress),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        },
         navigationIcon = {
             if (onMenuClick != null) {
                 TooltipIconButton(R.drawable.ic_menu, stringResource(R.string.nav_open), onClick = onMenuClick)

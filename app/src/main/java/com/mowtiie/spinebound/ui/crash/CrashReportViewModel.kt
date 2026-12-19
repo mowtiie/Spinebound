@@ -25,8 +25,6 @@ class CrashReportViewModel @Inject constructor(private val store: CrashReportSto
         }
     }
 
-    fun onShowReportToggled() = state.update { it.copy(isShowingReport = !it.isShowingReport) }
-
     // The screen has put it on the clipboard, so the app's copy is no longer needed.
     fun onCopied() = finish(CrashNotice.COPIED)
 

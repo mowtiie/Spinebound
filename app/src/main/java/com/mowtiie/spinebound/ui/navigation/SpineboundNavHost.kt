@@ -15,13 +15,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.mowtiie.spinebound.ui.bookmarks.BookmarksRoute
 import com.mowtiie.spinebound.ui.components.LocalAnimatedVisibilityScope
 import com.mowtiie.spinebound.ui.components.LocalSharedTransitionScope
 import com.mowtiie.spinebound.ui.details.BookDetailsRoute
 import com.mowtiie.spinebound.ui.edit.EditBookRoute
 import com.mowtiie.spinebound.ui.folders.WatchedFoldersRoute
 import com.mowtiie.spinebound.ui.history.HistoryRoute
+import com.mowtiie.spinebound.ui.notebook.NotebookRoute
 import com.mowtiie.spinebound.ui.reader.ReaderRoute
 import com.mowtiie.spinebound.ui.settings.LicenseRoute
 import com.mowtiie.spinebound.ui.settings.SettingsRoute
@@ -106,8 +106,8 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                             onInfoClick = { navController.navigateFrom(entry, BookDetails(bookId, fromReader = true)) }
                         )
                     }
-                    composable<Bookmarks> { entry ->
-                        BookmarksRoute(
+                    composable<Notebook> { entry ->
+                        NotebookRoute(
                             onBookmarkClick = { bookId, bookmarkId ->
                                 navController.navigateFrom(entry, Reader(bookId, bookmarkId = bookmarkId))
                             },

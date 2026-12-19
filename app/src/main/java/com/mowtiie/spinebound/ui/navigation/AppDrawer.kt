@@ -53,12 +53,12 @@ enum class TopLevelDestination(
         R.drawable.ic_local_library,
         R.drawable.ic_local_library_filled
     ),
-    BOOKMARKS(
-        Bookmarks,
-        Bookmarks::class,
-        R.string.nav_bookmarks,
-        R.drawable.ic_bookmarks,
-        R.drawable.ic_bookmarks_filled
+    NOTEBOOK(
+        Notebook,
+        Notebook::class,
+        R.string.nav_notebook,
+        R.drawable.ic_edit_note,
+        R.drawable.ic_edit_note_filled
     ),
     HISTORY(History, History::class, R.string.nav_history, R.drawable.ic_history, R.drawable.ic_history_filled),
     SETTINGS(Settings, Settings::class, R.string.nav_settings, R.drawable.ic_settings, R.drawable.ic_settings_filled)

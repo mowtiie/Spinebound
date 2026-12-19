@@ -22,7 +22,7 @@ data class Reader(
 )
 
 @Serializable
-data object Bookmarks
+data object Notebook
 
 @Serializable
 data object History

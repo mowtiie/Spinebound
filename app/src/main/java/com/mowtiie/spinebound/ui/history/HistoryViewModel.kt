@@ -38,9 +38,16 @@ class HistoryViewModel @Inject constructor(
         val read = books.filter { it.lastOpenedAt != null }
         HistoryUiState(
             isLoading = false,
-            groups = read.matching(query).groupedByPeriod(),
+            groups = read.groupedByPeriod(),
             hasHistory = read.isNotEmpty(),
-            query = query
+            query = query,
+            searchResults = if (query.isBlank()) {
+                emptyList()
+            } else {
+                read.matching(query).sortedByDescending {
+                    it.lastOpenedAt
+                }
+            }
         )
     }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HistoryUiState())
 

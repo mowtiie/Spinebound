@@ -2,10 +2,10 @@ package com.mowtiie.spinebound.ui.history
 
 import android.content.res.Configuration
 import android.text.format.DateUtils
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -21,32 +22,32 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.BookSearchResults
 import com.mowtiie.spinebound.ui.components.EmptyState
-import com.mowtiie.spinebound.ui.components.FilterField
+import com.mowtiie.spinebound.ui.components.SearchHint
+import com.mowtiie.spinebound.ui.components.SearchPanel
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.time.ZoneId
@@ -57,98 +58,72 @@ import kotlin.math.roundToInt
 @Composable
 fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Modifier = Modifier) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    var isSearching by rememberSaveable { mutableStateOf(uiState.query.isNotEmpty()) }
-    val closeSearch = {
-        isSearching = false
-        actions.onQueryChanged("")
+    var isSearchOpen by rememberSaveable { mutableStateOf(false) }
+    val searchText = rememberTextFieldState()
+    LaunchedEffect(searchText) {
+        snapshotFlow { searchText.text.toString() }.collect(actions.onQueryChanged)
     }
-    BackHandler(enabled = isSearching, onBack = closeSearch)
-    Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                title = {
-                    if (isSearching) {
-                        SearchTitle(uiState.query, actions.onQueryChanged)
-                    } else {
-                        AppBarTitle(stringResource(R.string.nav_history))
-                    }
-                },
-                navigationIcon = {
-                    if (isSearching) {
-                        TooltipIconButton(
-                            R.drawable.ic_arrow_back,
-                            stringResource(R.string.bookmarks_search_close),
-                            onClick = closeSearch
-                        )
-                    } else {
+    val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
+        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    Box(modifier) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+            topBar = {
+                TopAppBar(
+                    title = { AppBarTitle(stringResource(R.string.nav_history)) },
+                    navigationIcon = {
                         actions.onMenuClick?.let {
                             TooltipIconButton(R.drawable.ic_menu, stringResource(R.string.nav_open), onClick = it)
                         }
-                    }
-                },
-                actions = {
-                    if (!isSearching && uiState.hasHistory) {
-                        TooltipIconButton(
-                            R.drawable.ic_search,
-                            stringResource(R.string.history_search),
-                            onClick = { isSearching = true }
-                        )
-                    }
-                },
-                scrollBehavior = scrollBehavior
-            )
-        }
-    ) { innerPadding ->
-        when {
-            uiState.isLoading -> Unit
+                    },
+                    actions = {
+                        if (uiState.hasHistory) {
+                            TooltipIconButton(
+                                R.drawable.ic_search,
+                                stringResource(R.string.history_search),
+                                onClick = { isSearchOpen = true }
+                            )
+                        }
+                    },
+                    scrollBehavior = scrollBehavior
+                )
+            }
+        ) { innerPadding ->
+            when {
+                uiState.isLoading -> Unit
 
-            uiState.isEmpty -> NothingRead(Modifier.padding(innerPadding))
+                uiState.isEmpty -> NothingRead(Modifier.padding(innerPadding))
 
-            uiState.groups.isEmpty() -> NoMatches(Modifier.padding(innerPadding))
-
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
-            ) {
-                uiState.groups.forEach { group ->
-                    stickyHeader(key = group.period.toString()) { PeriodHeader(group.period) }
-                    items(group.books, key = { it.id }) { book ->
-                        HistoryRow(book, group.period, actions, Modifier.animateItem())
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
+                ) {
+                    uiState.groups.forEach { group ->
+                        stickyHeader(key = group.period.toString()) { PeriodHeader(group.period) }
+                        items(group.books, key = { it.id }) { book ->
+                            HistoryRow(book, group.period, actions, Modifier.animateItem())
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SearchTitle(query: String, onQueryChanged: (String) -> Unit) {
-    val focusRequester = remember { FocusRequester() }
-    // Not again after a rotation, which would bring the keyboard back for a search already under way.
-    LaunchedEffect(Unit) { if (query.isEmpty()) focusRequester.requestFocus() }
-    FilterField(
-        value = query,
-        onValueChange = onQueryChanged,
-        hint = stringResource(R.string.history_search_hint),
-        modifier = Modifier.focusRequester(focusRequester)
-    )
-}
-
-@Composable
-private fun NoMatches(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.bookmarks_no_match_books),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        if (isSearchOpen) {
+            SearchPanel(
+                textFieldState = searchText,
+                placeholder = stringResource(R.string.history_search_hint),
+                isDocked = isAtLeastMedium,
+                horizontalMargin = if (isAtLeastMedium) 24.dp else 16.dp,
+                hint = {
+                    SearchHint(
+                        title = stringResource(R.string.history_search_empty_title),
+                        body = stringResource(R.string.history_search_empty_hint),
+                        modifier = it
+                    )
+                },
+                onClose = { isSearchOpen = false }
+            ) { bottomInset -> BookSearchResults(uiState.searchResults, bottomInset, actions.onBookClick) }
+        }
     }
 }
 

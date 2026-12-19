@@ -1,4 +1,4 @@
-package com.mowtiie.spinebound.ui.bookmarks
+package com.mowtiie.spinebound.ui.notebook
 
 import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.spinebound.MainDispatcherRule
@@ -27,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-class BookmarksViewModelTest {
+class NotebookViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
@@ -72,9 +72,9 @@ class BookmarksViewModelTest {
         note = note
     )
 
-    private suspend fun TestScope.loadedViewModel(vararg all: Bookmark): BookmarksViewModel {
+    private suspend fun TestScope.loadedViewModel(vararg all: Bookmark): NotebookViewModel {
         bookmarks.bookmarks.value = all.toList()
-        val viewModel = BookmarksViewModel(savedState, books, bookmarks, highlights, files, Dispatchers.Unconfined)
+        val viewModel = NotebookViewModel(savedState, books, bookmarks, highlights, files, Dispatchers.Unconfined)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         books.emit(listOf(emma, dracula))
         return viewModel
@@ -82,7 +82,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `is empty before any bookmark, and not while loading`() = runTest {
-        val viewModel = BookmarksViewModel(savedState, books, bookmarks, highlights, files, Dispatchers.Unconfined)
+        val viewModel = NotebookViewModel(savedState, books, bookmarks, highlights, files, Dispatchers.Unconfined)
         assertTrue(viewModel.uiState.value.isLoading)
         assertTrue(!viewModel.uiState.value.isEmpty)
 
@@ -102,7 +102,7 @@ class BookmarksViewModelTest {
         val state = viewModel.uiState.value
 
         assertEquals(listOf(dracula, emma), state.books.map { it.book })
-        assertEquals(listOf(1, 2), state.books.map { it.total })
+        assertEquals(listOf(1, 2), state.books.map { it.bookmarks.size })
         assertNull(state.selectedBook)
     }
 
@@ -143,50 +143,97 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `search finds books by title or author, and by what their bookmarks say`() = runTest {
+    fun `search finds books by title or author, and marks by what they say, grouped by book`() = runTest {
         val viewModel = loadedViewModel(
             bookmark(1, bookId = 1, progression = 0.8, createdAt = 10, note = "the ball"),
             bookmark(2, bookId = 1, progression = 0.2, createdAt = 11),
             bookmark(3, bookId = 2, progression = 0.5, createdAt = 50, chapter = "The castle")
         )
+        fun found() = viewModel.uiState.value.searchResults
+
+        // Nothing is looked for until there is something to look for.
+        assertTrue(found().isEmpty())
 
         viewModel.onQueryChanged("austen")
-        // A book that is found itself keeps all its bookmarks.
-        assertEquals(listOf(emma), viewModel.uiState.value.books.map { it.book })
-        assertEquals(2, viewModel.uiState.value.books.single().bookmarks.size)
+        // Found by the author alone: the book, with none of its marks.
+        assertEquals(listOf(emma), found().map { it.marks.book })
+        assertTrue(found().single().isBookMatch)
+        assertTrue(found().single().marks.bookmarks.isEmpty())
 
         viewModel.onQueryChanged("castle")
-        assertEquals(listOf(dracula), viewModel.uiState.value.books.map { it.book })
+        assertEquals(listOf(dracula), found().map { it.marks.book })
+        assertEquals(listOf(3L), found().single().marks.bookmarks.map { it.id })
+        assertTrue(!found().single().isBookMatch)
 
         viewModel.onQueryChanged("ball")
-        val found = viewModel.uiState.value.books.single()
-        assertEquals(emma, found.book)
-        // Found by one of its bookmarks, so only that one, of the two.
-        assertEquals(1, found.bookmarks.size)
-        assertEquals(2, found.total)
+        assertEquals(listOf(1L), found().single().marks.bookmarks.map { it.id })
 
         viewModel.onQueryChanged("nothing like this")
-        assertTrue(viewModel.uiState.value.books.isEmpty())
+        assertTrue(found().isEmpty())
         assertTrue(viewModel.uiState.value.hasBookmarks)
     }
 
     @Test
-    fun `inside a book the search narrows its bookmarks, unless the book itself was found`() = runTest {
-        val viewModel = loadedViewModel(
-            bookmark(1, bookId = 1, progression = 0.8, createdAt = 10, note = "the ball"),
-            bookmark(2, bookId = 1, progression = 0.2, createdAt = 11)
-        )
-        viewModel.onBookSelected(1)
+    fun `the search ignores the tab, and leaves the lists as they were`() = runTest {
+        val viewModel = loadedViewModel(bookmark(1, bookId = 1, progression = 0.8, createdAt = 10, note = "the ball"))
+        markPassage(2, 0.5, "A ball too")
+        viewModel.onTabSelected(NotebookTab.HIGHLIGHTS)
 
         viewModel.onQueryChanged("ball")
-        assertEquals(listOf(1L), viewModel.uiState.value.selectedBookmarks.map { it.id })
 
+        assertEquals(setOf(emma, dracula), viewModel.uiState.value.searchResults.map { it.marks.book }.toSet())
+        // Only Dracula has a highlight, which is what the tab lists.
+        assertEquals(listOf(dracula), viewModel.uiState.value.books.map { it.book })
+    }
+
+    @Test
+    fun `the scopes say where to look, and with none the books' titles count too`() = runTest {
+        val viewModel = loadedViewModel(
+            bookmark(1, bookId = 1, progression = 0.1, createdAt = 1, chapter = "Dance lessons"),
+            bookmark(2, bookId = 1, progression = 0.2, createdAt = 2, note = "dance")
+        )
+        markPassage(1, 0.3, "They dance", note = "ball")
+        fun found() = viewModel.uiState.value.searchResults.singleOrNull()?.marks
+        viewModel.onQueryChanged("dance")
+
+        viewModel.onSearchScopeToggled(NotebookSearchScope.BOOKMARKS)
+        assertEquals(listOf(1L), found()?.bookmarks?.map { it.id })
+        assertEquals(0, found()?.highlights?.size)
+
+        viewModel.onSearchScopeToggled(NotebookSearchScope.BOOKMARKS)
+        viewModel.onSearchScopeToggled(NotebookSearchScope.HIGHLIGHTS)
+        assertEquals(0, found()?.bookmarks?.size)
+        assertEquals(listOf("They dance"), found()?.highlights?.map { it.text })
+
+        // Notes: the note of a bookmark and the note of a highlight, and nothing else.
+        viewModel.onSearchScopeToggled(NotebookSearchScope.HIGHLIGHTS)
+        viewModel.onSearchScopeToggled(NotebookSearchScope.NOTES)
+        assertEquals(listOf(2L), found()?.bookmarks?.map { it.id })
+        assertEquals(0, found()?.highlights?.size)
+        viewModel.onQueryChanged("ball")
+        assertEquals(listOf("They dance"), found()?.highlights?.map { it.text })
+
+        // A title is looked for only when nothing is chosen.
         viewModel.onQueryChanged("emma")
-        assertEquals(2, viewModel.uiState.value.selectedBookmarks.size)
+        assertTrue(viewModel.uiState.value.searchResults.isEmpty())
+        viewModel.onSearchScopeToggled(NotebookSearchScope.NOTES)
+        assertTrue(viewModel.uiState.value.searchResults.single().isBookMatch)
+    }
 
-        viewModel.onQueryChanged("zzz")
-        assertTrue(viewModel.uiState.value.selectedBookmarks.isEmpty())
-        assertEquals(emma, viewModel.uiState.value.selectedBook)
+    @Test
+    fun `search results follow the book sort`() = runTest {
+        val viewModel = loadedViewModel(
+            bookmark(1, bookId = 1, progression = 0.1, createdAt = 10, note = "x"),
+            bookmark(2, bookId = 1, progression = 0.2, createdAt = 11, note = "x"),
+            bookmark(3, bookId = 2, progression = 0.1, createdAt = 50, note = "x")
+        )
+        viewModel.onQueryChanged("x")
+        // The latest marked first.
+        assertEquals(listOf(dracula, emma), viewModel.uiState.value.searchResults.map { it.marks.book })
+
+        // The most marks first.
+        viewModel.onBookSortSelected(BookmarkBookSort.MOST)
+        assertEquals(listOf(emma, dracula), viewModel.uiState.value.searchResults.map { it.marks.book })
     }
 
     @Test
@@ -196,6 +243,8 @@ class BookmarksViewModelTest {
             onBookSelected(1)
             onQueryChanged("emma")
             onBookSortSelected(BookmarkBookSort.AUTHOR)
+            onTabSelected(NotebookTab.NOTES)
+            onSearchScopeToggled(NotebookSearchScope.HIGHLIGHTS)
         }
 
         val restored = loadedViewModel(*all).uiState.value
@@ -203,6 +252,8 @@ class BookmarksViewModelTest {
         assertEquals(emma, restored.selectedBook)
         assertEquals("emma", restored.query)
         assertEquals(BookmarkBookSort.AUTHOR, restored.bookSort)
+        assertEquals(NotebookTab.NOTES, restored.tab)
+        assertEquals(setOf(NotebookSearchScope.HIGHLIGHTS), restored.searchScopes)
     }
 
     @Test
@@ -224,7 +275,7 @@ class BookmarksViewModelTest {
         highlights.add(bookId, testLocator(progression = progression), text, HighlightColor.GREEN, note).id
 
     @Test
-    fun `the chips choose the kinds, notes narrows them, and both work with the search`() = runTest {
+    fun `the tabs choose the kind, and notes lists what has a note of either kind`() = runTest {
         val viewModel = loadedViewModel(
             bookmark(1, bookId = 1, progression = 0.1, createdAt = 1),
             bookmark(2, bookId = 1, progression = 0.2, createdAt = 2, note = "ball"),
@@ -237,39 +288,32 @@ class BookmarksViewModelTest {
             selectedBookmarks.map { it.id } to selectedHighlights.map { it.text }
         }
 
-        viewModel.onFilterToggled(MarkFilter.HIGHLIGHTS)
+        // Bookmarks first.
+        assertEquals(NotebookTab.BOOKMARKS, viewModel.uiState.value.tab)
+        assertEquals(listOf(1L, 2L) to emptyList<String>(), shown())
+        assertEquals(setOf(emma, dracula), viewModel.uiState.value.books.map { it.book }.toSet())
+
+        viewModel.onTabSelected(NotebookTab.HIGHLIGHTS)
         assertEquals(emptyList<Long>() to listOf("Plain passage", "Noted passage"), shown())
-        // A book with nothing of the kind chosen is left out, and the other kind is not counted.
+        // A book with nothing of the kind is left out, and the other kind is not counted.
         val group = viewModel.uiState.value.books.single()
         assertEquals(emma, group.book)
-        assertEquals(0, group.total)
-        assertEquals(2, group.totalHighlights)
+        assertEquals(0, group.bookmarks.size)
+        assertEquals(2, group.highlights.size)
 
-        viewModel.onFilterToggled(MarkFilter.BOOKMARKS)
-        assertEquals(listOf(1L, 2L) to listOf("Plain passage", "Noted passage"), shown())
-
-        viewModel.onFilterToggled(MarkFilter.NOTES)
+        viewModel.onTabSelected(NotebookTab.NOTES)
         assertEquals(listOf(2L) to listOf("Noted passage"), shown())
-
-        viewModel.onFilterToggled(MarkFilter.HIGHLIGHTS)
-        assertEquals(listOf(2L) to emptyList<String>(), shown())
-
-        viewModel.onFilterToggled(MarkFilter.BOOKMARKS)
-        viewModel.onQueryChanged("dance")
-        assertEquals(emptyList<Long>() to listOf("Noted passage"), shown())
-
-        viewModel.onFiltersCleared()
-        assertEquals(emptySet<MarkFilter>(), viewModel.uiState.value.filters)
+        assertEquals(listOf(emma), viewModel.uiState.value.books.map { it.book })
     }
 
     @Test
-    fun `the chips are restored from saved state`() = runTest {
+    fun `the tab is restored from saved state`() = runTest {
         val all = arrayOf(bookmark(1, bookId = 1, progression = 0.2, createdAt = 1))
-        loadedViewModel(*all).onFilterToggled(MarkFilter.NOTES)
+        loadedViewModel(*all).onTabSelected(NotebookTab.NOTES)
 
         val restored = loadedViewModel(*all).uiState.value
 
-        assertEquals(setOf(MarkFilter.NOTES), restored.filters)
+        assertEquals(NotebookTab.NOTES, restored.tab)
         assertTrue(restored.books.isEmpty())
         assertTrue(restored.hasBookmarks)
     }
@@ -284,14 +328,18 @@ class BookmarksViewModelTest {
         markPassage(1, 0.4, "Noted passage", note = "dance")
         viewModel.onBookSelected(1)
 
+        // The bookmarks tab, which has no highlights.
         assertEquals(listOf(2L), viewModel.uiState.value.exportedBookmarks.map { it.id })
-        assertEquals(2, viewModel.uiState.value.selectedHighlights.size)
+        assertTrue(viewModel.uiState.value.selectedHighlights.isEmpty())
 
-        viewModel.onFilterToggled(MarkFilter.NOTES)
-        viewModel.onFilterToggled(MarkFilter.HIGHLIGHTS)
+        viewModel.onTabSelected(NotebookTab.HIGHLIGHTS)
         assertTrue(viewModel.uiState.value.exportedBookmarks.isEmpty())
-        assertEquals(listOf("Noted passage"), viewModel.uiState.value.selectedHighlights.map { it.text })
+        assertEquals(2, viewModel.uiState.value.selectedHighlights.size)
         assertTrue(viewModel.uiState.value.hasNotesToExport)
+
+        viewModel.onTabSelected(NotebookTab.NOTES)
+        assertEquals(listOf(2L), viewModel.uiState.value.exportedBookmarks.map { it.id })
+        assertEquals(listOf("Noted passage"), viewModel.uiState.value.selectedHighlights.map { it.text })
     }
 
     @Test
@@ -307,42 +355,30 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `a book with only highlights is listed, with both counts, and its page shows both`() = runTest {
+    fun `a book with only highlights is listed on the highlights tab, and its page shows them`() = runTest {
         val viewModel = loadedViewModel(bookmark(1, bookId = 1, progression = 0.8, createdAt = 10))
         markPassage(1, 0.2, "A passage")
         markPassage(2, 0.5, "Another")
 
-        val state = viewModel.uiState.value
-        assertEquals(setOf(emma, dracula), state.books.map { it.book }.toSet())
-        val emmaGroup = state.books.first { it.book == emma }
-        assertEquals(1, emmaGroup.total)
-        assertEquals(1, emmaGroup.totalHighlights)
+        assertEquals(listOf(emma), viewModel.uiState.value.books.map { it.book })
 
-        viewModel.onBookSelected(1)
-        assertEquals(listOf("A passage"), viewModel.uiState.value.selectedHighlights.map { it.text })
-        assertEquals(1, viewModel.uiState.value.selectedBookmarks.size)
-    }
+        viewModel.onTabSelected(NotebookTab.HIGHLIGHTS)
+        assertEquals(setOf(emma, dracula), viewModel.uiState.value.books.map { it.book }.toSet())
 
-    @Test
-    fun `search finds highlights by their words and notes, and a book is listed for them`() = runTest {
-        val viewModel = loadedViewModel()
-        markPassage(1, 0.2, "The ball was grand", note = "dance")
-        markPassage(2, 0.5, "Other words")
-
-        viewModel.onQueryChanged("dance")
-        val found = viewModel.uiState.value.books.single()
-        assertEquals(emma, found.book)
-        assertEquals(1, found.highlights.size)
-
-        viewModel.onQueryChanged("nothing like this")
-        assertTrue(viewModel.uiState.value.books.isEmpty())
-        assertTrue(viewModel.uiState.value.hasBookmarks)
+        viewModel.onBookSelected(2)
+        assertEquals(listOf("Another"), viewModel.uiState.value.selectedHighlights.map { it.text })
+        assertTrue(viewModel.uiState.value.selectedBookmarks.isEmpty())
+        // A book chosen on one tab has nothing on another, which the page says; it stays chosen.
+        viewModel.onTabSelected(NotebookTab.BOOKMARKS)
+        assertEquals(dracula, viewModel.uiState.value.selectedBook)
+        assertTrue(viewModel.uiState.value.selectedBookmarks.isEmpty())
     }
 
     @Test
     fun `a deleted highlight can be undone`() = runTest {
         val viewModel = loadedViewModel()
         markPassage(1, 0.2, "A passage")
+        viewModel.onTabSelected(NotebookTab.HIGHLIGHTS)
         val highlight = highlights.highlights.value.single()
 
         viewModel.onDeleteHighlight(highlight)

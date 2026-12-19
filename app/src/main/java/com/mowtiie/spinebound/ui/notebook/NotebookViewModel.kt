@@ -1,4 +1,4 @@
-package com.mowtiie.spinebound.ui.bookmarks
+package com.mowtiie.spinebound.ui.notebook
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 private const val NO_BOOK = -1L
 
 @HiltViewModel
-class BookmarksViewModel @Inject constructor(
+class NotebookViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val bookRepository: BookRepository,
     private val bookmarkRepository: BookmarkRepository,
@@ -43,26 +43,32 @@ class BookmarksViewModel @Inject constructor(
         val query: String,
         val bookSort: BookmarkBookSort,
         val bookmarkSort: BookmarkSort,
-        val filters: Set<MarkFilter>
+        val tab: NotebookTab,
+        val scopes: Set<NotebookSearchScope>
     )
 
     private val view = combine(
-        savedState.getStateFlow(KEY_SELECTED, NO_BOOK),
-        savedState.getStateFlow(KEY_QUERY, ""),
-        savedState.getStateFlow(KEY_BOOK_SORT, BookmarkBookSort.RECENT.name),
-        savedState.getStateFlow(KEY_BOOKMARK_SORT, BookmarkSort.READING_ORDER.name),
-        savedState.getStateFlow(KEY_FILTERS, "")
-    ) { selected, query, bookSort, bookmarkSort, filters ->
-        View(
-            selectedId = selected,
-            query = query,
-            bookSort = BookmarkBookSort.entries.firstOrNull { it.name == bookSort } ?: BookmarkBookSort.RECENT,
-            bookmarkSort = BookmarkSort.entries.firstOrNull { it.name == bookmarkSort } ?: BookmarkSort.READING_ORDER,
-            filters = filtersFrom(filters)
-        )
-    }
+        combine(
+            savedState.getStateFlow(KEY_SELECTED, NO_BOOK),
+            savedState.getStateFlow(KEY_QUERY, ""),
+            savedState.getStateFlow(KEY_BOOK_SORT, BookmarkBookSort.RECENT.name),
+            savedState.getStateFlow(KEY_BOOKMARK_SORT, BookmarkSort.READING_ORDER.name),
+            savedState.getStateFlow(KEY_TAB, NotebookTab.BOOKMARKS.name)
+        ) { selected, query, bookSort, bookmarkSort, tab ->
+            View(
+                selectedId = selected,
+                query = query,
+                bookSort = BookmarkBookSort.entries.firstOrNull { it.name == bookSort } ?: BookmarkBookSort.RECENT,
+                bookmarkSort = BookmarkSort.entries.firstOrNull { it.name == bookmarkSort }
+                    ?: BookmarkSort.READING_ORDER,
+                tab = NotebookTab.entries.firstOrNull { it.name == tab } ?: NotebookTab.BOOKMARKS,
+                scopes = emptySet()
+            )
+        },
+        savedState.getStateFlow(KEY_SCOPES, "")
+    ) { view, scopes -> view.copy(scopes = scopesFrom(scopes)) }
 
-    val uiState: StateFlow<BookmarksUiState> = combine(
+    val uiState: StateFlow<NotebookUiState> = combine(
         bookRepository.observeBooks(),
         combine(bookmarkRepository.observeAll(), highlightRepository.observeAll()) { b, h -> b to h },
         removed,
@@ -77,10 +83,10 @@ class BookmarksViewModel @Inject constructor(
                 BookBookmarks(book, bookmarksByBook[book.id].orEmpty(), highlightsByBook[book.id].orEmpty())
             }
         val selected = all.firstOrNull { it.book.id == view.selectedId }
-        val selectedShown = selected?.filteredBy(view.filters)?.narrowedTo(view.query)
-        BookmarksUiState(
+        val selectedShown = selected?.filteredBy(view.tab)
+        NotebookUiState(
             isLoading = false,
-            books = all.mapNotNull { it.filteredBy(view.filters)?.narrowedTo(view.query) }.sortedBy(view.bookSort),
+            books = all.mapNotNull { it.filteredBy(view.tab) }.sortedBy(view.bookSort),
             hasBookmarks = all.isNotEmpty(),
             selectedBook = selected?.book,
             selectedBookmarks = selectedShown?.bookmarks.orEmpty().sortedBy(view.bookmarkSort),
@@ -88,13 +94,15 @@ class BookmarksViewModel @Inject constructor(
             query = view.query,
             bookSort = view.bookSort,
             bookmarkSort = view.bookmarkSort,
-            filters = view.filters,
+            tab = view.tab,
+            searchScopes = view.scopes,
+            searchResults = searchResults(all, view),
             removed = removed,
             areNotesSaved = saved
         )
     }.flowOn(
         dispatcher
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), BookmarksUiState())
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), NotebookUiState())
 
     fun onBookSelected(id: Long) {
         savedState[KEY_SELECTED] = id
@@ -116,13 +124,19 @@ class BookmarksViewModel @Inject constructor(
         savedState[KEY_BOOKMARK_SORT] = sort.name
     }
 
-    fun onFilterToggled(filter: MarkFilter) {
-        val chosen = filtersFrom(savedState[KEY_FILTERS] ?: "")
-        savedState[KEY_FILTERS] = (if (filter in chosen) chosen - filter else chosen + filter).joinToString(",")
+    fun onTabSelected(tab: NotebookTab) {
+        savedState[KEY_TAB] = tab.name
     }
 
-    fun onFiltersCleared() {
-        savedState[KEY_FILTERS] = ""
+    fun onSearchScopeToggled(scope: NotebookSearchScope) {
+        val chosen = scopesFrom(savedState[KEY_SCOPES] ?: "")
+        savedState[KEY_SCOPES] = (if (scope in chosen) chosen - scope else chosen + scope).joinToString(",")
+    }
+
+    // Whatever the tab, in the order the books are sorted.
+    private fun searchResults(all: List<BookBookmarks>, view: View): List<NotebookSearchResult> {
+        val found = all.mapNotNull { it.searchedFor(view.query, view.scopes) }.associateBy { it.marks.book.id }
+        return found.values.map { it.marks }.sortedBy(view.bookSort).map { found.getValue(it.book.id) }
     }
 
     fun onSaveNotes(uri: String, notes: String) {
@@ -165,9 +179,10 @@ class BookmarksViewModel @Inject constructor(
         const val KEY_QUERY = "query"
         const val KEY_BOOK_SORT = "book_sort"
         const val KEY_BOOKMARK_SORT = "bookmark_sort"
-        const val KEY_FILTERS = "filters"
+        const val KEY_TAB = "tab"
+        const val KEY_SCOPES = "search_scopes"
 
-        fun filtersFrom(saved: String): Set<MarkFilter> =
-            saved.split(",").mapNotNull { name -> MarkFilter.entries.firstOrNull { it.name == name } }.toSet()
+        fun scopesFrom(saved: String): Set<NotebookSearchScope> =
+            saved.split(",").mapNotNull { name -> NotebookSearchScope.entries.firstOrNull { it.name == name } }.toSet()
     }
 }

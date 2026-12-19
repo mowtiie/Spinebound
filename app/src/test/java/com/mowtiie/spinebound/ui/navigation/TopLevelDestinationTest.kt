@@ -6,9 +6,9 @@ import org.junit.Test
 class TopLevelDestinationTest {
     // The drawer's screens fade through; a new one must be listed here to get the same motion.
     @Test
-    fun `the drawer leads to the library, bookmarks, history and settings`() {
+    fun `the drawer leads to the library, notebook, history and settings`() {
         assertEquals(
-            listOf(Library::class, Bookmarks::class, History::class, Settings::class),
+            listOf(Library::class, Notebook::class, History::class, Settings::class),
             TopLevelDestination.entries.map { it.routeClass }
         )
     }

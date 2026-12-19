@@ -19,11 +19,12 @@ data class HistoryGroup(val period: HistoryPeriod, val books: List<Book>)
 
 data class HistoryUiState(
     val isLoading: Boolean = true,
-    // The books that match the search, in their periods.
+    // Every book that was read, in its period.
     val groups: List<HistoryGroup> = emptyList(),
-    // Whether any book was ever read, however it is searched.
     val hasHistory: Boolean = false,
-    val query: String = ""
+    val query: String = "",
+    // The books that were read and match the query, the latest first; none until something is typed.
+    val searchResults: List<Book> = emptyList()
 ) {
     val isEmpty: Boolean get() = !isLoading && !hasHistory
 }

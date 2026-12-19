@@ -1,4 +1,4 @@
-package com.mowtiie.spinebound.ui.bookmarks
+package com.mowtiie.spinebound.ui.notebook
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,18 +21,18 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun BookmarksRoute(
+fun NotebookRoute(
     onBookmarkClick: (bookId: Long, bookmarkId: Long) -> Unit,
     onHighlightClick: (bookId: Long, highlightId: Long) -> Unit,
     onMissingBookClick: (bookId: Long) -> Unit,
     onMenuClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    viewModel: BookmarksViewModel = hiltViewModel()
+    viewModel: NotebookViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val labels = notesLabels()
-    val fileNamePattern = stringResource(R.string.bookmarks_notes_file)
+    val fileNamePattern = stringResource(R.string.notebook_notes_file)
     // Built when it is needed, from what the page shows then.
     val notes = {
         uiState.selectedBook?.let { book ->
@@ -43,17 +43,17 @@ fun BookmarksRoute(
         val text = notes()
         if (uri != null && text != null) viewModel.onSaveNotes(uri.toString(), text)
     }
-    BookmarksScreen(
+    NotebookScreen(
         uiState = uiState,
-        actions = BookmarksActions(
+        actions = NotebookActions(
             onMenuClick = onMenuClick,
             onBookSelected = viewModel::onBookSelected,
             onBackToBooks = viewModel::onBackToBooks,
             onQueryChanged = viewModel::onQueryChanged,
             onBookSortSelected = viewModel::onBookSortSelected,
             onBookmarkSortSelected = viewModel::onBookmarkSortSelected,
-            onFilterToggle = viewModel::onFilterToggled,
-            onFiltersClear = viewModel::onFiltersCleared,
+            onTabSelected = viewModel::onTabSelected,
+            onSearchScopeToggled = viewModel::onSearchScopeToggled,
             onBookmarkClick = onBookmarkClick,
             onHighlightClick = onHighlightClick,
             onMissingBookClick = onMissingBookClick,
@@ -77,11 +77,11 @@ private const val NOTES_TYPE = "text/markdown"
 private fun notesLabels(): NotesLabels {
     val colors = HighlightColor.entries.associateWith { stringResource(it.label()) }
     val styles = mapOf(
-        HighlightStyle.UNDERLINE to stringResource(R.string.bookmarks_notes_underlined),
-        HighlightStyle.STRIKETHROUGH to stringResource(R.string.bookmarks_notes_struck),
-        HighlightStyle.SQUIGGLY to stringResource(R.string.bookmarks_notes_squiggly)
+        HighlightStyle.UNDERLINE to stringResource(R.string.notebook_notes_underlined),
+        HighlightStyle.STRIKETHROUGH to stringResource(R.string.notebook_notes_struck),
+        HighlightStyle.SQUIGGLY to stringResource(R.string.notebook_notes_squiggly)
     )
-    val bookmark = stringResource(R.string.bookmarks_notes_bookmark)
+    val bookmark = stringResource(R.string.notebook_notes_bookmark)
     return NotesLabels(
         colorName = { colors.getValue(it) },
         styleName = { styles[it] },

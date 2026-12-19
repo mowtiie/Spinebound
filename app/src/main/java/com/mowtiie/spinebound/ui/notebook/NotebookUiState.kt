@@ -1,4 +1,4 @@
-package com.mowtiie.spinebound.ui.bookmarks
+package com.mowtiie.spinebound.ui.notebook
 
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.Bookmark
@@ -10,17 +10,18 @@ enum class BookmarkBookSort { RECENT, TITLE, AUTHOR, MOST }
 // How the bookmarks of one book are ordered.
 enum class BookmarkSort { READING_ORDER, NEWEST, OLDEST }
 
-// What the chips narrow the page to. Bookmarks and highlights choose the kinds (none chosen is both), and notes
-// keeps only what has one.
-enum class MarkFilter { BOOKMARKS, HIGHLIGHTS, NOTES }
+// What the page lists: bookmarks, highlights, or whatever has a note written on it, of either kind.
+enum class NotebookTab { BOOKMARKS, HIGHLIGHTS, NOTES }
 
-// A book and what is marked in it, narrowed by the search. The totals count them all, whatever the search.
+// Where the search looks: a bookmark's chapter and snippet, the words highlighted, or the notes written on either.
+// None chosen looks everywhere, the books' titles and authors included.
+enum class NotebookSearchScope { BOOKMARKS, HIGHLIGHTS, NOTES }
+
+// A book and what is marked in it.
 data class BookBookmarks(
     val book: Book,
     val bookmarks: List<Bookmark>,
     val highlights: List<Highlight> = emptyList(),
-    val total: Int = bookmarks.size,
-    val totalHighlights: Int = highlights.size,
     // When the last bookmark or highlight was made.
     val newestAt: Long = maxOf(
         bookmarks.maxOfOrNull { it.createdAt } ?: 0,
@@ -33,20 +34,27 @@ data class RemovedMarks(val bookmarks: List<Bookmark> = emptyList(), val highlig
     val count: Int get() = bookmarks.size + highlights.size
 }
 
-data class BookmarksUiState(
+// A book the search found, with the marks in it that matched. The book may have matched by itself, by its title or
+// author, in which case it can have no marks here.
+data class NotebookSearchResult(val marks: BookBookmarks, val isBookMatch: Boolean)
+
+data class NotebookUiState(
     val isLoading: Boolean = true,
-    // The books that are left by the search, in the order chosen, each with the bookmarks that match.
+    // The books that have something of the tab's kind, in the order chosen, each with those marks.
     val books: List<BookBookmarks> = emptyList(),
-    // Whether anything is marked at all, however it is searched.
+    // Whether anything is marked at all, of any kind.
     val hasBookmarks: Boolean = false,
-    // The book whose bookmarks are listed, with those that match the search, in the order chosen.
+    // The book whose marks are listed, those of the tab, in the order chosen.
     val selectedBook: Book? = null,
     val selectedBookmarks: List<Bookmark> = emptyList(),
     val selectedHighlights: List<Highlight> = emptyList(),
     val query: String = "",
     val bookSort: BookmarkBookSort = BookmarkBookSort.RECENT,
     val bookmarkSort: BookmarkSort = BookmarkSort.READING_ORDER,
-    val filters: Set<MarkFilter> = emptySet(),
+    val tab: NotebookTab = NotebookTab.BOOKMARKS,
+    val searchScopes: Set<NotebookSearchScope> = emptySet(),
+    // What the query found, in the order the books are sorted; none until something is typed.
+    val searchResults: List<NotebookSearchResult> = emptyList(),
     // Just deleted and still undoable.
     val removed: RemovedMarks = RemovedMarks(),
     // How the last save of notes went, until it has been said.

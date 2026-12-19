@@ -89,23 +89,29 @@ class HistoryViewModelTest {
     }
 
     @Test
-    fun `a search keeps the books whose title or author says it, in their periods`() = runTest {
-        val emma = readAt(1, now.minusHours(1)).copy(title = "Emma", author = "Jane Austen")
-        val dracula = readAt(2, now.minusDays(1)).copy(title = "Dracula", author = "Bram Stoker")
-        val viewModel = loadedViewModel(emma, dracula)
+    fun `a search finds the books whose title or author says it, the latest read first, and leaves the list`() =
+        runTest {
+            val emma = readAt(1, now.minusDays(1)).copy(title = "Emma", author = "Jane Austen")
+            val dracula = readAt(2, now.minusHours(1)).copy(title = "Dracula", author = "Bram Stoker")
+            val persuasion = readAt(3, now.minusHours(2)).copy(title = "Persuasion", author = "Jane Austen")
+            val viewModel = loadedViewModel(emma, dracula, persuasion)
 
-        viewModel.onQueryChanged("austen")
-        assertEquals(listOf(HistoryPeriod.Today), viewModel.uiState.value.groups.map { it.period })
+            // Nothing is looked for until something is typed.
+            assertTrue(viewModel.uiState.value.searchResults.isEmpty())
 
-        viewModel.onQueryChanged("DRAC")
-        assertEquals(listOf(HistoryPeriod.Yesterday), viewModel.uiState.value.groups.map { it.period })
+            viewModel.onQueryChanged("austen")
+            assertEquals(listOf(3L, 1L), viewModel.uiState.value.searchResults.map { it.id })
 
-        viewModel.onQueryChanged("nothing")
-        assertTrue(viewModel.uiState.value.groups.isEmpty())
-        // Nothing found is not the same as nothing read.
-        assertTrue(viewModel.uiState.value.hasHistory)
-        assertTrue(!viewModel.uiState.value.isEmpty)
-    }
+            viewModel.onQueryChanged("DRAC")
+            assertEquals(listOf(2L), viewModel.uiState.value.searchResults.map { it.id })
+
+            viewModel.onQueryChanged("nothing")
+            assertTrue(viewModel.uiState.value.searchResults.isEmpty())
+            // The list keeps every book, searched or not, and nothing found is not the same as nothing read.
+            assertEquals(3, viewModel.uiState.value.groups.sumOf { it.books.size })
+            assertTrue(viewModel.uiState.value.hasHistory)
+            assertTrue(!viewModel.uiState.value.isEmpty)
+        }
 
     @Test
     fun `the search is restored from saved state`() = runTest {

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.mowtiie.spinebound.ui.edit
 
 import android.content.res.Configuration
@@ -128,6 +130,7 @@ fun EditBookScreen(
                     // Filled, as the favorite toggle on the details screen is, and labeled, since this is the action.
                     Button(
                         onClick = onSaveClick,
+                        shapes = ButtonDefaults.shapes(),
                         enabled = uiState.canSave,
                         modifier = Modifier.padding(end = 8.dp),
                         contentPadding = ButtonDefaults.ButtonWithIconContentPadding
@@ -318,7 +321,7 @@ private fun CoverEditor(
             }
         }
         Box {
-            FilledTonalButton(onClick = { isMenuOpen = true }) {
+            FilledTonalButton(onClick = { isMenuOpen = true }, shapes = ButtonDefaults.shapes()) {
                 Icon(
                     painterResource(R.drawable.ic_add_photo_alternate),
                     contentDescription = null,
@@ -564,6 +567,7 @@ private fun FormFields(
 
         OutlinedButton(
             onClick = onRestoreAllClick,
+            shapes = ButtonDefaults.shapes(),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp),

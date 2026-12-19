@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.mowtiie.spinebound.ui.reader
 
 import android.content.ClipData
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -434,7 +437,9 @@ private fun ActionBar(onCopy: () -> Unit, onShare: () -> Unit, onDelete: () -> U
         TooltipIconButton(R.drawable.ic_content_copy, stringResource(R.string.reader_highlight_copy), onCopy)
         TooltipIconButton(R.drawable.ic_share, stringResource(R.string.reader_highlight_share), onShare)
         Spacer(Modifier.width(8.dp))
-        Button(onClick = onDone) { Text(stringResource(R.string.reader_highlight_done)) }
+        Button(onClick = onDone, shapes = ButtonDefaults.shapes()) {
+            Text(stringResource(R.string.reader_highlight_done))
+        }
     }
 }
 

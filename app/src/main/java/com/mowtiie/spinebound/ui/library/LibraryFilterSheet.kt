@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.mowtiie.spinebound.ui.library
 
 import android.content.res.Configuration
@@ -15,9 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -131,7 +135,9 @@ private fun FilterSheetContent(
         Row(modifier = Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(R.string.library_filter_show, Modifier.weight(1f))
             if (filters.isNotEmpty() || isFavoritesOnly || groupLevel?.value != null) {
-                FilledTonalButton(onClick = onFiltersClear) { Text(stringResource(R.string.library_filter_clear)) }
+                FilledTonalButton(onClick = onFiltersClear, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.library_filter_clear))
+                }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

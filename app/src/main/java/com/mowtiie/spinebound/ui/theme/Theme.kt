@@ -2,7 +2,9 @@ package com.mowtiie.spinebound.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -11,6 +13,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SpineboundTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -31,8 +34,9 @@ fun SpineboundTheme(
 
     val track = progressTrackColor(colorScheme, if (isDynamic) ContrastLevel.STANDARD else contrast)
     CompositionLocalProvider(LocalProgressTrack provides track) {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
+            motionScheme = MotionScheme.expressive(),
             typography = SpineboundTypography,
             shapes = SpineboundShapes,
             content = content

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.mowtiie.spinebound.ui.crash
 
 import android.content.res.Configuration
@@ -19,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -113,6 +116,7 @@ private fun CrashReportContent(
                 actions = {
                     Button(
                         onClick = onCopyClick,
+                        shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.padding(end = 8.dp),
                         contentPadding = ButtonDefaults.ButtonWithIconContentPadding
                     ) {
@@ -137,6 +141,7 @@ private fun CrashReportContent(
             ) {
                 OutlinedButton(
                     onClick = onExportClick,
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxWidth(),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding
                 ) {

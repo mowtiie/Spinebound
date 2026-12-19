@@ -5,6 +5,7 @@ data class AppSettings(
     val dynamicColor: Boolean = false,
     val contrastLevel: ContrastLevel = ContrastLevel.STANDARD,
     val librarySort: BookSort = BookSort.RECENTLY_READ,
+    val librarySortDirection: SortDirection = librarySort.defaultDirection,
     val libraryLayout: LibraryLayout = LibraryLayout.GRID,
     // Statuses the library is narrowed to; none shows every book.
     val libraryFilters: Set<BookStatus> = emptySet(),

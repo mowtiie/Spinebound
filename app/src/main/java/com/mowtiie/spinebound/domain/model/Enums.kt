@@ -2,7 +2,23 @@ package com.mowtiie.spinebound.domain.model
 
 // Entry names are persisted; renaming one resets that preference for existing users.
 
-enum class BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, RATING }
+enum class BookSort {
+    TITLE,
+    AUTHOR,
+    RECENTLY_READ,
+    DATE_ADDED,
+    RATING;
+
+    // The way a field is usually read: names from A, and dates and ratings from the newest and the best.
+    val defaultDirection: SortDirection
+        get() = when (this) {
+            TITLE, AUTHOR -> SortDirection.ASCENDING
+            RECENTLY_READ, DATE_ADDED, RATING -> SortDirection.DESCENDING
+        }
+}
+
+// Ascending is from the lowest: A to Z, the oldest date, the fewest stars.
+enum class SortDirection { ASCENDING, DESCENDING }
 
 // COVERS is the grid with covers only, DETAILS the list with more about each book.
 enum class LibraryLayout {

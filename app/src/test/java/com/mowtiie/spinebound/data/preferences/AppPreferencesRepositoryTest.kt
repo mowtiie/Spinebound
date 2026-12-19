@@ -10,6 +10,7 @@ import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -95,5 +96,37 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
 
         dataStore.edit { it[stringPreferencesKey(DefaultAppPreferencesRepository.KEY_LIBRARY_GROUP_FIELD)] = "SHELF" }
         assertEquals(null, DefaultAppPreferencesRepository(dataStore).settings.first().libraryGroup)
+    }
+
+    @Test
+    fun `a sort direction is kept, and another field goes back to its usual one`() = runTest {
+        val repository = DefaultAppPreferencesRepository(createDataStore())
+        assertEquals(SortDirection.DESCENDING, repository.settings.first().librarySortDirection)
+
+        repository.setLibrarySort(BookSort.TITLE)
+        assertEquals(SortDirection.ASCENDING, repository.settings.first().librarySortDirection)
+
+        repository.setLibrarySortDirection(SortDirection.DESCENDING)
+        assertEquals(SortDirection.DESCENDING, repository.settings.first().librarySortDirection)
+
+        // The same field again changes nothing.
+        repository.setLibrarySort(BookSort.TITLE)
+        assertEquals(SortDirection.DESCENDING, repository.settings.first().librarySortDirection)
+
+        repository.setLibrarySort(BookSort.RATING)
+        assertEquals(SortDirection.DESCENDING, repository.settings.first().librarySortDirection)
+        repository.setLibrarySort(BookSort.AUTHOR)
+        assertEquals(SortDirection.ASCENDING, repository.settings.first().librarySortDirection)
+    }
+
+    @Test
+    fun `an install from before directions sorts each field the usual way`() = runTest {
+        val dataStore = createDataStore()
+        dataStore.edit { it[stringPreferencesKey(DefaultAppPreferencesRepository.KEY_LIBRARY_SORT)] = "TITLE" }
+
+        val settings = DefaultAppPreferencesRepository(dataStore).settings.first()
+
+        assertEquals(BookSort.TITLE, settings.librarySort)
+        assertEquals(SortDirection.ASCENDING, settings.librarySortDirection)
     }
 }

@@ -504,4 +504,11 @@
     <string name="edit_find_not_found">%1$s has no cover for this book</string>
     <string name="edit_find_failed">Couldn\'t reach %1$s. Check your connection.</string>
     <string name="edit_find_link_failed">Couldn\'t get a picture from that link</string>
+
+    <string name="library_sort_a_to_z">A to Z</string>
+    <string name="library_sort_z_to_a">Z to A</string>
+    <string name="library_sort_newest_first">Newest first</string>
+    <string name="library_sort_oldest_first">Oldest first</string>
+    <string name="library_sort_highest_first">Highest first</string>
+    <string name="library_sort_lowest_first">Lowest first</string>
 </resources>

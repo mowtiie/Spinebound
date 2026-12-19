@@ -13,6 +13,7 @@ import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SearchField
+import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeImportRepository
@@ -79,6 +80,24 @@ class LibraryViewModelTest {
         assertEquals(listOf(dracula, emma), viewModel.uiState.value.books)
         assertEquals(BookSort.TITLE, viewModel.uiState.value.sort)
         assertEquals(LibraryLayout.LIST, viewModel.uiState.value.layout)
+    }
+
+    @Test
+    fun `the direction turns the shelf round, and is back to the usual one with another field`() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.onSortSelected(BookSort.TITLE)
+        assertEquals(SortDirection.ASCENDING, viewModel.uiState.value.sortDirection)
+        assertEquals(listOf(dracula, emma), viewModel.uiState.value.books)
+
+        viewModel.onSortDirectionSelected(SortDirection.DESCENDING)
+
+        assertEquals(SortDirection.DESCENDING, viewModel.uiState.value.sortDirection)
+        assertEquals(listOf(emma, dracula), viewModel.uiState.value.books)
+
+        viewModel.onSortSelected(BookSort.DATE_ADDED)
+        assertEquals(SortDirection.DESCENDING, viewModel.uiState.value.sortDirection)
+        viewModel.onSortSelected(BookSort.AUTHOR)
+        assertEquals(SortDirection.ASCENDING, viewModel.uiState.value.sortDirection)
     }
 
     @Test

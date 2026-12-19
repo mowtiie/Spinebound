@@ -6,6 +6,7 @@ import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SearchField
+import com.mowtiie.spinebound.domain.model.SortDirection
 
 // The screen's events, grouped so previews can omit them.
 data class LibraryActions(
@@ -16,6 +17,7 @@ data class LibraryActions(
     val onAddFilesClick: () -> Unit = {},
     val onAddFolderClick: () -> Unit = {},
     val onSortSelected: (BookSort) -> Unit = {},
+    val onSortDirectionSelected: (SortDirection) -> Unit = {},
     val onLayoutSelected: (LibraryLayout) -> Unit = {},
     val onFilterToggled: (BookStatus) -> Unit = {},
     val onFiltersCleared: () -> Unit = {},

@@ -4,33 +4,43 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.SearchField
+import com.mowtiie.spinebound.domain.model.SortDirection
 import java.text.Collator
 import java.util.Locale
 
-fun List<Book>.sortedFor(sort: BookSort): List<Book> {
+// The direction turns the order of the values only. Books with no value (no author, no rating, never opened) stay
+// last, and ties keep to the title, whichever way it goes.
+fun List<Book>.sortedFor(sort: BookSort, direction: SortDirection = sort.defaultDirection): List<Book> {
     // Locale-aware and case-insensitive, so accented titles sort where readers expect them.
     val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
     val byTitle = Comparator<Book> { first, second -> collator.compare(first.title, second.title) }
+    fun Comparator<Book>.directed() = if (direction == SortDirection.DESCENDING) reversed() else this
     return when (sort) {
-        BookSort.TITLE -> sortedWith(byTitle)
+        BookSort.TITLE -> sortedWith(byTitle.directed())
 
-        // Books without an author go last.
         BookSort.AUTHOR -> sortedWith(
             compareBy<Book> { it.author == null }
-                .thenComparator { first, second -> collator.compare(first.author.orEmpty(), second.author.orEmpty()) }
+                .then(
+                    Comparator<Book> { first, second ->
+                        collator.compare(first.author.orEmpty(), second.author.orEmpty())
+                    }.directed()
+                )
                 .then(byTitle)
         )
 
-        // Never-opened books follow the read ones, newest first.
+        // Never-opened books follow the read ones, the newest added first.
         BookSort.RECENTLY_READ -> sortedWith(
-            compareByDescending<Book> { it.lastOpenedAt ?: Long.MIN_VALUE }.thenByDescending { it.addedAt }
+            compareBy<Book> { it.lastOpenedAt == null }
+                .then(compareBy<Book> { it.lastOpenedAt ?: 0L }.directed())
+                .thenByDescending { it.addedAt }
         )
 
-        BookSort.DATE_ADDED -> sortedByDescending { it.addedAt }
+        BookSort.DATE_ADDED -> sortedWith(compareBy<Book> { it.addedAt }.directed())
 
-        // Best first, with the unrated after the rated.
         BookSort.RATING -> sortedWith(
-            compareBy<Book> { it.rating == null }.thenByDescending { it.rating ?: 0 }.then(byTitle)
+            compareBy<Book> { it.rating == null }
+                .then(compareBy<Book> { it.rating ?: 0 }.directed())
+                .then(byTitle)
         )
     }
 }

@@ -59,6 +59,7 @@ import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.ui.components.OptionChip
 import com.mowtiie.spinebound.ui.components.SectionTitle
 import com.mowtiie.spinebound.ui.components.Tooltip
@@ -72,6 +73,7 @@ internal fun LibraryFilterSheet(
     filters: Set<BookStatus>,
     isFavoritesOnly: Boolean,
     sort: BookSort,
+    sortDirection: SortDirection,
     layout: LibraryLayout,
     groupLevel: GroupLevel?,
     groupValues: Map<GroupField, List<String>>,
@@ -82,6 +84,7 @@ internal fun LibraryFilterSheet(
     onFavoritesToggle: () -> Unit,
     onFiltersClear: () -> Unit,
     onSortSelect: (BookSort) -> Unit,
+    onSortDirectionSelect: (SortDirection) -> Unit,
     onLayoutSelect: (LibraryLayout) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -90,9 +93,9 @@ internal fun LibraryFilterSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         FilterSheetContent(
-            available, filters, isFavoritesOnly, sort, layout, groupLevel, groupValues, horizontalMargin,
-            onGroupFieldSelect, onGroupValueSelect, onFilterToggle, onFavoritesToggle, onFiltersClear,
-            onSortSelect, onLayoutSelect
+            available, filters, isFavoritesOnly, sort, sortDirection, layout, groupLevel, groupValues,
+            horizontalMargin, onGroupFieldSelect, onGroupValueSelect, onFilterToggle, onFavoritesToggle,
+            onFiltersClear, onSortSelect, onSortDirectionSelect, onLayoutSelect
         )
     }
 }
@@ -104,6 +107,7 @@ private fun FilterSheetContent(
     filters: Set<BookStatus>,
     isFavoritesOnly: Boolean,
     sort: BookSort,
+    sortDirection: SortDirection,
     layout: LibraryLayout,
     groupLevel: GroupLevel?,
     groupValues: Map<GroupField, List<String>>,
@@ -114,6 +118,7 @@ private fun FilterSheetContent(
     onFavoritesToggle: () -> Unit,
     onFiltersClear: () -> Unit,
     onSortSelect: (BookSort) -> Unit,
+    onSortDirectionSelect: (SortDirection) -> Unit,
     onLayoutSelect: (LibraryLayout) -> Unit
 ) {
     Column(
@@ -147,6 +152,7 @@ private fun FilterSheetContent(
                 OptionChip(stringResource(option.label()), option == sort) { onSortSelect(option) }
             }
         }
+        SortDirectionButtons(sort, sortDirection, onSortDirectionSelect)
         SectionTitle(R.string.library_layout, Modifier.padding(top = 8.dp))
         LayoutButtons(layout, onLayoutSelect)
     }
@@ -274,6 +280,58 @@ private fun LayoutButtons(layout: LibraryLayout, onSelect: (LibraryLayout) -> Un
     }
 }
 
+// The two ways round, worded for the field: the one it usually has first, then its reverse.
+@Composable
+private fun SortDirectionButtons(sort: BookSort, direction: SortDirection, onSelect: (SortDirection) -> Unit) {
+    val usual = sort.defaultDirection
+    val options = listOf(
+        usual,
+        if (usual ==
+            SortDirection.ASCENDING
+        ) {
+            SortDirection.DESCENDING
+        } else {
+            SortDirection.ASCENDING
+        }
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
+        options.forEachIndexed { index, option ->
+            ToggleButton(
+                checked = direction == option,
+                onCheckedChange = { onSelect(option) },
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { role = Role.RadioButton },
+                shapes = if (index == 0) {
+                    ButtonGroupDefaults.connectedLeadingButtonShapes()
+                } else {
+                    ButtonGroupDefaults.connectedTrailingButtonShapes()
+                },
+                // The default unchecked container is nearly the sheet's own color.
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                )
+            ) { Text(stringResource(option.label(sort))) }
+        }
+    }
+}
+
+@StringRes
+private fun SortDirection.label(sort: BookSort): Int = when (sort) {
+    BookSort.TITLE, BookSort.AUTHOR ->
+        if (this == SortDirection.ASCENDING) R.string.library_sort_a_to_z else R.string.library_sort_z_to_a
+
+    BookSort.RECENTLY_READ, BookSort.DATE_ADDED ->
+        if (this == SortDirection.ASCENDING) R.string.library_sort_oldest_first else R.string.library_sort_newest_first
+
+    BookSort.RATING ->
+        if (this == SortDirection.ASCENDING) R.string.library_sort_lowest_first else R.string.library_sort_highest_first
+}
+
 private class LayoutOption(
     val layout: LibraryLayout,
     @DrawableRes val icon: Int,
@@ -351,6 +409,7 @@ private fun FilterSheetContentPreview() {
                 filters = setOf(BookStatus.READING),
                 isFavoritesOnly = true,
                 sort = BookSort.RECENTLY_READ,
+                sortDirection = SortDirection.DESCENDING,
                 layout = LibraryLayout.GRID,
                 groupLevel = GroupLevel(GroupField.AUTHOR),
                 groupValues = mapOf(GroupField.AUTHOR to listOf("Jane Austen")),
@@ -361,6 +420,7 @@ private fun FilterSheetContentPreview() {
                 onFavoritesToggle = {},
                 onFiltersClear = {},
                 onSortSelect = {},
+                onSortDirectionSelect = {},
                 onLayoutSelect = {}
             )
         }

@@ -9,6 +9,7 @@ import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SearchField
+import com.mowtiie.spinebound.domain.model.SortDirection
 
 data class LibraryUiState(
     val isLoading: Boolean = true,
@@ -25,6 +26,7 @@ data class LibraryUiState(
     val libraryFilters: Set<BookStatus> = emptySet(),
     val libraryFavoritesOnly: Boolean = false,
     val sort: BookSort = BookSort.RECENTLY_READ,
+    val sortDirection: SortDirection = BookSort.RECENTLY_READ.defaultDirection,
     val layout: LibraryLayout = LibraryLayout.GRID,
     val searchResults: List<Book> = emptyList(),
     // Where the search looks; none means the title and the author.

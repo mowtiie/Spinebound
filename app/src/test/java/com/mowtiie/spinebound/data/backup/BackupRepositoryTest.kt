@@ -15,6 +15,7 @@ import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import kotlinx.coroutines.Dispatchers
@@ -458,5 +459,25 @@ class BackupRepositoryTest : ImporterTest() {
 
         assertNull(books().single().isbn)
         assertNull(database.bookEditsDao().getByBookId(books().single().id))
+    }
+
+    @Test
+    fun `the sort direction comes back, and a file from before it leaves the field's usual one`() = runTest {
+        appPreferences.emit(AppSettings(librarySort = BookSort.TITLE, librarySortDirection = SortDirection.DESCENDING))
+        repository.export("file:backup")
+        appPreferences.emit(AppSettings())
+
+        repository.import("file:backup")
+
+        assertEquals(BookSort.TITLE, appPreferences.settings.first().librarySort)
+        assertEquals(SortDirection.DESCENDING, appPreferences.settings.first().librarySortDirection)
+
+        files.written["file:old"] = files.written.getValue("file:backup")
+            .replace(Regex("\\s*\"librarySortDirection\": \"[A-Z]+\","), "")
+        appPreferences.emit(AppSettings())
+
+        repository.import("file:old")
+
+        assertEquals(SortDirection.ASCENDING, appPreferences.settings.first().librarySortDirection)
     }
 }

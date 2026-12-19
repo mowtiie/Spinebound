@@ -16,6 +16,7 @@ import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SearchField
+import com.mowtiie.spinebound.domain.model.SortDirection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -62,7 +63,7 @@ class LibraryViewModel @Inject constructor(
         } else {
             all
         }
-        val sorted = books.sortedFor(settings.librarySort)
+        val sorted = books.sortedFor(settings.librarySort, settings.librarySortDirection)
         // Hidden missing books cannot be asked for either.
         val availableFilters = BookStatus.entries.filterNot {
             it == BookStatus.MISSING && settings.missingBooksBehavior == MissingBooksBehavior.REMOVE
@@ -82,6 +83,7 @@ class LibraryViewModel @Inject constructor(
             libraryFilters = libraryFilters,
             libraryFavoritesOnly = settings.libraryFavoritesOnly,
             sort = settings.librarySort,
+            sortDirection = settings.librarySortDirection,
             layout = settings.libraryLayout,
             // Nothing is looked for, or listed, until there is something to look for.
             searchResults = if (interaction.query.isBlank()) {
@@ -104,6 +106,10 @@ class LibraryViewModel @Inject constructor(
 
     fun onSortSelected(sort: BookSort) {
         viewModelScope.launch { appPreferencesRepository.setLibrarySort(sort) }
+    }
+
+    fun onSortDirectionSelected(direction: SortDirection) {
+        viewModelScope.launch { appPreferencesRepository.setLibrarySortDirection(direction) }
     }
 
     fun onLayoutSelected(layout: LibraryLayout) {

@@ -44,6 +44,7 @@ fun LibraryRoute(
             onAddFilesClick = { filePicker.launch(arrayOf("application/epub+zip")) },
             onAddFolderClick = { folderPicker.launch(null) },
             onSortSelected = viewModel::onSortSelected,
+            onSortDirectionSelected = viewModel::onSortDirectionSelected,
             onLayoutSelected = viewModel::onLayoutSelected,
             onFilterToggled = viewModel::onFilterToggled,
             onFiltersCleared = viewModel::onFiltersCleared,

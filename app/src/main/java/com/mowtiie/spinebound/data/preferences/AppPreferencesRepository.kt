@@ -14,6 +14,7 @@ import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -29,7 +30,10 @@ interface AppPreferencesRepository {
 
     suspend fun setContrastLevel(contrastLevel: ContrastLevel)
 
+    // Choosing another field goes back to its usual direction; choosing the one already chosen changes nothing.
     suspend fun setLibrarySort(sort: BookSort)
+
+    suspend fun setLibrarySortDirection(direction: SortDirection)
 
     suspend fun setLibraryLayout(layout: LibraryLayout)
 
@@ -63,7 +67,15 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     override suspend fun setContrastLevel(contrastLevel: ContrastLevel) = set(CONTRAST_LEVEL, contrastLevel.name)
 
-    override suspend fun setLibrarySort(sort: BookSort) = set(LIBRARY_SORT, sort.name)
+    override suspend fun setLibrarySort(sort: BookSort) {
+        dataStore.edit {
+            val isChange = it.enum(LIBRARY_SORT, AppSettings().librarySort) != sort
+            it[LIBRARY_SORT] = sort.name
+            if (isChange) it[LIBRARY_SORT_DIRECTION] = sort.defaultDirection.name
+        }
+    }
+
+    override suspend fun setLibrarySortDirection(direction: SortDirection) = set(LIBRARY_SORT_DIRECTION, direction.name)
 
     override suspend fun setLibraryLayout(layout: LibraryLayout) = set(LIBRARY_LAYOUT, layout.name)
 
@@ -109,11 +121,14 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     private fun Preferences.toAppSettings(): AppSettings {
         val defaults = AppSettings()
+        val librarySort = enum(LIBRARY_SORT, defaults.librarySort)
         return AppSettings(
             themeMode = enum(THEME_MODE, defaults.themeMode),
             dynamicColor = this[DYNAMIC_COLOR] ?: defaults.dynamicColor,
             contrastLevel = enum(CONTRAST_LEVEL, defaults.contrastLevel),
-            librarySort = enum(LIBRARY_SORT, defaults.librarySort),
+            librarySort = librarySort,
+            // Without one chosen, the field's usual direction, which is how an install from before it had none sorts.
+            librarySortDirection = enum(LIBRARY_SORT_DIRECTION, librarySort.defaultDirection),
             libraryLayout = enum(LIBRARY_LAYOUT, defaults.libraryLayout),
             // A name this version does not know is dropped, not a reason to fail.
             libraryFilters = this[LIBRARY_FILTERS].orEmpty()
@@ -139,6 +154,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_DYNAMIC_COLOR = "dynamic_color"
         const val KEY_CONTRAST_LEVEL = "contrast_level"
         const val KEY_LIBRARY_SORT = "library_sort"
+        const val KEY_LIBRARY_SORT_DIRECTION = "library_sort_direction"
         const val KEY_LIBRARY_LAYOUT = "library_layout"
         const val KEY_LIBRARY_FILTERS = "library_filters"
         const val KEY_LIBRARY_FAVORITES_ONLY = "library_favorites_only"
@@ -153,6 +169,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         private val DYNAMIC_COLOR = booleanPreferencesKey(KEY_DYNAMIC_COLOR)
         private val CONTRAST_LEVEL = stringPreferencesKey(KEY_CONTRAST_LEVEL)
         private val LIBRARY_SORT = stringPreferencesKey(KEY_LIBRARY_SORT)
+        private val LIBRARY_SORT_DIRECTION = stringPreferencesKey(KEY_LIBRARY_SORT_DIRECTION)
         private val LIBRARY_LAYOUT = stringPreferencesKey(KEY_LIBRARY_LAYOUT)
         private val LIBRARY_FILTERS = stringSetPreferencesKey(KEY_LIBRARY_FILTERS)
         private val LIBRARY_FAVORITES_ONLY = booleanPreferencesKey(KEY_LIBRARY_FAVORITES_ONLY)

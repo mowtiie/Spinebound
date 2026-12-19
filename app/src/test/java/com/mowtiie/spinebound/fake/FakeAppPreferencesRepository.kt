@@ -8,6 +8,7 @@ import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,7 +24,22 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
         flow.emit(value)
     }
 
-    override suspend fun setLibrarySort(sort: BookSort) = emit(current.copy(librarySort = sort))
+    override suspend fun setLibrarySort(sort: BookSort) = emit(
+        current.copy(
+            librarySort = sort,
+            // Another field goes back to its usual direction, as the real one does.
+            librarySortDirection = if (sort ==
+                current.librarySort
+            ) {
+                current.librarySortDirection
+            } else {
+                sort.defaultDirection
+            }
+        )
+    )
+
+    override suspend fun setLibrarySortDirection(direction: SortDirection) =
+        emit(current.copy(librarySortDirection = direction))
 
     override suspend fun setLibraryLayout(layout: LibraryLayout) = emit(current.copy(libraryLayout = layout))
 

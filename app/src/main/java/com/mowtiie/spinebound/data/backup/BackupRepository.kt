@@ -33,6 +33,7 @@ import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.ThemeMode
@@ -321,6 +322,7 @@ private fun AppSettings.toBackup() = AppSettingsBackup(
     dynamicColor = dynamicColor,
     contrastLevel = contrastLevel.name,
     librarySort = librarySort.name,
+    librarySortDirection = librarySortDirection.name,
     libraryLayout = libraryLayout.name,
     libraryFilters = libraryFilters.map { it.name },
     keepScreenOn = keepScreenOn,
@@ -354,6 +356,8 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
     dynamicColor?.let { preferences.setDynamicColor(it) }
     enumOrNull<ContrastLevel>(contrastLevel)?.let { preferences.setContrastLevel(it) }
     enumOrNull<BookSort>(librarySort)?.let { preferences.setLibrarySort(it) }
+    // After the field, which puts its usual direction back when it changes.
+    enumOrNull<SortDirection>(librarySortDirection)?.let { preferences.setLibrarySortDirection(it) }
     enumOrNull<LibraryLayout>(libraryLayout)?.let { preferences.setLibraryLayout(it) }
     keepScreenOn?.let { preferences.setKeepScreenOn(it) }
     volumeKeysTurnPages?.let { preferences.setVolumeKeysTurnPages(it) }

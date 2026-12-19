@@ -290,6 +290,7 @@ fun LibraryScreen(
                 filters = uiState.libraryFilters,
                 isFavoritesOnly = uiState.libraryFavoritesOnly,
                 sort = uiState.sort,
+                sortDirection = uiState.sortDirection,
                 layout = uiState.layout,
                 groupLevel = uiState.groupLevel,
                 groupValues = uiState.groupValues,
@@ -300,6 +301,7 @@ fun LibraryScreen(
                 onFavoritesToggle = actions.onFavoritesFilterToggled,
                 onFiltersClear = actions.onFiltersCleared,
                 onSortSelect = actions.onSortSelected,
+                onSortDirectionSelect = actions.onSortDirectionSelected,
                 onLayoutSelect = actions.onLayoutSelected,
                 onDismiss = { isFilterSheetOpen = false }
             )

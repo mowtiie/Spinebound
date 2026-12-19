@@ -30,12 +30,19 @@ Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expr
 
 ## Screenshots
 
-<div align="center">
-  <img src="metadata/en-US/images/phoneScreenshots/screenshot-1.png" alt="The library on Android" width="23%" />
-  <img src="metadata/en-US/images/phoneScreenshots/screenshot-2.png" alt="Reading a book" width="23%" />
-  <img src="metadata/en-US/images/phoneScreenshots/screenshot-3.png" alt="Highlights in the Notebook" width="23%" />
-  <img src="metadata/en-US/images/phoneScreenshots/screenshot-4.png" alt="Editing a book's details and changing its cover" width="23%" />
-</div>
+<p align="center">
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-1.jpg"><img width="200" alt="Your library" src="metadata/en-US/images/phoneScreenshots/screenshot-1.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-2.jpg"><img width="200" alt="Reading a book" src="metadata/en-US/images/phoneScreenshots/screenshot-2.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-3.jpg"><img width="200" alt="Highlighting a passage" src="metadata/en-US/images/phoneScreenshots/screenshot-3.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-4.jpg"><img width="200" alt="The Notebook" src="metadata/en-US/images/phoneScreenshots/screenshot-4.jpg"></a>
+</p>
+
+<p align="center">
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-5.jpg"><img width="200" alt="Book details" src="metadata/en-US/images/phoneScreenshots/screenshot-5.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-6.jpg"><img width="200" alt="Editing a book's details and changing its cover" src="metadata/en-US/images/phoneScreenshots/screenshot-6.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-7.jpg"><img width="200" alt="Dark theme" src="metadata/en-US/images/phoneScreenshots/screenshot-7.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-8.jpg"><img width="200" alt="The continue reading shelf" src="metadata/en-US/images/phoneScreenshots/screenshot-8.jpg"></a>
+</p>
 
 ## Getting started
 

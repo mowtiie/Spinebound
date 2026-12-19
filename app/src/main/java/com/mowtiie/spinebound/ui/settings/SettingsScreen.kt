@@ -405,7 +405,7 @@ private fun aboutRows(actions: SettingsActions, version: String) = listOf(
     ),
     SettingRow.Entry(
         stringResource(R.string.settings_source),
-        stringResource(R.string.settings_source_url),
+        stringResource(R.string.settings_source_summary),
         onClick = actions.onSourceClick
     ),
     SettingRow.Entry(

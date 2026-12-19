@@ -363,7 +363,7 @@
     <string name="settings_tap_zones">Tap the sides to turn pages</string>
     <string name="settings_volume_keys">Volume keys turn pages</string>
     <string name="settings_continue_reading">Continue reading shelf</string>
-    <string name="settings_continue_reading_summary">Show the books you have started above your library</string>
+    <string name="settings_continue_reading_summary">Started books above the shelf</string>
     <string name="settings_keep_screen_on">Keep the screen on</string>
     <string name="settings_library">Library</string>
     <string name="settings_watched_folders_summary">Folders checked for new books</string>
@@ -394,6 +394,7 @@
     <string name="settings_author_url" translatable="false">https://github.com/mowtiie</string>
     <string name="settings_easter_egg" translatable="false">Hilow</string>
     <string name="settings_source">Source code</string>
+    <string name="settings_source_summary">View the project on GitHub</string>
     <string name="settings_source_url" translatable="false">https://github.com/mowtiie/Spinebound</string>
     <string name="settings_license">License</string>
     <string name="settings_support">Support the developer</string>

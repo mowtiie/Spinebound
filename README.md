@@ -31,9 +31,10 @@ Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expr
 ## Screenshots
 
 <div align="center">
-  <img src="metadata/en-US/images/phoneScreenshots/screenshot-1.png" alt="The library on Android" width="30%" />
-  <img src="metadata/en-US/images/phoneScreenshots/screenshot-2.png" alt="Reading a book" width="30%" />
-  <img src="metadata/en-US/images/phoneScreenshots/screenshot-3.png" alt="Highlights and notes" width="30%" />
+  <img src="metadata/en-US/images/phoneScreenshots/screenshot-1.png" alt="The library on Android" width="23%" />
+  <img src="metadata/en-US/images/phoneScreenshots/screenshot-2.png" alt="Reading a book" width="23%" />
+  <img src="metadata/en-US/images/phoneScreenshots/screenshot-3.png" alt="Highlights in the Notebook" width="23%" />
+  <img src="metadata/en-US/images/phoneScreenshots/screenshot-4.png" alt="Editing a book's details and changing its cover" width="23%" />
 </div>
 
 ## Getting started

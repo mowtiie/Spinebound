@@ -7,13 +7,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2] - 2026-12-20
+
 ### Added
 
-- Automatic backups: your library is saved to a folder you choose, daily, weekly or monthly.
-- A "Support the developer" link in Settings, and the About section in a new order.
-- Group the library by author, publisher, series or tags, or narrow it to one author, publisher, series or tag, from the Library Filter sheet. Series and tags are read from your books, which are checked again in the background once.
+- Edit a book's details: title, subtitle, authors, publisher, series and its position, language, publication date, ISBN, translator, editor, illustrator, description and tags. Your changes are kept apart from the file, so a rescan never undoes them, and any field, or all of them, can be restored.
+- Books now show more of what they declare: subtitle, ISBN, publication date, translator, editor and illustrator.
+- Change a book's cover from your device, Open Library, Apple Books or a link, restore the book's own, and save a cover image from the full-screen viewer. Looking a cover up sends only the ISBN, or the title and author, to the provider you pick. This adds the Internet permission, which is used for nothing else.
+- Sort the library either way: ascending or descending for every sort, with the usual direction first.
+- Sort the history by last read, title, author or progress, either way, in a sheet like the library's. The choice is remembered and backed up.
+- A "Continue reading shelf" setting, off by default: books you have started in a carousel above your library.
+- Pull the library down to look for new books in your watched folders.
+- Progress while adding books shows in the Library app bar, so the books no longer move.
+- Backups now include your edits, sort choices and the new setting.
+
+### Changed
+
+- Bookmarks is now the Notebook, with tabs for Bookmarks, Highlights and Notes, and a search that can look in any of them.
+- The history's search looks and works like the library's, and the history can be sorted.
+- Library search looks in titles and authors only, without field chips.
+- Remove is in the menu for selected books, and Book details has Favorite, Edit and Remove in that order.
+- After a crash, the report opens on a full screen with Copy and Save to file, instead of a small dialog.
+- A springier feel: buttons change shape as you press them, empty screens have a shaped badge, History, Notebook and Settings have a large title that folds away as you scroll, and the progress line wavers while you are reading a book.
+
+### Fixed
+
+- The app no longer closes when you choose Select all in the Library with one book selected.
+
+## [1.1] - 2026-12-18
+
+### Added
+
+- Automatic backups: your library is saved to a folder you choose, daily, weekly or monthly, keeping the newest 3, 5, 10 or 20.
+- Group the library by author, publisher, series or tags, or show only one author, publisher, series or tag, from the Library Filter sheet. Series and tags are read from your books, which are checked again once in the background.
 - A button while reading that rotates the screen, even with auto-rotate off.
-- Actions for selected books are in the top bar, which shows how many are selected.
+- A "Support the developer" link in Settings.
+
+### Changed
+
+- The actions for selected books are in the top bar, which now shows how many are selected, with Book details there while one book is selected.
+- The About section is in a new order.
+- The back to top button has its own color, and "Clear filters" is a proper button.
+
+## [1.0] - 2026-12-12
+
+First release of Spinebound.
+
+### Added
+
 - App foundation with an empty library screen.
 - Spinebound's own blue theme in light and dark, with wallpaper colors as an option on Android 12 and later.
 - A launcher icon, with a themed version for Android 13 and later.

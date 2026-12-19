@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.mowtiie.spinebound.ui.details
 
 import android.content.res.Configuration
@@ -33,9 +35,10 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -43,7 +46,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
@@ -57,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -80,7 +81,6 @@ import com.mowtiie.spinebound.ui.components.SettingRow
 import com.mowtiie.spinebound.ui.components.SettingsGroup
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
-import com.mowtiie.spinebound.ui.components.TooltipIconButtonStyle
 import com.mowtiie.spinebound.ui.components.formatPublishedDate
 import com.mowtiie.spinebound.ui.components.sharedCover
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
@@ -123,7 +123,7 @@ fun BookDetailsScreen(
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val margin = if (isAtLeastMedium) 24.dp else 16.dp
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     var isConfirmingRemoval by rememberSaveable { mutableStateOf(false) }
     LocateResultSnackbar(uiState.locateResult, snackbarHostState, onLocateResultShown)
@@ -132,8 +132,10 @@ fun BookDetailsScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { AppBarTitle(stringResource(R.string.details_title)) },
+            LargeFlexibleTopAppBar(
+                // The book's own title, large until the page is scrolled; the author is its subtitle.
+                title = { AppBarTitle(uiState.book?.title ?: stringResource(R.string.details_title), maxLines = 2) },
+                subtitle = uiState.book?.author?.let { author -> { Text(author) } },
                 navigationIcon = {
                     TooltipIconButton(
                         icon = if (isInPane) R.drawable.ic_close else R.drawable.ic_arrow_back,
@@ -291,18 +293,14 @@ private fun Modifier.viewable(book: Book, onClick: () -> Unit): Modifier {
     return clip(MaterialTheme.shapes.small).clickable(onClickLabel = label, onClick = onClick)
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Summary(book: Book, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = book.title,
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineSmall
-        )
+        // The title and the author are in the app bar.
         book.subtitle?.let {
             Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        book.author?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         val percent = (book.progression * 100).roundToInt()
         val chapter = book.locator?.title
         Text(
@@ -314,11 +312,20 @@ private fun Summary(book: Book, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        LinearProgressIndicator(
-            progress = { book.progression },
-            modifier = Modifier.fillMaxWidth(),
-            trackColor = LocalProgressTrack.current
-        )
+        // Wavy while the book is being read, flat when it has not been started or is done.
+        if (book.progression > 0f && !book.isFinished) {
+            LinearWavyProgressIndicator(
+                progress = { book.progression },
+                modifier = Modifier.fillMaxWidth(),
+                trackColor = LocalProgressTrack.current
+            )
+        } else {
+            LinearProgressIndicator(
+                progress = { book.progression },
+                modifier = Modifier.fillMaxWidth(),
+                trackColor = LocalProgressTrack.current
+            )
+        }
     }
 }
 
@@ -326,6 +333,7 @@ private fun Summary(book: Book, modifier: Modifier = Modifier) {
 private fun ColumnScope.ReadButton(book: Book, onReadClick: () -> Unit) {
     Button(
         onClick = onReadClick,
+        shapes = ButtonDefaults.shapes(),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
@@ -531,7 +539,7 @@ private fun SecondaryActions(
         if (showsBookmarks && !book.isMissing) {
             customItem(
                 buttonGroupContent = {
-                    FilledTonalButton(onClick = onBookmarksClick) {
+                    FilledTonalButton(onClick = onBookmarksClick, shapes = ButtonDefaults.shapes()) {
                         LabelWithIcon(R.drawable.ic_bookmark, bookmarksLabel)
                     }
                 },

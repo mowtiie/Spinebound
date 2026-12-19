@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.mowtiie.spinebound.ui.notebook
 
 import android.content.res.Configuration
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +25,9 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -101,7 +106,12 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
     }
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    // A book's page keeps the small bar, with the book's title already in it.
+    val scrollBehavior = if (isBookPage) {
+        TopAppBarDefaults.pinnedScrollBehavior()
+    } else {
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     UndoSnackbar(uiState.removed, snackbarHostState, actions)
     NotesSavedSnackbar(uiState.areNotesSaved, snackbarHostState, actions.onNotesNoticeShown)
@@ -113,42 +123,64 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
         Scaffold(
             modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
-                TopAppBar(
-                    title = {
-                        AppBarTitle(if (isBookPage) selected.title else stringResource(R.string.nav_notebook))
-                    },
-                    navigationIcon = {
-                        if (isBookPage) {
-                            TooltipIconButton(
-                                R.drawable.ic_arrow_back,
-                                stringResource(R.string.navigate_back),
-                                onClick = actions.onBackToBooks
-                            )
-                        } else {
-                            actions.onMenuClick?.let {
-                                TooltipIconButton(R.drawable.ic_menu, stringResource(R.string.nav_open), onClick = it)
+                val navigationIcon: @Composable () -> Unit = {
+                    if (isBookPage) {
+                        TooltipIconButton(
+                            R.drawable.ic_arrow_back,
+                            stringResource(R.string.navigate_back),
+                            onClick = actions.onBackToBooks
+                        )
+                    } else {
+                        actions.onMenuClick?.let {
+                            TooltipIconButton(R.drawable.ic_menu, stringResource(R.string.nav_open), onClick = it)
+                        }
+                    }
+                }
+                val barActions: @Composable RowScope.() -> Unit = {
+                    if (!uiState.isLoading && uiState.hasBookmarks) {
+                        TooltipIconButton(
+                            R.drawable.ic_search,
+                            stringResource(R.string.notebook_search),
+                            onClick = { isSearchOpen = true }
+                        )
+                        SortMenu(
+                            showsBooks = !isBookPage,
+                            showsBookmarks = selected != null,
+                            uiState = uiState,
+                            actions = actions
+                        )
+                        // Only for a book that is open.
+                        if (selected != null) NotesMenu(uiState.hasNotesToExport, actions)
+                    }
+                }
+                if (isBookPage) {
+                    TopAppBar(
+                        title = { AppBarTitle(selected.title) },
+                        navigationIcon = navigationIcon,
+                        actions = barActions,
+                        scrollBehavior = scrollBehavior
+                    )
+                } else {
+                    LargeFlexibleTopAppBar(
+                        title = { AppBarTitle(stringResource(R.string.nav_notebook)) },
+                        subtitle = if (!uiState.isLoading && uiState.hasBookmarks) {
+                            {
+                                Text(
+                                    pluralStringResource(
+                                        R.plurals.notebook_subtitle,
+                                        uiState.books.size,
+                                        uiState.books.size
+                                    )
+                                )
                             }
-                        }
-                    },
-                    actions = {
-                        if (!uiState.isLoading && uiState.hasBookmarks) {
-                            TooltipIconButton(
-                                R.drawable.ic_search,
-                                stringResource(R.string.notebook_search),
-                                onClick = { isSearchOpen = true }
-                            )
-                            SortMenu(
-                                showsBooks = !isBookPage,
-                                showsBookmarks = selected != null,
-                                uiState = uiState,
-                                actions = actions
-                            )
-                            // Only for a book that is open.
-                            if (selected != null) NotesMenu(uiState.hasNotesToExport, actions)
-                        }
-                    },
-                    scrollBehavior = scrollBehavior
-                )
+                        } else {
+                            null
+                        },
+                        navigationIcon = navigationIcon,
+                        actions = barActions,
+                        scrollBehavior = scrollBehavior
+                    )
+                }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { innerPadding ->

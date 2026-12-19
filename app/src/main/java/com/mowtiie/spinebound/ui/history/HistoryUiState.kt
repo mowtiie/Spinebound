@@ -36,4 +36,6 @@ data class HistoryUiState(
     val searchResults: List<Book> = emptyList()
 ) {
     val isEmpty: Boolean get() = !isLoading && !hasHistory
+
+    val bookCount: Int get() = if (entries.isNotEmpty()) entries.size else groups.sumOf { it.books.size }
 }

@@ -2,10 +2,11 @@ package com.mowtiie.spinebound.ui.edit
 
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.CoverChange
+import com.mowtiie.spinebound.domain.model.CoverProvider
 
 enum class SaveFailure { COVER, OTHER }
 
-enum class FindFailure { NOT_FOUND, UNREACHABLE }
+enum class FindFailure { NOT_FOUND, UNREACHABLE, LINK }
 
 data class EditBookUiState(
     val isLoading: Boolean = true,
@@ -22,8 +23,9 @@ data class EditBookUiState(
     val saveFailure: SaveFailure? = null,
     val isSaved: Boolean = false,
     val isFindingCover: Boolean = false,
-    // Said once, in a snackbar.
-    val findFailure: FindFailure? = null
+    // Said once, in a snackbar; the provider is the one that was asked, for the words.
+    val findFailure: FindFailure? = null,
+    val findProvider: CoverProvider? = null
 ) {
     // The book was removed while it was being edited, so there is nothing left to edit.
     val isGone: Boolean get() = !isLoading && book == null
@@ -41,8 +43,8 @@ data class EditBookUiState(
             is CoverChange.Replace -> true
         }
 
-    // Only with an ISBN to look for, which is the one thing sent.
-    val canFindCover: Boolean get() = !isFindingCover && form.isbn.isNotBlank() && !form.hasIsbnError
+    // A cover is looked for by the title, the ISBN and the author, which a provider asked is told, and nothing else.
+    val canFindCover: Boolean get() = !isFindingCover && form.title.isNotBlank() && !form.hasIsbnError
 
     val canRestoreAll: Boolean get() = isCoverEdited || form.normalized() != original.normalized()
 

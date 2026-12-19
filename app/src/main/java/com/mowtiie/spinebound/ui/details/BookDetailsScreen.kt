@@ -142,15 +142,15 @@ fun BookDetailsScreen(
                     )
                 },
                 actions = {
+                    uiState.book?.let { book ->
+                        FavoriteToggle(book.isFavorite, onFavoriteToggle)
+                    }
                     TooltipIconButton(
                         icon = R.drawable.ic_edit,
                         label = stringResource(R.string.details_edit),
                         onClick = onEditClick,
                         enabled = uiState.book != null
                     )
-                    uiState.book?.let { book ->
-                        FavoriteToggle(book.isFavorite, onFavoriteToggle)
-                    }
                     TooltipIconButton(
                         icon = R.drawable.ic_delete,
                         label = stringResource(R.string.details_remove),

@@ -21,11 +21,14 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookFields
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.CoverChange
+import com.mowtiie.spinebound.domain.model.CoverProvider
+import com.mowtiie.spinebound.domain.model.CoverQuery
 import com.mowtiie.spinebound.domain.model.Isbn
 import com.mowtiie.spinebound.domain.model.MAX_RATING
 import com.mowtiie.spinebound.domain.model.MIN_RATING
 import com.mowtiie.spinebound.domain.model.OnlineCoverResult
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
+import com.mowtiie.spinebound.domain.model.isImageLink
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -83,9 +86,12 @@ interface BookRepository {
     // the book is gone or a new cover could not be read or saved, in which case nothing is changed.
     suspend fun saveEdits(id: Long, fields: BookFields, cover: CoverChange): Boolean
 
-    // Looks the book's cover up online by its ISBN, the only thing that is sent. A cover found is kept as a draft,
-    // for the editor to show and the reader to save as the book's cover or not.
-    suspend fun findOnlineCover(isbn: String): OnlineCoverResult
+    // Looks a cover up at one provider, by the ISBN and else the title and author in the query, which are all that is
+    // sent. A cover found is kept as a draft, for the editor to show and the reader to save as the book's or not.
+    suspend fun findOnlineCover(provider: CoverProvider, query: CoverQuery): OnlineCoverResult
+
+    // The same for a picture at an address the reader typed, which has to be an https link.
+    suspend fun findCoverFromLink(link: String): OnlineCoverResult
 
     // Saves the book's cover as a picture on the device, at the size it can be shown full screen. False if the
     // book has no cover or it could not be written.
@@ -121,16 +127,23 @@ class DefaultBookRepository @Inject constructor(
         return metadataReader.readCover(book.uri, FULL_COVER_WIDTH, FULL_COVER_HEIGHT)
     }
 
-    override suspend fun findOnlineCover(isbn: String): OnlineCoverResult {
-        val valid = Isbn.normalize(isbn) ?: return OnlineCoverResult.NotFound
-        return when (val fetched = onlineCoverFinder.find(valid)) {
-            is FetchedCover.Found ->
-                coverStore.saveDraft(fetched.bytes)?.let { OnlineCoverResult.Found(it) } ?: OnlineCoverResult.Failed
+    override suspend fun findOnlineCover(provider: CoverProvider, query: CoverQuery): OnlineCoverResult {
+        val title = query.title.trim()
+        if (title.isEmpty()) return OnlineCoverResult.NotFound
+        val cleaned = CoverQuery(Isbn.normalize(query.isbn), title, query.author?.trim()?.ifEmpty { null })
+        return draft(onlineCoverFinder.find(provider, cleaned))
+    }
 
-            FetchedCover.NotFound -> OnlineCoverResult.NotFound
+    override suspend fun findCoverFromLink(link: String): OnlineCoverResult =
+        if (isImageLink(link)) draft(onlineCoverFinder.fetch(link.trim())) else OnlineCoverResult.Failed
 
-            FetchedCover.Failed -> OnlineCoverResult.Failed
-        }
+    private suspend fun draft(fetched: FetchedCover): OnlineCoverResult = when (fetched) {
+        is FetchedCover.Found ->
+            coverStore.saveDraft(fetched.bytes)?.let { OnlineCoverResult.Found(it) } ?: OnlineCoverResult.Failed
+
+        FetchedCover.NotFound -> OnlineCoverResult.NotFound
+
+        FetchedCover.Failed -> OnlineCoverResult.Failed
     }
 
     override suspend fun saveCoverImage(id: Long): Boolean {

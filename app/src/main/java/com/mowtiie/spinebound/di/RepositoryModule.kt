@@ -20,8 +20,8 @@ import com.mowtiie.spinebound.data.importer.MediaStoreCoverExporter
 import com.mowtiie.spinebound.data.importer.SafDocumentSource
 import com.mowtiie.spinebound.data.importer.ScanScheduler
 import com.mowtiie.spinebound.data.importer.WorkManagerScanScheduler
+import com.mowtiie.spinebound.data.network.DefaultOnlineCoverFinder
 import com.mowtiie.spinebound.data.network.OnlineCoverFinder
-import com.mowtiie.spinebound.data.network.OpenLibraryCoverFinder
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.BackupPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.DefaultAppPreferencesRepository
@@ -91,7 +91,7 @@ interface RepositoryModule {
     fun bindCoverExporter(exporter: MediaStoreCoverExporter): CoverExporter
 
     @Binds
-    fun bindOnlineCoverFinder(finder: OpenLibraryCoverFinder): OnlineCoverFinder
+    fun bindOnlineCoverFinder(finder: DefaultOnlineCoverFinder): OnlineCoverFinder
 
     @Binds
     fun bindCrashReportStore(store: FileCrashReportStore): CrashReportStore

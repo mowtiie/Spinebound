@@ -6,6 +6,8 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookFields
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.CoverChange
+import com.mowtiie.spinebound.domain.model.CoverProvider
+import com.mowtiie.spinebound.domain.model.CoverQuery
 import com.mowtiie.spinebound.domain.model.OnlineCoverResult
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import kotlinx.coroutines.flow.Flow
@@ -82,8 +84,16 @@ class FakeBookRepository : BookRepository {
 
     var onlineCover: OnlineCoverResult = OnlineCoverResult.NotFound
 
-    override suspend fun findOnlineCover(isbn: String): OnlineCoverResult {
-        calls += "find cover $isbn"
+    val coverQueries = mutableListOf<Pair<CoverProvider, CoverQuery>>()
+
+    override suspend fun findOnlineCover(provider: CoverProvider, query: CoverQuery): OnlineCoverResult {
+        calls += "find cover $provider"
+        coverQueries += provider to query
+        return onlineCover
+    }
+
+    override suspend fun findCoverFromLink(link: String): OnlineCoverResult {
+        calls += "find cover from $link"
         return onlineCover
     }
 

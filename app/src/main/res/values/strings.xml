@@ -431,7 +431,7 @@
         <item quantity="other">%1$s, %2$d books</item>
     </plurals>
     <string name="details_series">Series</string>
-    <string name="details_series_number">%1$s, number %2$s</string>
+    <string name="details_series_number">%1$s, book %2$s</string>
     <string name="details_tags">Tags</string>
 
     <string name="details_edit">Edit details</string>
@@ -461,7 +461,7 @@
     <string name="edit_field_title">Title</string>
     <string name="edit_field_subtitle">Subtitle</string>
     <string name="edit_field_series">Series</string>
-    <string name="edit_field_series_number">Number</string>
+    <string name="edit_field_series_number">Position in series</string>
     <string name="edit_field_authors">Authors</string>
     <string name="edit_field_translators">Translators</string>
     <string name="edit_field_editors">Editors</string>
@@ -489,8 +489,19 @@
     <string name="details_cover_saved">Cover saved to Pictures</string>
     <string name="details_cover_save_failed">Couldn\'t save the cover</string>
 
-    <string name="edit_cover_find">Find on Open Library</string>
+    <string name="cover_provider_open_library">Open Library</string>
+    <string name="cover_provider_apple_books">Apple Books</string>
+    <string name="edit_cover_from_device">From device</string>
+    <string name="edit_cover_from">From %1$s</string>
+    <string name="edit_cover_from_link">From link</string>
+    <string name="edit_link_title">Cover from a link</string>
+    <string name="edit_link_message">The picture is downloaded from this address.</string>
+    <string name="edit_link_label">Link to an image</string>
+    <string name="edit_link_hint">It has to start with https://</string>
+    <string name="edit_link_error">That isn\'t a valid https link</string>
+    <string name="edit_link_download">Download</string>
     <string name="edit_cover_finding">Looking for a cover</string>
-    <string name="edit_find_not_found">Open Library has no cover for this ISBN</string>
-    <string name="edit_find_failed">Couldn\'t reach Open Library. Check your connection.</string>
+    <string name="edit_find_not_found">%1$s has no cover for this book</string>
+    <string name="edit_find_failed">Couldn\'t reach %1$s. Check your connection.</string>
+    <string name="edit_find_link_failed">Couldn\'t get a picture from that link</string>
 </resources>

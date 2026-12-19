@@ -15,15 +15,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -35,8 +43,11 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +68,8 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookFields
 import com.mowtiie.spinebound.domain.model.CoverChange
+import com.mowtiie.spinebound.domain.model.CoverProvider
+import com.mowtiie.spinebound.domain.model.isImageLink
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.BookCoverPicture
@@ -69,7 +82,6 @@ import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 private val TWO_COLUMN_WIDTH = 600.dp
 private val COVER_COLUMN_WIDTH = 240.dp
 private val COMPACT_COVER_WIDTH = 160.dp
-private val NUMBER_FIELD_WIDTH = 144.dp
 
 // Tags can be many, so the field shows more than a line of them.
 private const val TAGS_MIN_LINES = 2
@@ -82,7 +94,8 @@ fun EditBookScreen(
     onCloseClick: () -> Unit,
     onSaveClick: () -> Unit,
     onChooseCoverClick: () -> Unit,
-    onFindCoverClick: () -> Unit,
+    onFindCoverClick: (CoverProvider) -> Unit,
+    onCoverLinkEntered: (String) -> Unit,
     onRestoreCoverClick: () -> Unit,
     onRestoreAllClick: () -> Unit,
     onDiscardConfirm: () -> Unit,
@@ -97,7 +110,7 @@ fun EditBookScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     SaveFailureSnackbar(uiState.saveFailure, snackbarHostState, onSaveFailureShown)
-    FindFailureSnackbar(uiState.findFailure, snackbarHostState, onFindFailureShown)
+    FindFailureSnackbar(uiState.findFailure, uiState.findProvider, snackbarHostState, onFindFailureShown)
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -112,7 +125,19 @@ fun EditBookScreen(
                     )
                 },
                 actions = {
-                    TextButton(onClick = onSaveClick, enabled = uiState.canSave) {
+                    // Filled, as the favorite toggle on the details screen is, and labeled, since this is the action.
+                    Button(
+                        onClick = onSaveClick,
+                        enabled = uiState.canSave,
+                        modifier = Modifier.padding(end = 8.dp),
+                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_check),
+                            contentDescription = null,
+                            modifier = Modifier.size(ButtonDefaults.IconSize)
+                        )
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.edit_save))
                     }
                 },
@@ -140,6 +165,7 @@ fun EditBookScreen(
                         uiState,
                         onChooseCoverClick,
                         onFindCoverClick,
+                        onCoverLinkEntered,
                         onRestoreCoverClick,
                         Modifier.width(COVER_COLUMN_WIDTH)
                     )
@@ -155,6 +181,7 @@ fun EditBookScreen(
                         uiState,
                         onChooseCoverClick,
                         onFindCoverClick,
+                        onCoverLinkEntered,
                         onRestoreCoverClick,
                         Modifier.align(Alignment.CenterHorizontally),
                         coverWidth = COMPACT_COVER_WIDTH
@@ -181,18 +208,30 @@ fun EditBookScreen(
 }
 
 @Composable
-private fun FindFailureSnackbar(failure: FindFailure?, hostState: SnackbarHostState, onShown: () -> Unit) {
+private fun FindFailureSnackbar(
+    failure: FindFailure?,
+    provider: CoverProvider?,
+    hostState: SnackbarHostState,
+    onShown: () -> Unit
+) {
     val resources = LocalResources.current
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(failure) {
         if (failure == null) return@LaunchedEffect
+        val name = provider?.let { resources.getString(it.nameRes()) }.orEmpty()
         val message = when (failure) {
-            FindFailure.NOT_FOUND -> R.string.edit_find_not_found
-            FindFailure.UNREACHABLE -> R.string.edit_find_failed
+            FindFailure.NOT_FOUND -> resources.getString(R.string.edit_find_not_found, name)
+            FindFailure.UNREACHABLE -> resources.getString(R.string.edit_find_failed, name)
+            FindFailure.LINK -> resources.getString(R.string.edit_find_link_failed)
         }
-        hostState.showSnackbar(resources.getString(message))
+        hostState.showSnackbar(message)
         currentOnShown()
     }
+}
+
+private fun CoverProvider.nameRes(): Int = when (this) {
+    CoverProvider.OPEN_LIBRARY -> R.string.cover_provider_open_library
+    CoverProvider.APPLE_BOOKS -> R.string.cover_provider_apple_books
 }
 
 @Composable
@@ -216,7 +255,8 @@ private fun CoverPanel(
     book: Book,
     uiState: EditBookUiState,
     onChooseCoverClick: () -> Unit,
-    onFindCoverClick: () -> Unit,
+    onFindCoverClick: (CoverProvider) -> Unit,
+    onCoverLinkEntered: (String) -> Unit,
     onRestoreCoverClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -227,32 +267,42 @@ private fun CoverPanel(
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
-        CoverEditor(book, uiState, onChooseCoverClick, onFindCoverClick, onRestoreCoverClick, coverWidth = null)
+        CoverEditor(
+            book,
+            uiState,
+            onChooseCoverClick,
+            onFindCoverClick,
+            onCoverLinkEntered,
+            onRestoreCoverClick,
+            coverWidth = null
+        )
     }
 }
 
-// The cover with what can be done to it. Changing it goes straight to the picker, and the other two actions show
-// only while they apply.
+// The cover, and a menu of where a new one can come from. Tapping the cover opens the same menu.
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CoverEditor(
     book: Book,
     uiState: EditBookUiState,
     onChooseCoverClick: () -> Unit,
-    onFindCoverClick: () -> Unit,
+    onFindCoverClick: (CoverProvider) -> Unit,
+    onCoverLinkEntered: (String) -> Unit,
     onRestoreCoverClick: () -> Unit,
     modifier: Modifier = Modifier,
     coverWidth: Dp?
 ) {
+    var isMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var isLinkDialogOpen by rememberSaveable { mutableStateOf(false) }
     val coverModifier = Modifier
         .then(if (coverWidth != null) Modifier.width(coverWidth) else Modifier.fillMaxWidth())
         .sharedCover(book.id)
         .clip(MaterialTheme.shapes.small)
-        .clickable(onClickLabel = stringResource(R.string.edit_change_cover), onClick = onChooseCoverClick)
+        .clickable(onClickLabel = stringResource(R.string.edit_change_cover)) { isMenuOpen = true }
     Column(
         modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // The title on a cover without a picture follows what is typed.
         Box(contentAlignment = Alignment.Center) {
@@ -267,22 +317,106 @@ private fun CoverEditor(
                 LoadingIndicator(Modifier.semantics { contentDescription = description })
             }
         }
-        FilledTonalButton(onClick = onChooseCoverClick, modifier = Modifier.padding(top = 8.dp)) {
-            Icon(
-                painterResource(R.drawable.ic_add_photo_alternate),
-                contentDescription = null,
-                modifier = Modifier.size(ButtonDefaults.IconSize)
-            )
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.edit_change_cover))
-        }
-        if (uiState.canFindCover) {
-            TextButton(onClick = onFindCoverClick) { Text(stringResource(R.string.edit_cover_find)) }
-        }
-        if (uiState.isCoverEdited) {
-            TextButton(onClick = onRestoreCoverClick) { Text(stringResource(R.string.edit_cover_restore)) }
+        Box {
+            FilledTonalButton(onClick = { isMenuOpen = true }) {
+                Icon(
+                    painterResource(R.drawable.ic_add_photo_alternate),
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize)
+                )
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.edit_change_cover))
+            }
+            DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.edit_cover_from_device)) },
+                    onClick = {
+                        isMenuOpen = false
+                        onChooseCoverClick()
+                    }
+                )
+                CoverProvider.entries.forEach { provider ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(stringResource(R.string.edit_cover_from, stringResource(provider.nameRes())))
+                        },
+                        onClick = {
+                            isMenuOpen = false
+                            onFindCoverClick(provider)
+                        },
+                        enabled = uiState.canFindCover
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.edit_cover_from_link)) },
+                    onClick = {
+                        isMenuOpen = false
+                        isLinkDialogOpen = true
+                    },
+                    enabled = !uiState.isFindingCover
+                )
+                if (uiState.isCoverEdited) {
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.edit_cover_restore)) },
+                        onClick = {
+                            isMenuOpen = false
+                            onRestoreCoverClick()
+                        }
+                    )
+                }
+            }
         }
     }
+    if (isLinkDialogOpen) {
+        CoverLinkDialog(
+            onDismiss = { isLinkDialogOpen = false },
+            onDownload = {
+                isLinkDialogOpen = false
+                onCoverLinkEntered(it)
+            }
+        )
+    }
+}
+
+// The picture is fetched from whatever address is typed, which is why the dialog says so.
+@Composable
+private fun CoverLinkDialog(onDismiss: () -> Unit, onDownload: (String) -> Unit) {
+    var link by rememberSaveable { mutableStateOf("") }
+    val isValid = isImageLink(link)
+    val isInvalid = link.isNotBlank() && !isValid
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.edit_link_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.edit_link_message))
+                OutlinedTextField(
+                    value = link,
+                    onValueChange = { link = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.edit_link_label)) },
+                    supportingText = {
+                        Text(stringResource(if (isInvalid) R.string.edit_link_error else R.string.edit_link_hint))
+                    },
+                    isError = isInvalid,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { if (isValid) onDownload(link.trim()) })
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onDownload(link.trim()) }, enabled = isValid) {
+                Text(stringResource(R.string.edit_link_download))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
 }
 
 @Composable
@@ -305,7 +439,9 @@ private fun FormFields(
             onValueChange = { onFormChange(form.copy(title = it)) },
             isEdited = shown.title != base.title,
             onRestore = { onFormChange(form.copy(title = original.title)) },
-            error = if (form.hasTitleError) stringResource(R.string.edit_error_title) else null
+            error = if (form.hasTitleError) stringResource(R.string.edit_error_title) else null,
+            isSingleLine = false,
+            minLines = 1
         )
         EditField(
             label = stringResource(R.string.edit_field_subtitle),
@@ -314,28 +450,24 @@ private fun FormFields(
             isEdited = shown.subtitle != base.subtitle,
             onRestore = { onFormChange(form.copy(subtitle = original.subtitle)) }
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-            EditField(
-                label = stringResource(R.string.edit_field_series),
-                value = form.series,
-                onValueChange = { onFormChange(form.copy(series = it)) },
-                isEdited = shown.series != base.series,
-                onRestore = { onFormChange(form.copy(series = original.series)) },
-                modifier = Modifier.weight(1f),
-                capitalization = KeyboardCapitalization.Words
-            )
-            EditField(
-                label = stringResource(R.string.edit_field_series_number),
-                value = form.seriesNumber,
-                onValueChange = { onFormChange(form.copy(seriesNumber = it)) },
-                isEdited = shown.seriesNumber != base.seriesNumber,
-                onRestore = { onFormChange(form.copy(seriesNumber = original.seriesNumber)) },
-                modifier = Modifier.width(NUMBER_FIELD_WIDTH),
-                hint = stringResource(R.string.edit_hint_number),
-                error = if (form.hasNumberError) stringResource(R.string.edit_error_number) else null,
-                keyboardType = KeyboardType.Decimal
-            )
-        }
+        EditField(
+            label = stringResource(R.string.edit_field_series),
+            value = form.series,
+            onValueChange = { onFormChange(form.copy(series = it)) },
+            isEdited = shown.series != base.series,
+            onRestore = { onFormChange(form.copy(series = original.series)) },
+            capitalization = KeyboardCapitalization.Words
+        )
+        EditField(
+            label = stringResource(R.string.edit_field_series_number),
+            value = form.seriesNumber,
+            onValueChange = { onFormChange(form.copy(seriesNumber = it)) },
+            isEdited = shown.seriesNumber != base.seriesNumber,
+            onRestore = { onFormChange(form.copy(seriesNumber = original.seriesNumber)) },
+            hint = stringResource(R.string.edit_hint_number),
+            error = if (form.hasNumberError) stringResource(R.string.edit_error_number) else null,
+            keyboardType = KeyboardType.Decimal
+        )
 
         Heading(R.string.edit_section_people)
         EditField(
@@ -430,11 +562,22 @@ private fun FormFields(
             imeAction = ImeAction.Done
         )
 
-        TextButton(
+        OutlinedButton(
             onClick = onRestoreAllClick,
-            modifier = Modifier.align(Alignment.End),
-            enabled = uiState.canRestoreAll
-        ) { Text(stringResource(R.string.edit_restore_all)) }
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            enabled = uiState.canRestoreAll,
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_undo),
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize)
+            )
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.edit_restore_all))
+        }
     }
 }
 
@@ -518,6 +661,7 @@ private fun PreviewEdit(uiState: EditBookUiState) {
         onSaveClick = {},
         onChooseCoverClick = {},
         onFindCoverClick = {},
+        onCoverLinkEntered = {},
         onRestoreCoverClick = {},
         onRestoreAllClick = {},
         onDiscardConfirm = {},

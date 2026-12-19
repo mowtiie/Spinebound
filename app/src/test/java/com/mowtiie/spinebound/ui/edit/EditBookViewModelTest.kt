@@ -3,6 +3,8 @@ package com.mowtiie.spinebound.ui.edit
 import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.CoverChange
+import com.mowtiie.spinebound.domain.model.CoverProvider
+import com.mowtiie.spinebound.domain.model.CoverQuery
 import com.mowtiie.spinebound.domain.model.OnlineCoverResult
 import com.mowtiie.spinebound.domain.model.fields
 import com.mowtiie.spinebound.fake.FakeBookRepository
@@ -177,28 +179,49 @@ class EditBookViewModelTest {
     }
 
     @Test
-    fun `a cover can be looked for only with a valid ISBN in the form`() = runTest {
+    fun `a cover can be looked for with a title, and not with an ISBN that is not valid`() = runTest {
         val viewModel = viewModel()
-        assertFalse(viewModel.uiState.value.canFindCover)
+        assertTrue(viewModel.uiState.value.canFindCover)
 
         viewModel.onFormChange(viewModel.uiState.value.form.copy(isbn = "12345"))
         assertFalse(viewModel.uiState.value.canFindCover)
-        viewModel.onFindCoverClick()
-        assertTrue(books.calls.none { it.startsWith("find cover") })
+        viewModel.onFindCoverClick(CoverProvider.OPEN_LIBRARY)
 
-        viewModel.onFormChange(viewModel.uiState.value.form.copy(isbn = "978-0-306-40615-7"))
-        assertTrue(viewModel.uiState.value.canFindCover)
+        viewModel.onFormChange(viewModel.uiState.value.form.copy(isbn = "", title = " "))
+        assertFalse(viewModel.uiState.value.canFindCover)
+        assertTrue(books.coverQueries.isEmpty())
     }
 
     @Test
-    fun `a cover found online becomes the new cover, to be saved or not`() = runTest {
+    fun `the query is the ISBN, the title and the first author in the form`() = runTest {
+        val viewModel = viewModel()
+        viewModel.onFormChange(
+            viewModel.uiState.value.form.copy(
+                isbn = "978-0-306-40615-7",
+                title = " Dracula ",
+                authors = " Bram Stoker, Someone Else"
+            )
+        )
+
+        viewModel.onFindCoverClick(CoverProvider.APPLE_BOOKS)
+
+        assertEquals(
+            listOf(CoverProvider.APPLE_BOOKS to CoverQuery("9780306406157", "Dracula", "Bram Stoker")),
+            books.coverQueries
+        )
+
+        viewModel.onFormChange(viewModel.uiState.value.form.copy(isbn = "", authors = ""))
+        viewModel.onFindCoverClick(CoverProvider.OPEN_LIBRARY)
+        assertEquals(CoverQuery(null, "Dracula", null), books.coverQueries.last().second)
+    }
+
+    @Test
+    fun `a cover found becomes the new cover, to be saved or not`() = runTest {
         val viewModel = viewModel()
         books.onlineCover = OnlineCoverResult.Found("file:///drafts/0.jpg")
-        viewModel.onFormChange(viewModel.uiState.value.form.copy(isbn = "9780306406157"))
 
-        viewModel.onFindCoverClick()
+        viewModel.onFindCoverClick(CoverProvider.OPEN_LIBRARY)
 
-        assertEquals(listOf("find cover 9780306406157"), books.calls)
         val state = viewModel.uiState.value
         assertEquals(CoverChange.Replace("file:///drafts/0.jpg"), state.coverChange)
         assertFalse(state.isFindingCover)
@@ -207,20 +230,41 @@ class EditBookViewModelTest {
     }
 
     @Test
-    fun `no cover online and an unreachable service are told apart, once, and change nothing`() = runTest {
+    fun `no cover and an unreachable provider are told apart, with the provider named, once`() = runTest {
         val viewModel = viewModel()
-        viewModel.onFormChange(viewModel.uiState.value.form.copy(isbn = "9780306406157"))
 
         books.onlineCover = OnlineCoverResult.NotFound
-        viewModel.onFindCoverClick()
+        viewModel.onFindCoverClick(CoverProvider.APPLE_BOOKS)
         assertEquals(FindFailure.NOT_FOUND, viewModel.uiState.value.findFailure)
+        assertEquals(CoverProvider.APPLE_BOOKS, viewModel.uiState.value.findProvider)
         viewModel.onFindFailureShown()
         assertNull(viewModel.uiState.value.findFailure)
 
         books.onlineCover = OnlineCoverResult.Failed
-        viewModel.onFindCoverClick()
+        viewModel.onFindCoverClick(CoverProvider.OPEN_LIBRARY)
         assertEquals(FindFailure.UNREACHABLE, viewModel.uiState.value.findFailure)
+        assertEquals(CoverProvider.OPEN_LIBRARY, viewModel.uiState.value.findProvider)
         assertEquals(CoverChange.Keep, viewModel.uiState.value.coverChange)
         assertFalse(viewModel.uiState.value.isFindingCover)
+    }
+
+    @Test
+    fun `a picture at a link becomes the new cover, and a link that does not work says so`() = runTest {
+        val viewModel = viewModel()
+        books.onlineCover = OnlineCoverResult.Found("file:///drafts/1.jpg")
+
+        viewModel.onCoverLinkEntered("https://example.com/cover.jpg")
+
+        assertEquals(listOf("find cover from https://example.com/cover.jpg"), books.calls)
+        assertEquals(CoverChange.Replace("file:///drafts/1.jpg"), viewModel.uiState.value.coverChange)
+
+        books.onlineCover = OnlineCoverResult.NotFound
+        viewModel.onCoverLinkEntered("https://example.com/gone.jpg")
+        assertEquals(FindFailure.LINK, viewModel.uiState.value.findFailure)
+
+        books.onlineCover = OnlineCoverResult.Failed
+        viewModel.onFindFailureShown()
+        viewModel.onCoverLinkEntered("https://example.com/down.jpg")
+        assertEquals(FindFailure.LINK, viewModel.uiState.value.findFailure)
     }
 }

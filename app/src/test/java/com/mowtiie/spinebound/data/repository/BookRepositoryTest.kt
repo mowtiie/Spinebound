@@ -7,6 +7,8 @@ import com.mowtiie.spinebound.data.importer.PermissionResult
 import com.mowtiie.spinebound.data.network.FetchedCover
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.CoverChange
+import com.mowtiie.spinebound.domain.model.CoverProvider
+import com.mowtiie.spinebound.domain.model.CoverQuery
 import com.mowtiie.spinebound.domain.model.OnlineCoverResult
 import com.mowtiie.spinebound.fake.FakeCoverExporter
 import com.mowtiie.spinebound.fake.FakeCoverImageReader
@@ -342,36 +344,73 @@ class BookRepositoryTest : DatabaseTest() {
         assertNull(database.bookEditsDao().getByBookId(id))
     }
 
-    @Test
-    fun `a cover found online is kept as a draft, looked up by the ISBN without its hyphens`() = runTest {
-        onlineCovers.answers["9780306406157"] = FetchedCover.Found(byteArrayOf(5, 6))
+    private val dracula = CoverQuery("9780306406157", "Dracula", "Bram Stoker")
 
-        val result = repository.findOnlineCover("978-0-306-40615-7")
+    @Test
+    fun `a cover found at a provider is kept as a draft, asked for with a clean query`() = runTest {
+        onlineCovers.answers[CoverProvider.APPLE_BOOKS] = FetchedCover.Found(byteArrayOf(5, 6))
+
+        val result = repository.findOnlineCover(
+            CoverProvider.APPLE_BOOKS,
+            CoverQuery("978-0-306-40615-7", "  Dracula ", " Bram Stoker ")
+        )
 
         val source = (result as OnlineCoverResult.Found).source
-        assertEquals(listOf("9780306406157"), onlineCovers.asked)
+        assertEquals(listOf(CoverProvider.APPLE_BOOKS to dracula), onlineCovers.asked)
         assertEquals(5, covers.saved.getValue(source)[0].toInt())
     }
 
     @Test
-    fun `no cover online, an unreachable service and a draft that cannot be kept are told apart`() = runTest {
-        onlineCovers.answers["9780306406157"] = FetchedCover.NotFound
-        assertEquals(OnlineCoverResult.NotFound, repository.findOnlineCover("9780306406157"))
+    fun `a bad ISBN is dropped from the query and a blank author is none, but the title is still looked for`() =
+        runTest {
+            repository.findOnlineCover(CoverProvider.OPEN_LIBRARY, CoverQuery("12345", "Dracula", "  "))
 
-        onlineCovers.answers["9780306406157"] = FetchedCover.Failed
-        assertEquals(OnlineCoverResult.Failed, repository.findOnlineCover("9780306406157"))
+            assertEquals(listOf(CoverProvider.OPEN_LIBRARY to CoverQuery(null, "Dracula", null)), onlineCovers.asked)
+        }
 
-        onlineCovers.answers["9780306406157"] = FetchedCover.Found(byteArrayOf(1))
+    @Test
+    fun `no cover at a provider, an unreachable one and a draft that cannot be kept are told apart`() = runTest {
+        onlineCovers.answers[CoverProvider.OPEN_LIBRARY] = FetchedCover.NotFound
+        assertEquals(OnlineCoverResult.NotFound, repository.findOnlineCover(CoverProvider.OPEN_LIBRARY, dracula))
+
+        onlineCovers.answers[CoverProvider.OPEN_LIBRARY] = FetchedCover.Failed
+        assertEquals(OnlineCoverResult.Failed, repository.findOnlineCover(CoverProvider.OPEN_LIBRARY, dracula))
+
+        onlineCovers.answers[CoverProvider.OPEN_LIBRARY] = FetchedCover.Found(byteArrayOf(1))
         covers.isFull = true
-        assertEquals(OnlineCoverResult.Failed, repository.findOnlineCover("9780306406157"))
+        assertEquals(OnlineCoverResult.Failed, repository.findOnlineCover(CoverProvider.OPEN_LIBRARY, dracula))
     }
 
     @Test
-    fun `an ISBN that is not valid is never sent`() = runTest {
-        assertEquals(OnlineCoverResult.NotFound, repository.findOnlineCover("12345"))
-        assertEquals(OnlineCoverResult.NotFound, repository.findOnlineCover(""))
+    fun `nothing is asked for a book with no title`() = runTest {
+        assertEquals(
+            OnlineCoverResult.NotFound,
+            repository.findOnlineCover(CoverProvider.OPEN_LIBRARY, CoverQuery(null, " ", null))
+        )
 
         assertTrue(onlineCovers.asked.isEmpty())
+    }
+
+    @Test
+    fun `a picture at a link is kept as a draft, and only an https link is fetched`() = runTest {
+        onlineCovers.links["https://example.com/cover.jpg"] = FetchedCover.Found(byteArrayOf(8))
+
+        val result = repository.findCoverFromLink("  https://example.com/cover.jpg ")
+
+        assertEquals(8, covers.saved.getValue((result as OnlineCoverResult.Found).source)[0].toInt())
+
+        assertEquals(OnlineCoverResult.Failed, repository.findCoverFromLink("http://example.com/cover.jpg"))
+        assertEquals(OnlineCoverResult.Failed, repository.findCoverFromLink("file:///sdcard/cover.jpg"))
+        assertEquals(listOf("https://example.com/cover.jpg"), onlineCovers.fetched)
+    }
+
+    @Test
+    fun `a link with no picture, or that cannot be reached, is told apart`() = runTest {
+        onlineCovers.links["https://example.com/gone.jpg"] = FetchedCover.NotFound
+        onlineCovers.links["https://example.com/down.jpg"] = FetchedCover.Failed
+
+        assertEquals(OnlineCoverResult.NotFound, repository.findCoverFromLink("https://example.com/gone.jpg"))
+        assertEquals(OnlineCoverResult.Failed, repository.findCoverFromLink("https://example.com/down.jpg"))
     }
 
     @Test

@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.domain.model.CoverChange
+import com.mowtiie.spinebound.domain.model.CoverProvider
+import com.mowtiie.spinebound.domain.model.CoverQuery
+import com.mowtiie.spinebound.domain.model.Isbn
 import com.mowtiie.spinebound.domain.model.OnlineCoverResult
 import com.mowtiie.spinebound.domain.model.fields
 import dagger.assisted.Assisted
@@ -94,21 +97,41 @@ class EditBookViewModel @AssistedInject constructor(
         }
     }
 
-    // Looks for the cover of the ISBN in the form, which may be one the reader has just typed.
-    fun onFindCoverClick() {
+    // Looks for a cover from what the form holds, which may be an ISBN or a title the reader has just typed.
+    fun onFindCoverClick(provider: CoverProvider) {
         val state = mutableUiState.value
         if (!state.canFindCover) return
-        mutableUiState.update { it.copy(isFindingCover = true) }
+        val query = CoverQuery(
+            isbn = Isbn.normalize(state.form.isbn),
+            title = state.form.title.trim(),
+            author = splitNames(state.form.authors).firstOrNull()
+        )
+        find(provider) { bookRepository.findOnlineCover(provider, query) }
+    }
+
+    fun onCoverLinkEntered(link: String) {
+        if (mutableUiState.value.isFindingCover) return
+        find(provider = null) { bookRepository.findCoverFromLink(link) }
+    }
+
+    private fun find(provider: CoverProvider?, lookup: suspend () -> OnlineCoverResult) {
+        mutableUiState.update { it.copy(isFindingCover = true, findProvider = provider) }
         viewModelScope.launch {
-            val result = bookRepository.findOnlineCover(state.form.isbn)
+            val result = lookup()
             mutableUiState.update {
                 when (result) {
                     is OnlineCoverResult.Found ->
                         it.copy(isFindingCover = false, coverChange = CoverChange.Replace(result.source))
 
-                    OnlineCoverResult.NotFound -> it.copy(isFindingCover = false, findFailure = FindFailure.NOT_FOUND)
+                    OnlineCoverResult.NotFound -> it.copy(
+                        isFindingCover = false,
+                        findFailure = if (provider == null) FindFailure.LINK else FindFailure.NOT_FOUND
+                    )
 
-                    OnlineCoverResult.Failed -> it.copy(isFindingCover = false, findFailure = FindFailure.UNREACHABLE)
+                    OnlineCoverResult.Failed -> it.copy(
+                        isFindingCover = false,
+                        findFailure = if (provider == null) FindFailure.LINK else FindFailure.UNREACHABLE
+                    )
                 }
             }
         }

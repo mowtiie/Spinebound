@@ -6,7 +6,7 @@
 
 **A quiet place to read your EPUB books.**
 
-Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expressive interface. It works offline, and your books and your reading stay on your device. The one thing that goes online is the optional "Find on Open Library" for a book's cover, which sends only that book's ISBN, and only when you ask.
+Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expressive interface. It works offline, and your books and your reading stay on your device. The only things that go online are the optional cover lookups in the book editor, and only when you ask: "From Open Library" and "From Apple Books" send the book's ISBN, or its title and author, to that service, and "From link" fetches the address you type.
 
 ![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
 

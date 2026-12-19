@@ -65,6 +65,7 @@ fun EditBookRoute(
             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
         onFindCoverClick = viewModel::onFindCoverClick,
+        onCoverLinkEntered = viewModel::onCoverLinkEntered,
         onRestoreCoverClick = viewModel::onCoverRestored,
         onRestoreAllClick = viewModel::onRestoreAll,
         onDiscardConfirm = close,

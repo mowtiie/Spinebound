@@ -7,6 +7,8 @@ import com.mowtiie.spinebound.data.network.FetchedCover
 import com.mowtiie.spinebound.data.network.OnlineCoverFinder
 import com.mowtiie.spinebound.data.readium.PublicationMetadata
 import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
+import com.mowtiie.spinebound.domain.model.CoverProvider
+import com.mowtiie.spinebound.domain.model.CoverQuery
 
 class FakeMetadataReader : PublicationMetadataReader {
     private val books = mutableMapOf<String, PublicationMetadata>()
@@ -93,12 +95,21 @@ class FakeCoverExporter : CoverExporter {
 }
 
 class FakeOnlineCoverFinder : OnlineCoverFinder {
-    // Answers by ISBN; one that is not here has no cover.
-    val answers = mutableMapOf<String, FetchedCover>()
-    val asked = mutableListOf<String>()
+    // Answers by provider; one that is not here has no cover.
+    val answers = mutableMapOf<CoverProvider, FetchedCover>()
+    val asked = mutableListOf<Pair<CoverProvider, CoverQuery>>()
 
-    override suspend fun find(isbn: String): FetchedCover {
-        asked += isbn
-        return answers[isbn] ?: FetchedCover.NotFound
+    // Answers by link.
+    val links = mutableMapOf<String, FetchedCover>()
+    val fetched = mutableListOf<String>()
+
+    override suspend fun find(provider: CoverProvider, query: CoverQuery): FetchedCover {
+        asked += provider to query
+        return answers[provider] ?: FetchedCover.NotFound
+    }
+
+    override suspend fun fetch(link: String): FetchedCover {
+        fetched += link
+        return links[link] ?: FetchedCover.NotFound
     }
 }

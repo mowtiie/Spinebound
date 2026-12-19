@@ -124,13 +124,8 @@
     <string name="nav_open">Open navigation</string>
     <string name="library_search">Search</string>
     <string name="library_search_hint">Search books</string>
-    <string name="library_search_field_title">Title</string>
-    <string name="library_search_field_author">Author</string>
-    <string name="library_search_field_publisher">Publisher</string>
-    <string name="library_search_field_language">Language</string>
-    <string name="library_search_field_description">Description</string>
     <string name="library_search_empty_title">Search your library</string>
-    <string name="library_search_empty_hint">Look for a book by title, author, publisher and more. Use the chips above to choose where to look.</string>
+    <string name="library_search_empty_hint">Look for a book by its title or author.</string>
     <string name="library_search_close">Close search</string>
     <string name="library_search_clear">Clear search</string>
     <string name="library_search_no_results">No matching books</string>

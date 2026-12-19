@@ -3,10 +3,8 @@ package com.mowtiie.spinebound.ui.library
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
-import com.mowtiie.spinebound.domain.model.SearchField
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.fake.testBook
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -33,7 +31,7 @@ class BookSortingTest {
     }
 
     @Test
-    fun `matches the chosen fields, and language by code or name`() {
+    fun `matching looks only in the title and the author`() {
         val walden = testBook(
             id = 4,
             title = "Walden",
@@ -43,14 +41,10 @@ class BookSortingTest {
         )
         val all = books + walden
 
-        assertEquals(listOf(walden), all.matching("ticknor", setOf(SearchField.PUBLISHER)))
+        assertEquals(listOf(walden), all.matching("walden"))
         assertEquals(emptyList<Any>(), all.matching("ticknor"))
-        assertEquals(listOf(walden), all.matching("woods", setOf(SearchField.DESCRIPTION)))
-        assertEquals(listOf(walden), all.matching("de", setOf(SearchField.LANGUAGE)))
-        assertEquals(
-            listOf(walden),
-            all.matching(Locale.forLanguageTag("de").displayName, setOf(SearchField.LANGUAGE))
-        )
+        assertEquals(emptyList<Any>(), all.matching("woods"))
+        assertEquals(emptyList<Any>(), all.matching("german"))
     }
 
     @Test

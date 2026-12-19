@@ -30,9 +30,6 @@ enum class LibraryLayout {
     val isGrid: Boolean get() = this == GRID || this == COVERS
 }
 
-// The parts of a book the library search can look in.
-enum class SearchField { TITLE, AUTHOR, PUBLISHER, LANGUAGE, DESCRIPTION }
-
 // The colors a passage can be marked with. Names are stored.
 enum class HighlightColor { YELLOW, GREEN, BLUE, PINK }
 

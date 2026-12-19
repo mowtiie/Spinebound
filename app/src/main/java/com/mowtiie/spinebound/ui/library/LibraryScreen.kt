@@ -311,8 +311,6 @@ fun LibraryScreen(
             LibrarySearch(
                 textFieldState = searchText,
                 results = uiState.searchResults,
-                fields = uiState.searchFields,
-                onFieldToggle = actions.onSearchFieldToggled,
                 isDocked = isAtLeastMedium,
                 horizontalMargin = horizontalMargin,
                 onResultClick = {

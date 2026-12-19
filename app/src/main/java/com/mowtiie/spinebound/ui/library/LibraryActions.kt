@@ -5,7 +5,6 @@ import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
-import com.mowtiie.spinebound.domain.model.SearchField
 import com.mowtiie.spinebound.domain.model.SortDirection
 
 // The screen's events, grouped so previews can omit them.
@@ -24,7 +23,6 @@ data class LibraryActions(
     val onGroupFieldSelected: (GroupField?) -> Unit = {},
     val onGroupValueSelected: (String?) -> Unit = {},
     val onQueryChanged: (String) -> Unit = {},
-    val onSearchFieldToggled: (SearchField) -> Unit = {},
     val onSelectionToggled: (Long) -> Unit = {},
     val onSelectionCleared: () -> Unit = {},
     val onRemoveSelected: () -> Unit = {},

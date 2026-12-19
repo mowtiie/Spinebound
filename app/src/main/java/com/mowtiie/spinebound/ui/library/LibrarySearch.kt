@@ -1,9 +1,7 @@
 package com.mowtiie.spinebound.ui.library
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +21,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
@@ -54,9 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
-import com.mowtiie.spinebound.domain.model.SearchField
 import com.mowtiie.spinebound.ui.components.BookCover
-import com.mowtiie.spinebound.ui.components.OptionChip
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.searchBottomInset
 
@@ -68,8 +63,6 @@ import com.mowtiie.spinebound.ui.components.searchBottomInset
 internal fun LibrarySearch(
     textFieldState: TextFieldState,
     results: List<Book>,
-    fields: Set<SearchField>,
-    onFieldToggle: (SearchField) -> Unit,
     isDocked: Boolean,
     horizontalMargin: Dp,
     onResultClick: (Long) -> Unit,
@@ -112,7 +105,6 @@ internal fun LibrarySearch(
         // The hint centers in the whole panel; results take only the room they need.
         // Above the keyboard, not behind it.
         Column(if (isHintShown) Modifier.fillMaxSize().imePadding() else Modifier) {
-            FieldChips(fields, onFieldToggle)
             // Nothing is listed until something is typed.
             if (isHintShown) {
                 SearchHint(Modifier.weight(1f))
@@ -155,25 +147,8 @@ internal fun LibrarySearch(
 }
 
 @Composable
-private fun FieldChips(selected: Set<SearchField>, onToggle: (SearchField) -> Unit) {
-    // Scrolls sideways when a large font leaves no room for them all.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .selectableGroup()
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SearchField.entries.forEach { field ->
-            OptionChip(stringResource(field.label()), field in selected) { onToggle(field) }
-        }
-    }
-}
-
-@Composable
 private fun SearchHint(modifier: Modifier = Modifier) {
-    // Centered in what is left under the chips; scrolls when a large font needs more than that.
+    // Centered in the panel; scrolls when a large font needs more than that.
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -200,15 +175,6 @@ private fun SearchHint(modifier: Modifier = Modifier) {
             textAlign = TextAlign.Center
         )
     }
-}
-
-@StringRes
-private fun SearchField.label(): Int = when (this) {
-    SearchField.TITLE -> R.string.library_search_field_title
-    SearchField.AUTHOR -> R.string.library_search_field_author
-    SearchField.PUBLISHER -> R.string.library_search_field_publisher
-    SearchField.LANGUAGE -> R.string.library_search_field_language
-    SearchField.DESCRIPTION -> R.string.library_search_field_description
 }
 
 @Composable

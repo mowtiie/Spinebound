@@ -51,7 +51,6 @@ fun LibraryRoute(
             onGroupFieldSelected = viewModel::onGroupFieldSelected,
             onGroupValueSelected = viewModel::onGroupValueSelected,
             onQueryChanged = viewModel::onQueryChanged,
-            onSearchFieldToggled = viewModel::onSearchFieldToggled,
             onSelectionToggled = viewModel::onSelectionToggled,
             onSelectionCleared = viewModel::onSelectionCleared,
             onRemoveSelected = viewModel::onRemoveSelected,

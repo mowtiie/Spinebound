@@ -1,6 +1,5 @@
 package com.mowtiie.spinebound.ui.library
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.spinebound.core.DefaultDispatcher
@@ -15,7 +14,6 @@ import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
-import com.mowtiie.spinebound.domain.model.SearchField
 import com.mowtiie.spinebound.domain.model.SortDirection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -31,7 +29,6 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
-    private val savedState: SavedStateHandle,
     private val bookRepository: BookRepository,
     private val importRepository: ImportRepository,
     private val appPreferencesRepository: AppPreferencesRepository,
@@ -47,16 +44,12 @@ class LibraryViewModel @Inject constructor(
 
     private val interaction = MutableStateFlow(Interaction())
 
-    // Kept with the screen's saved state, so that they outlast the process as the search text does.
-    private val fieldNames = savedState.getStateFlow(KEY_SEARCH_FIELDS, emptyList<String>())
-
     val uiState: StateFlow<LibraryUiState> = combine(
         bookRepository.observeBooks(),
         appPreferencesRepository.settings,
         interaction,
-        importRepository.state,
-        fieldNames
-    ) { all, settings, interaction, importState, fieldNames ->
+        importRepository.state
+    ) { all, settings, interaction, importState ->
         // Hidden books keep their records, and are back as soon as their files are.
         val books = if (settings.missingBooksBehavior == MissingBooksBehavior.REMOVE) {
             all.filterNot { it.isMissing }
@@ -68,7 +61,6 @@ class LibraryViewModel @Inject constructor(
         val availableFilters = BookStatus.entries.filterNot {
             it == BookStatus.MISSING && settings.missingBooksBehavior == MissingBooksBehavior.REMOVE
         }
-        val fields = SearchField.entries.filter { it.name in fieldNames }.toSet()
         val libraryFilters = settings.libraryFilters.intersect(availableFilters.toSet())
         val groupLevel = settings.libraryGroup
         val shown = sorted.withStatus(libraryFilters).favoritesIf(settings.libraryFavoritesOnly)
@@ -89,12 +81,8 @@ class LibraryViewModel @Inject constructor(
             searchResults = if (interaction.query.isBlank()) {
                 emptyList()
             } else {
-                sorted.matching(
-                    interaction.query,
-                    fields
-                )
+                sorted.matching(interaction.query)
             },
-            searchFields = fields,
             availableFilters = availableFilters,
             // Only books on the shelf can stay selected, so a filter change never acts on hidden ones.
             selectedIds = interaction.selectedIds.intersect(shown.map { it.id }.toSet()),
@@ -146,11 +134,6 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun onQueryChanged(query: String) = interaction.update { it.copy(query = query) }
-
-    fun onSearchFieldToggled(field: SearchField) {
-        val names = fieldNames.value
-        savedState[KEY_SEARCH_FIELDS] = ArrayList(if (field.name in names) names - field.name else names + field.name)
-    }
 
     fun onSelectionToggled(id: Long) = interaction.update {
         it.copy(selectedIds = if (id in it.selectedIds) it.selectedIds - id else it.selectedIds + id)
@@ -238,6 +221,5 @@ class LibraryViewModel @Inject constructor(
     }
 
     private companion object {
-        const val KEY_SEARCH_FIELDS = "search_fields"
     }
 }

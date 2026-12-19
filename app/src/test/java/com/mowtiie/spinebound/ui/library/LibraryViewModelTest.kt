@@ -1,6 +1,5 @@
 package com.mowtiie.spinebound.ui.library
 
-import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
@@ -12,7 +11,6 @@ import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
-import com.mowtiie.spinebound.domain.model.SearchField
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
@@ -35,7 +33,6 @@ class LibraryViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val savedState = SavedStateHandle()
     private val books = FakeBookRepository()
     private val imports = FakeImportRepository()
     private val preferences = FakeAppPreferencesRepository()
@@ -44,7 +41,7 @@ class LibraryViewModelTest {
     private val emma = testBook(id = 2, title = "Emma", author = "Jane Austen")
 
     private suspend fun TestScope.loadedViewModel(): LibraryViewModel {
-        val viewModel = LibraryViewModel(savedState, books, imports, preferences, Dispatchers.Unconfined)
+        val viewModel = LibraryViewModel(books, imports, preferences, Dispatchers.Unconfined)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         preferences.emit(AppSettings())
         books.emit(listOf(dracula, emma))
@@ -53,7 +50,7 @@ class LibraryViewModelTest {
 
     @Test
     fun `is loading, not empty, before the books arrive`() = runTest {
-        val state = LibraryViewModel(savedState, books, imports, preferences, Dispatchers.Unconfined).uiState.value
+        val state = LibraryViewModel(books, imports, preferences, Dispatchers.Unconfined).uiState.value
 
         assertTrue(state.isLoading)
         assertFalse(state.isEmpty)
@@ -293,38 +290,20 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun `search looks in the title and author unless fields are chosen`() = runTest {
+    fun `search looks in the title and author, and leaves the shelf as it was`() = runTest {
         val viewModel = loadedViewModel()
         val walden = testBook(id = 3, title = "Walden", publisher = "Ticknor", language = "en")
         books.emit(listOf(dracula, emma, walden))
 
-        viewModel.onQueryChanged("ticknor")
-        assertTrue(viewModel.uiState.value.searchResults.isEmpty())
-
-        viewModel.onSearchFieldToggled(SearchField.PUBLISHER)
+        viewModel.onQueryChanged("austen")
+        assertEquals(listOf(emma), viewModel.uiState.value.searchResults)
+        viewModel.onQueryChanged("walden")
         assertEquals(listOf(walden), viewModel.uiState.value.searchResults)
 
-        // Chosen fields replace the default; a second one widens the search.
-        viewModel.onQueryChanged("austen")
+        // Not in the publisher or the language.
+        viewModel.onQueryChanged("ticknor")
         assertTrue(viewModel.uiState.value.searchResults.isEmpty())
-        viewModel.onSearchFieldToggled(SearchField.AUTHOR)
-        assertEquals(listOf(emma), viewModel.uiState.value.searchResults)
-
-        viewModel.onSearchFieldToggled(SearchField.PUBLISHER)
-        viewModel.onSearchFieldToggled(SearchField.AUTHOR)
-        assertEquals(emptySet<SearchField>(), viewModel.uiState.value.searchFields)
-        // Searching leaves the shelf as it was.
         assertEquals(3, viewModel.uiState.value.books.size)
-    }
-
-    @Test
-    fun `search fields are restored from saved state`() = runTest {
-        loadedViewModel().onSearchFieldToggled(SearchField.LANGUAGE)
-
-        // As after the process was ended: a new model over the same saved state.
-        val restored = loadedViewModel()
-
-        assertEquals(setOf(SearchField.LANGUAGE), restored.uiState.value.searchFields)
     }
 
     @Test

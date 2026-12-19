@@ -8,7 +8,6 @@ import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
-import com.mowtiie.spinebound.domain.model.SearchField
 import com.mowtiie.spinebound.domain.model.SortDirection
 
 data class LibraryUiState(
@@ -30,7 +29,6 @@ data class LibraryUiState(
     val layout: LibraryLayout = LibraryLayout.GRID,
     val searchResults: List<Book> = emptyList(),
     // Where the search looks; none means the title and the author.
-    val searchFields: Set<SearchField> = emptySet(),
     val availableFilters: List<BookStatus> = BookStatus.entries,
     val selectedIds: Set<Long> = emptySet(),
     // Just removed and still undoable.

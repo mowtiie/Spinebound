@@ -68,6 +68,7 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.FilterField
 import com.mowtiie.spinebound.ui.components.OptionChip
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
@@ -544,27 +545,16 @@ private fun NoMatches(
     }
 }
 
+// The same as the library's, so the screens look alike when there is nothing on them.
 @Composable
 private fun NoBookmarks(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_bookmark),
-            contentDescription = null,
-            modifier = Modifier.padding(bottom = 8.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Text(stringResource(R.string.bookmarks_empty_title), style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = stringResource(R.string.bookmarks_empty_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
+    EmptyState(
+        illustration = R.drawable.ic_bookmark,
+        title = R.string.bookmarks_empty_title,
+        horizontalMargin = 24.dp,
+        modifier = modifier.imePadding(),
+        body = R.string.bookmarks_empty_hint
+    )
 }
 
 @Composable

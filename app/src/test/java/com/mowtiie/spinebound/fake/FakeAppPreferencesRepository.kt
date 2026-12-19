@@ -6,6 +6,7 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.GroupLevel
+import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.SortDirection
@@ -40,6 +41,22 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
 
     override suspend fun setLibrarySortDirection(direction: SortDirection) =
         emit(current.copy(librarySortDirection = direction))
+
+    override suspend fun setHistorySort(sort: HistorySort) = emit(
+        current.copy(
+            historySort = sort,
+            historySortDirection = if (sort ==
+                current.historySort
+            ) {
+                current.historySortDirection
+            } else {
+                sort.defaultDirection
+            }
+        )
+    )
+
+    override suspend fun setHistorySortDirection(direction: SortDirection) =
+        emit(current.copy(historySortDirection = direction))
 
     override suspend fun setLibraryLayout(layout: LibraryLayout) = emit(current.copy(libraryLayout = layout))
 

@@ -8,6 +8,7 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
+import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.SortDirection
@@ -128,5 +129,24 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
 
         assertEquals(BookSort.TITLE, settings.librarySort)
         assertEquals(SortDirection.ASCENDING, settings.librarySortDirection)
+    }
+
+    @Test
+    fun `the history sort and its direction are kept, and another field goes back to its usual one`() = runTest {
+        val repository = DefaultAppPreferencesRepository(createDataStore())
+        assertEquals(HistorySort.LAST_READ, repository.settings.first().historySort)
+        assertEquals(SortDirection.DESCENDING, repository.settings.first().historySortDirection)
+
+        repository.setHistorySort(HistorySort.TITLE)
+        assertEquals(SortDirection.ASCENDING, repository.settings.first().historySortDirection)
+
+        repository.setHistorySortDirection(SortDirection.DESCENDING)
+        repository.setHistorySort(HistorySort.TITLE)
+        assertEquals(SortDirection.DESCENDING, repository.settings.first().historySortDirection)
+
+        repository.setHistorySort(HistorySort.PROGRESS)
+        assertEquals(SortDirection.DESCENDING, repository.settings.first().historySortDirection)
+        // The library's own sort is separate.
+        assertEquals(BookSort.RECENTLY_READ, repository.settings.first().librarySort)
     }
 }

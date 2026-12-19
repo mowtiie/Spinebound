@@ -24,6 +24,7 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
+import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MAX_RATING
@@ -323,6 +324,8 @@ private fun AppSettings.toBackup() = AppSettingsBackup(
     contrastLevel = contrastLevel.name,
     librarySort = librarySort.name,
     librarySortDirection = librarySortDirection.name,
+    historySort = historySort.name,
+    historySortDirection = historySortDirection.name,
     libraryLayout = libraryLayout.name,
     libraryFilters = libraryFilters.map { it.name },
     keepScreenOn = keepScreenOn,
@@ -358,6 +361,8 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
     enumOrNull<BookSort>(librarySort)?.let { preferences.setLibrarySort(it) }
     // After the field, which puts its usual direction back when it changes.
     enumOrNull<SortDirection>(librarySortDirection)?.let { preferences.setLibrarySortDirection(it) }
+    enumOrNull<HistorySort>(historySort)?.let { preferences.setHistorySort(it) }
+    enumOrNull<SortDirection>(historySortDirection)?.let { preferences.setHistorySortDirection(it) }
     enumOrNull<LibraryLayout>(libraryLayout)?.let { preferences.setLibraryLayout(it) }
     keepScreenOn?.let { preferences.setKeepScreenOn(it) }
     volumeKeysTurnPages?.let { preferences.setVolumeKeysTurnPages(it) }

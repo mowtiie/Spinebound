@@ -12,6 +12,7 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
+import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -479,5 +480,28 @@ class BackupRepositoryTest : ImporterTest() {
         repository.import("file:old")
 
         assertEquals(SortDirection.ASCENDING, appPreferences.settings.first().librarySortDirection)
+    }
+
+    @Test
+    fun `the history sort comes back, and a file from before it leaves the usual one`() = runTest {
+        appPreferences.emit(
+            AppSettings(historySort = HistorySort.PROGRESS, historySortDirection = SortDirection.ASCENDING)
+        )
+        repository.export("file:backup")
+        appPreferences.emit(AppSettings())
+
+        repository.import("file:backup")
+
+        assertEquals(HistorySort.PROGRESS, appPreferences.settings.first().historySort)
+        assertEquals(SortDirection.ASCENDING, appPreferences.settings.first().historySortDirection)
+
+        files.written["file:old"] = files.written.getValue("file:backup")
+            .replace(Regex("\\s*\"historySort(Direction)?\": \"[A-Z_]+\","), "")
+        appPreferences.emit(AppSettings())
+
+        repository.import("file:old")
+
+        assertEquals(HistorySort.LAST_READ, appPreferences.settings.first().historySort)
+        assertEquals(SortDirection.DESCENDING, appPreferences.settings.first().historySortDirection)
     }
 }

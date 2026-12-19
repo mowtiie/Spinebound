@@ -20,6 +20,20 @@ enum class BookSort {
 // Ascending is from the lowest: A to Z, the oldest date, the fewest stars.
 enum class SortDirection { ASCENDING, DESCENDING }
 
+// How History orders the books read. Last read is the one that goes in periods (Today, Yesterday and so on).
+enum class HistorySort {
+    LAST_READ,
+    TITLE,
+    AUTHOR,
+    PROGRESS;
+
+    val defaultDirection: SortDirection
+        get() = when (this) {
+            TITLE, AUTHOR -> SortDirection.ASCENDING
+            LAST_READ, PROGRESS -> SortDirection.DESCENDING
+        }
+}
+
 // COVERS is the grid with covers only, DETAILS the list with more about each book.
 enum class LibraryLayout {
     GRID,

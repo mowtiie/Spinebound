@@ -6,8 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.core.DefaultDispatcher
 import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
+import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.HistorySort
+import com.mowtiie.spinebound.domain.model.SortDirection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 private const val DAYS_IN_WEEK = 7L
 private const val KEY_QUERY = "query"
@@ -28,17 +32,31 @@ private const val KEY_QUERY = "query"
 class HistoryViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     bookRepository: BookRepository,
+    private val appPreferencesRepository: AppPreferencesRepository,
     private val clock: Clock,
     @param:DefaultDispatcher private val dispatcher: CoroutineDispatcher
 ) : ViewModel() {
     val uiState: StateFlow<HistoryUiState> = combine(
         bookRepository.observeBooks(),
-        savedState.getStateFlow(KEY_QUERY, "")
-    ) { books, query ->
+        savedState.getStateFlow(KEY_QUERY, ""),
+        appPreferencesRepository.settings
+    ) { books, query, settings ->
         val read = books.filter { it.lastOpenedAt != null }
+        val sort = settings.historySort
+        val direction = settings.historySortDirection
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(clock.now()).atZone(zone).toLocalDate()
+        val sorted = read.sortedFor(sort, direction)
         HistoryUiState(
             isLoading = false,
-            groups = read.groupedByPeriod(),
+            sort = sort,
+            sortDirection = direction,
+            groups = if (sort == HistorySort.LAST_READ) sorted.groupedByPeriod(zone, today) else emptyList(),
+            entries = if (sort == HistorySort.LAST_READ) {
+                emptyList()
+            } else {
+                sorted.map { HistoryEntry(it, it.periodOf(zone, today)) }
+            },
             hasHistory = read.isNotEmpty(),
             query = query,
             searchResults = if (query.isBlank()) {
@@ -55,6 +73,14 @@ class HistoryViewModel @Inject constructor(
         savedState[KEY_QUERY] = query
     }
 
+    fun onSortSelected(sort: HistorySort) {
+        viewModelScope.launch { appPreferencesRepository.setHistorySort(sort) }
+    }
+
+    fun onSortDirectionSelected(direction: SortDirection) {
+        viewModelScope.launch { appPreferencesRepository.setHistorySortDirection(direction) }
+    }
+
     // By title or author, ignoring case.
     private fun List<Book>.matching(query: String): List<Book> {
         val text = query.trim()
@@ -65,14 +91,12 @@ class HistoryViewModel @Inject constructor(
         }
     }
 
-    // Books that were opened, newest first, in the day-based periods they were last read in.
-    private fun List<Book>.groupedByPeriod(): List<HistoryGroup> {
-        val zone = ZoneId.systemDefault()
-        val today = Instant.ofEpochMilli(clock.now()).atZone(zone).toLocalDate()
-        return sortedByDescending { it.lastOpenedAt }
-            .groupBy { periodOf(Instant.ofEpochMilli(checkNotNull(it.lastOpenedAt)).atZone(zone).toLocalDate(), today) }
-            .map { (period, books) -> HistoryGroup(period, books) }
-    }
+    // Books that were opened, already in the order of their last reading, in the day-based periods they were read in.
+    private fun List<Book>.groupedByPeriod(zone: ZoneId, today: LocalDate): List<HistoryGroup> =
+        groupBy { it.periodOf(zone, today) }.map { (period, books) -> HistoryGroup(period, books) }
+
+    private fun Book.periodOf(zone: ZoneId, today: LocalDate): HistoryPeriod =
+        periodOf(Instant.ofEpochMilli(checkNotNull(lastOpenedAt)).atZone(zone).toLocalDate(), today)
 
     private fun periodOf(day: LocalDate, today: LocalDate): HistoryPeriod = when {
         // A clock set back since the book was read counts as today.

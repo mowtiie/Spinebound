@@ -20,6 +20,8 @@ fun HistoryRoute(
         actions = HistoryActions(
             onMenuClick = onMenuClick,
             onQueryChanged = viewModel::onQueryChanged,
+            onSortSelected = viewModel::onSortSelected,
+            onSortDirectionSelected = viewModel::onSortDirectionSelected,
             onBookClick = { id ->
                 // A missing file cannot be read; its details say how to find it.
                 val book = uiState.groups.flatMap { it.books }.firstOrNull { it.id == id }

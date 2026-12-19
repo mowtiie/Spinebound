@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,9 +54,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +67,8 @@ import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.EmptyState
+import com.mowtiie.spinebound.ui.components.MenuHeading
+import com.mowtiie.spinebound.ui.components.SortItem
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
@@ -79,6 +80,10 @@ import org.readium.r2.shared.publication.Locator
 
 // The share of the width the book list keeps while a book's bookmarks are beside it.
 private const val BOOKS_SHARE = 0.4f
+
+// Space above the first row and below the last one.
+private val LIST_TOP_PADDING = 8.dp
+private val LIST_BOTTOM_PADDING = 16.dp
 
 // The books with something marked, and under each its marks of the kind the tab chose. A book's marks replace the
 // list on narrow windows and sit beside it on wide ones. Tapping a mark opens the book at that page.
@@ -301,35 +306,6 @@ private fun NotesSavedSnackbar(isSaved: Boolean?, hostState: SnackbarHostState, 
     }
 }
 
-@Composable
-private fun MenuHeading(title: Int) {
-    Text(
-        text = stringResource(title),
-        modifier = Modifier
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .semantics { heading() },
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary
-    )
-}
-
-// The chosen one has a check, as in a group of radio buttons.
-@Composable
-private fun SortItem(label: String, isSelected: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(label) },
-        onClick = onClick,
-        // Said to screen readers, as the check is only seen.
-        modifier = Modifier.semantics {
-            role = Role.RadioButton
-            selected = isSelected
-        },
-        leadingIcon = {
-            if (isSelected) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
-        }
-    )
-}
-
 private fun BookmarkBookSort.label(): Int = when (this) {
     BookmarkBookSort.RECENT -> R.string.notebook_sort_recent
     BookmarkBookSort.TITLE -> R.string.notebook_sort_title
@@ -354,7 +330,12 @@ private fun BookList(
         TabEmpty(uiState.tab, modifier)
         return
     }
-    LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        // Room above the first row, which would otherwise touch the tabs, and below the last.
+        contentPadding = PaddingValues(top = LIST_TOP_PADDING, bottom = LIST_BOTTOM_PADDING),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
         items(uiState.books, key = { it.book.id }) { group ->
             val book = group.book
             // Marked as the open one only where its bookmarks are beside the list.
@@ -417,7 +398,12 @@ private fun BookmarkPage(
     }
     // Two kinds meet only on the notes tab, where they need their headings.
     val showsHeadings = uiState.tab == NotebookTab.NOTES
-    LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        // Room above the first row, which would otherwise touch the tabs, and below the last.
+        contentPadding = PaddingValues(top = LIST_TOP_PADDING, bottom = LIST_BOTTOM_PADDING),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
         if (showsHeader) item(key = "header") { BookHeader(book) }
         if (showsHeadings && uiState.selectedBookmarks.isNotEmpty()) {
             item(key = "bookmarks-heading") { SectionHeading(R.string.notebook_tab_bookmarks) }

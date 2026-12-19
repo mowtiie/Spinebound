@@ -26,6 +26,8 @@ data class AppSettingsBackup(
     val contrastLevel: String? = null,
     val librarySort: String? = null,
     val librarySortDirection: String? = null,
+    val historySort: String? = null,
+    val historySortDirection: String? = null,
     val libraryLayout: String? = null,
     val libraryFilters: List<String>? = null,
     val keepScreenOn: Boolean? = null,

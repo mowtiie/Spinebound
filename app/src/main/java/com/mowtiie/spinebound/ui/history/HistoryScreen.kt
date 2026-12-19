@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -28,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -45,15 +43,12 @@ import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.HistorySort
-import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.BookSearchResults
 import com.mowtiie.spinebound.ui.components.EmptyState
-import com.mowtiie.spinebound.ui.components.MenuHeading
 import com.mowtiie.spinebound.ui.components.SearchHint
 import com.mowtiie.spinebound.ui.components.SearchPanel
-import com.mowtiie.spinebound.ui.components.SortItem
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.time.ZoneId
@@ -65,6 +60,7 @@ import kotlin.math.roundToInt
 fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Modifier = Modifier) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
+    var isSortOpen by rememberSaveable { mutableStateOf(false) }
     val searchText = rememberTextFieldState()
     LaunchedEffect(searchText) {
         snapshotFlow { searchText.text.toString() }.collect(actions.onQueryChanged)
@@ -89,7 +85,11 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
                                 stringResource(R.string.history_search),
                                 onClick = { isSearchOpen = true }
                             )
-                            SortMenu(uiState, actions)
+                            TooltipIconButton(
+                                R.drawable.ic_sort,
+                                stringResource(R.string.history_sort),
+                                onClick = { isSortOpen = true }
+                            )
                         }
                     },
                     scrollBehavior = scrollBehavior
@@ -122,6 +122,16 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
                 }
             }
         }
+        if (isSortOpen) {
+            HistorySortSheet(
+                sort = uiState.sort,
+                direction = uiState.sortDirection,
+                horizontalMargin = if (isAtLeastMedium) 24.dp else 16.dp,
+                onSortSelect = actions.onSortSelected,
+                onDirectionSelect = actions.onSortDirectionSelected,
+                onDismiss = { isSortOpen = false }
+            )
+        }
         if (isSearchOpen) {
             SearchPanel(
                 textFieldState = searchText,
@@ -139,58 +149,6 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
             ) { bottomInset -> BookSearchResults(uiState.searchResults, bottomInset, actions.onBookClick) }
         }
     }
-}
-
-// The field, and the way round it goes, each with a check on the chosen one. Only the last read goes in periods.
-@Composable
-private fun SortMenu(uiState: HistoryUiState, actions: HistoryActions) {
-    var isOpen by remember { mutableStateOf(false) }
-    Box {
-        TooltipIconButton(R.drawable.ic_sort, stringResource(R.string.history_sort), onClick = { isOpen = true })
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            MenuHeading(R.string.history_sort_by)
-            HistorySort.entries.forEach { sort ->
-                SortItem(stringResource(sort.label()), sort == uiState.sort) {
-                    isOpen = false
-                    actions.onSortSelected(sort)
-                }
-            }
-            MenuHeading(R.string.history_sort_order)
-            // The field's usual way first, then its reverse, worded for the field.
-            val usual = uiState.sort.defaultDirection
-            val reverse = if (usual == SortDirection.ASCENDING) SortDirection.DESCENDING else SortDirection.ASCENDING
-            listOf(usual, reverse).forEach { direction ->
-                SortItem(stringResource(direction.label(uiState.sort)), direction == uiState.sortDirection) {
-                    isOpen = false
-                    actions.onSortDirectionSelected(direction)
-                }
-            }
-        }
-    }
-}
-
-private fun HistorySort.label(): Int = when (this) {
-    HistorySort.LAST_READ -> R.string.history_sort_last_read
-    HistorySort.TITLE -> R.string.history_sort_title
-    HistorySort.AUTHOR -> R.string.history_sort_author
-    HistorySort.PROGRESS -> R.string.history_sort_progress
-}
-
-private fun SortDirection.label(sort: HistorySort): Int = when (sort) {
-    HistorySort.LAST_READ ->
-        if (this == SortDirection.ASCENDING) R.string.library_sort_oldest_first else R.string.library_sort_newest_first
-
-    HistorySort.TITLE, HistorySort.AUTHOR ->
-        if (this == SortDirection.ASCENDING) R.string.library_sort_a_to_z else R.string.library_sort_z_to_a
-
-    HistorySort.PROGRESS ->
-        if (this ==
-            SortDirection.ASCENDING
-        ) {
-            R.string.history_sort_least_read_first
-        } else {
-            R.string.history_sort_most_read_first
-        }
 }
 
 @Composable

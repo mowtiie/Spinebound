@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +30,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -62,6 +59,7 @@ import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.ui.components.OptionChip
 import com.mowtiie.spinebound.ui.components.SectionTitle
+import com.mowtiie.spinebound.ui.components.SortDirectionButtons
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
@@ -152,7 +150,7 @@ private fun FilterSheetContent(
                 OptionChip(stringResource(option.label()), option == sort) { onSortSelect(option) }
             }
         }
-        SortDirectionButtons(sort, sortDirection, onSortDirectionSelect)
+        SortDirectionButtons(sort.defaultDirection, sortDirection, { it.label(sort) }, onSortDirectionSelect)
         SectionTitle(R.string.library_layout, Modifier.padding(top = 8.dp))
         LayoutButtons(layout, onLayoutSelect)
     }
@@ -276,46 +274,6 @@ private fun LayoutButtons(layout: LibraryLayout, onSelect: (LibraryLayout) -> Un
                     )
                 }
             }
-        }
-    }
-}
-
-// The two ways round, worded for the field: the one it usually has first, then its reverse.
-@Composable
-private fun SortDirectionButtons(sort: BookSort, direction: SortDirection, onSelect: (SortDirection) -> Unit) {
-    val usual = sort.defaultDirection
-    val options = listOf(
-        usual,
-        if (usual ==
-            SortDirection.ASCENDING
-        ) {
-            SortDirection.DESCENDING
-        } else {
-            SortDirection.ASCENDING
-        }
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-    ) {
-        options.forEachIndexed { index, option ->
-            ToggleButton(
-                checked = direction == option,
-                onCheckedChange = { onSelect(option) },
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton },
-                shapes = if (index == 0) {
-                    ButtonGroupDefaults.connectedLeadingButtonShapes()
-                } else {
-                    ButtonGroupDefaults.connectedTrailingButtonShapes()
-                },
-                // The default unchecked container is nearly the sheet's own color.
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-            ) { Text(stringResource(option.label(sort))) }
         }
     }
 }

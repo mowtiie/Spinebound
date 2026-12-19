@@ -4,8 +4,10 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
@@ -17,11 +19,15 @@ import com.mowtiie.spinebound.ui.bookmarks.BookmarksRoute
 import com.mowtiie.spinebound.ui.components.LocalAnimatedVisibilityScope
 import com.mowtiie.spinebound.ui.components.LocalSharedTransitionScope
 import com.mowtiie.spinebound.ui.details.BookDetailsRoute
+import com.mowtiie.spinebound.ui.edit.EditBookRoute
 import com.mowtiie.spinebound.ui.folders.WatchedFoldersRoute
 import com.mowtiie.spinebound.ui.history.HistoryRoute
 import com.mowtiie.spinebound.ui.reader.ReaderRoute
 import com.mowtiie.spinebound.ui.settings.LicenseRoute
 import com.mowtiie.spinebound.ui.settings.SettingsRoute
+
+// Set on the details screen's entry when the editor above it saves, so that the screen says so once.
+private const val KEY_EDIT_SAVED = "edit_saved"
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -50,6 +56,8 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                     composable<BookDetails> { entry ->
                         CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
                             val details = entry.toRoute<BookDetails>()
+                            val isEditSaved by entry.savedStateHandle.getStateFlow(KEY_EDIT_SAVED, false)
+                                .collectAsStateWithLifecycle()
                             BookDetailsRoute(
                                 bookId = details.bookId,
                                 isOpenedFromReader = details.fromReader,
@@ -65,6 +73,9 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                                 onBookmarksClick = {
                                     navController.navigateFrom(entry, Reader(it, openBookmarks = true))
                                 },
+                                onEditClick = { navController.navigateFrom(entry, EditBook(it)) },
+                                isEditSaved = isEditSaved,
+                                onEditSavedShown = { entry.savedStateHandle[KEY_EDIT_SAVED] = false },
                                 onRemoved = {
                                     // The reader underneath has nothing left to show either.
                                     if (details.fromReader) {
@@ -72,6 +83,18 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                                     } else {
                                         navController.popBackStack()
                                     }
+                                }
+                            )
+                        }
+                    }
+                    composable<EditBook> {
+                        CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                            EditBookRoute(
+                                bookId = it.toRoute<EditBook>().bookId,
+                                onClose = dropUnlessResumed { navController.popBackStack() },
+                                onSaved = {
+                                    navController.previousBackStackEntry?.savedStateHandle?.set(KEY_EDIT_SAVED, true)
+                                    navController.popBackStack()
                                 }
                             )
                         }

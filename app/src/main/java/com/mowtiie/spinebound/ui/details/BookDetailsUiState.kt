@@ -11,7 +11,9 @@ data class BookDetailsUiState(
     // The cover is being viewed full screen.
     val isCoverOpen: Boolean = false,
     // A sharper copy read from the book; until it arrives, or if there is none, the stored cover is shown.
-    val fullCover: ByteArray? = null
+    val fullCover: ByteArray? = null,
+    // Whether saving the cover as a picture worked; said once.
+    val coverSaveResult: Boolean? = null
 ) {
     // The book was removed, so the screen should close.
     val isGone: Boolean get() = !isLoading && book == null

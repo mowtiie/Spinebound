@@ -3,7 +3,10 @@ package com.mowtiie.spinebound.fake
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.BookFields
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.CoverChange
+import com.mowtiie.spinebound.domain.model.OnlineCoverResult
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -66,6 +69,29 @@ class FakeBookRepository : BookRepository {
     override suspend fun loadFullCover(id: Long): ByteArray? {
         calls += "full cover $id"
         return fullCover
+    }
+
+    var saveResult = true
+    val savedEdits = mutableListOf<Triple<Long, BookFields, CoverChange>>()
+
+    override suspend fun saveEdits(id: Long, fields: BookFields, cover: CoverChange): Boolean {
+        calls += "edits $id"
+        savedEdits += Triple(id, fields, cover)
+        return saveResult
+    }
+
+    var onlineCover: OnlineCoverResult = OnlineCoverResult.NotFound
+
+    override suspend fun findOnlineCover(isbn: String): OnlineCoverResult {
+        calls += "find cover $isbn"
+        return onlineCover
+    }
+
+    var coverSaved = true
+
+    override suspend fun saveCoverImage(id: Long): Boolean {
+        calls += "save cover $id"
+        return coverSaved
     }
 
     override suspend fun relocate(id: Long, uri: String): RelocateResult {

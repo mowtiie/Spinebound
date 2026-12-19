@@ -76,7 +76,20 @@ data class BookEntity(
     val seriesIndex: Double? = null,
     // The subjects the book declares, shown as tags.
     @ColumnInfo(name = COLUMN_SUBJECTS)
-    val subjects: List<String>? = null
+    val subjects: List<String>? = null,
+    @ColumnInfo(name = COLUMN_SUBTITLE)
+    val subtitle: String? = null,
+    @ColumnInfo(name = COLUMN_ISBN)
+    val isbn: String? = null,
+    @ColumnInfo(name = COLUMN_PUBLISHED_AT)
+    val publishedAt: Long? = null,
+    // Like the author, each holds every name, joined with commas.
+    @ColumnInfo(name = COLUMN_TRANSLATOR)
+    val translator: String? = null,
+    @ColumnInfo(name = COLUMN_EDITOR)
+    val editor: String? = null,
+    @ColumnInfo(name = COLUMN_ILLUSTRATOR)
+    val illustrator: String? = null
 ) {
     companion object {
         const val TABLE_NAME = "books"
@@ -103,5 +116,11 @@ data class BookEntity(
         const val COLUMN_SERIES = "series"
         const val COLUMN_SERIES_INDEX = "series_index"
         const val COLUMN_SUBJECTS = "subjects"
+        const val COLUMN_SUBTITLE = "subtitle"
+        const val COLUMN_ISBN = "isbn"
+        const val COLUMN_PUBLISHED_AT = "published_at"
+        const val COLUMN_TRANSLATOR = "translator"
+        const val COLUMN_EDITOR = "editor"
+        const val COLUMN_ILLUSTRATOR = "illustrator"
     }
 }

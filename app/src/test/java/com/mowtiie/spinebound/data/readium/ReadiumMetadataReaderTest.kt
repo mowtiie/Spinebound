@@ -118,9 +118,45 @@ class ReadiumMetadataReaderTest {
         assertEquals(emptyList<String>(), metadata.subjects)
     }
 
+    @Test
+    fun `reads the ISBN, the publication date, the subtitle and the other contributors`() = runBlocking {
+        val extra =
+            """<dc:title id="sub">A Study of Provincial Life</dc:title>""" +
+                """<meta refines="#sub" property="title-type">subtitle</meta>""" +
+                """<dc:date>2019-05-02T00:00:00Z</dc:date>""" +
+                """<dc:contributor id="t1">Ada Translator</dc:contributor>""" +
+                """<meta refines="#t1" property="role" scheme="marc:relators">trl</meta>""" +
+                """<dc:contributor id="e1">Ed Editor</dc:contributor>""" +
+                """<meta refines="#e1" property="role" scheme="marc:relators">edt</meta>""" +
+                """<dc:contributor id="i1">Ivy Illustrator</dc:contributor>""" +
+                """<meta refines="#i1" property="role" scheme="marc:relators">ill</meta>"""
+
+        val metadata = read(extraMetadata = extra, identifier = "urn:isbn:978-0-306-40615-7")
+
+        assertEquals("9780306406157", metadata.isbn)
+        assertEquals(1_556_755_200_000L, metadata.publishedAt)
+        assertEquals("A Study of Provincial Life", metadata.subtitle)
+        assertEquals("Ada Translator", metadata.translator)
+        assertEquals("Ed Editor", metadata.editor)
+        assertEquals("Ivy Illustrator", metadata.illustrator)
+    }
+
+    @Test
+    fun `an identifier that is not an ISBN is not kept, and a book without the rest has none of it`() = runBlocking {
+        val metadata = read(identifier = "urn:uuid:4f8a1b7c-0000-4000-8000-123456789abc")
+
+        assertNull(metadata.isbn)
+        assertNull(metadata.publishedAt)
+        assertNull(metadata.subtitle)
+        assertNull(metadata.translator)
+        assertNull(metadata.editor)
+        assertNull(metadata.illustrator)
+    }
+
     private suspend fun read(
         creators: String = "<dc:creator>George Eliot</dc:creator>",
         extraMetadata: String = "",
+        identifier: String = "urn:test",
         images: Map<String, ByteArray> = emptyMap(),
         firstPage: String? = null
     ): PublicationMetadata {
@@ -128,6 +164,7 @@ class ReadiumMetadataReaderTest {
             temporaryFolder.newFile(),
             creators = creators,
             extraMetadata = extraMetadata,
+            identifier = identifier,
             images = images,
             firstPage = firstPage
         )

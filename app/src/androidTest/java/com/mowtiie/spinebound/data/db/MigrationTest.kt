@@ -201,6 +201,44 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate8To9_keepsBooks_withNoNewDetailsAndNoEdits() {
+        helper.createDatabase(DATABASE, 8).use { database ->
+            database.execSQL(
+                "INSERT INTO books (id, uri, title, author, file_size, added_at, progression, locator_json, " +
+                    "is_finished, is_missing, folder_id, is_removed, removed_with_folder, is_favorite, rating, " +
+                    "series, series_index, subjects) " +
+                    "VALUES (1, 'content://books/1', 'Middlemarch', 'George Eliot', 1024, 5, 0.5, '{}', 0, 0, NULL, " +
+                    "0, 0, 1, 4, 'The Saga', 2.0, '[\"Gothic\"]')"
+            )
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 9, true).use { database ->
+            database.query(
+                "SELECT title, series, subjects, subtitle, isbn, published_at, translator, editor, illustrator FROM books"
+            ).use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("Middlemarch", cursor.getString(0))
+                assertEquals("The Saga", cursor.getString(1))
+                assertEquals("[\"Gothic\"]", cursor.getString(2))
+                for (column in 3..8) assertTrue(cursor.isNull(column))
+            }
+            database.query("SELECT COUNT(*) FROM book_edits").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+            // Edits go with their book.
+            database.execSQL("INSERT INTO book_edits (book_id, title) VALUES (1, 'Changed')")
+            database.execSQL("PRAGMA foreign_keys = ON")
+            database.execSQL("DELETE FROM books WHERE id = 1")
+            database.query("SELECT COUNT(*) FROM book_edits").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

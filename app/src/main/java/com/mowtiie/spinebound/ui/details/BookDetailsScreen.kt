@@ -81,6 +81,7 @@ import com.mowtiie.spinebound.ui.components.SettingsGroup
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.TooltipIconButtonStyle
+import com.mowtiie.spinebound.ui.components.formatPublishedDate
 import com.mowtiie.spinebound.ui.components.sharedCover
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -103,12 +104,18 @@ fun BookDetailsScreen(
     onFavoriteToggle: () -> Unit,
     onRatingSelected: (Int?) -> Unit,
     onBookmarksClick: () -> Unit,
+    onEditClick: () -> Unit,
     onRemoveConfirm: () -> Unit,
     onLocateClick: () -> Unit,
     onLocateResultShown: () -> Unit,
     onCoverClick: () -> Unit,
     onCoverClose: () -> Unit,
+    onCoverSaveClick: () -> Unit,
+    onCoverSaveResultShown: () -> Unit,
     modifier: Modifier = Modifier,
+    // The reader has just saved their edits, which the screen says once.
+    isEditSaved: Boolean = false,
+    onEditSavedShown: () -> Unit = {},
     isInPane: Boolean = false,
     // Opened over the book being read, whose bookmarks are already there.
     isOpenedFromReader: Boolean = false
@@ -120,6 +127,7 @@ fun BookDetailsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var isConfirmingRemoval by rememberSaveable { mutableStateOf(false) }
     LocateResultSnackbar(uiState.locateResult, snackbarHostState, onLocateResultShown)
+    EditSavedSnackbar(isEditSaved, snackbarHostState, onEditSavedShown)
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -134,6 +142,12 @@ fun BookDetailsScreen(
                     )
                 },
                 actions = {
+                    TooltipIconButton(
+                        icon = R.drawable.ic_edit,
+                        label = stringResource(R.string.details_edit),
+                        onClick = onEditClick,
+                        enabled = uiState.book != null
+                    )
                     uiState.book?.let { book ->
                         FavoriteToggle(book.isFavorite, onFavoriteToggle)
                     }
@@ -206,7 +220,15 @@ fun BookDetailsScreen(
 
     val cover = uiState.book?.coverPath
     if (uiState.isCoverOpen && cover != null) {
-        CoverViewer(uiState.book.title, cover, uiState.fullCover, onCoverClose)
+        CoverViewer(
+            title = uiState.book.title,
+            coverPath = cover,
+            sharpCover = uiState.fullCover,
+            saveResult = uiState.coverSaveResult,
+            onSaveClick = onCoverSaveClick,
+            onSaveResultShown = onCoverSaveResultShown,
+            onClose = onCoverClose
+        )
     }
 
     if (isConfirmingRemoval) {
@@ -277,6 +299,9 @@ private fun Summary(book: Book, modifier: Modifier = Modifier) {
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.headlineSmall
         )
+        book.subtitle?.let {
+            Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         book.author?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         val percent = (book.progression * 100).roundToInt()
         val chapter = book.locator?.title
@@ -386,6 +411,13 @@ private fun Details(book: Book, location: String) {
     val context = LocalContext.current
     val rows = listOfNotNull(
         book.publisher?.let { SettingRow.Entry(stringResource(R.string.details_publisher), it) },
+        book.translator?.let { SettingRow.Entry(stringResource(R.string.details_translated_by), it) },
+        book.editor?.let { SettingRow.Entry(stringResource(R.string.details_edited_by), it) },
+        book.illustrator?.let { SettingRow.Entry(stringResource(R.string.details_illustrated_by), it) },
+        book.publishedAt?.let {
+            SettingRow.Entry(stringResource(R.string.details_published), formatPublishedDate(it))
+        },
+        book.isbn?.let { SettingRow.Entry(stringResource(R.string.details_isbn), it) },
         book.series?.let { series ->
             val number = book.seriesIndex?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }
             SettingRow.Entry(
@@ -414,6 +446,17 @@ private fun Details(book: Book, location: String) {
 }
 
 @Composable
+private fun EditSavedSnackbar(isSaved: Boolean, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val resources = LocalResources.current
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(isSaved) {
+        if (!isSaved) return@LaunchedEffect
+        hostState.showSnackbar(resources.getString(R.string.details_edit_saved))
+        currentOnShown()
+    }
+}
+
+@Composable
 private fun LocateResultSnackbar(result: RelocateResult?, hostState: SnackbarHostState, onShown: () -> Unit) {
     val resources = LocalResources.current
     val currentOnShown by rememberUpdatedState(onShown)
@@ -434,7 +477,10 @@ private val PREVIEW_BOOK = Book(
     id = 1,
     uri = "content://books/1",
     title = "Middlemarch",
+    subtitle = "A Study of Provincial Life",
     author = "George Eliot",
+    isbn = "9780306406157",
+    publishedAt = 1_556_755_200_000,
     description = "A study of provincial life. ".repeat(20),
     publisher = "Blackwood",
     language = "en",
@@ -554,11 +600,14 @@ private fun BookDetailsScreenPreview() {
             onFavoriteToggle = {},
             onRatingSelected = {},
             onBookmarksClick = {},
+            onEditClick = {},
             onRemoveConfirm = {},
             onLocateClick = {},
             onLocateResultShown = {},
             onCoverClick = {},
-            onCoverClose = {}
+            onCoverClose = {},
+            onCoverSaveClick = {},
+            onCoverSaveResultShown = {}
         )
     }
 }
@@ -589,11 +638,14 @@ private fun PreviewDetails(book: Book, isOpenedFromReader: Boolean = false) {
         onFavoriteToggle = {},
         onRatingSelected = {},
         onBookmarksClick = {},
+        onEditClick = {},
         onRemoveConfirm = {},
         onLocateClick = {},
         onLocateResultShown = {},
         onCoverClick = {},
         onCoverClose = {},
+        onCoverSaveClick = {},
+        onCoverSaveResultShown = {},
         isOpenedFromReader = isOpenedFromReader
     )
 }

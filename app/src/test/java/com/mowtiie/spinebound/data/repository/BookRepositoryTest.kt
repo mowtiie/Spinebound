@@ -4,29 +4,46 @@ import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.DatabaseTest
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.importer.PermissionResult
+import com.mowtiie.spinebound.data.network.FetchedCover
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.CoverChange
+import com.mowtiie.spinebound.domain.model.OnlineCoverResult
+import com.mowtiie.spinebound.fake.FakeCoverExporter
+import com.mowtiie.spinebound.fake.FakeCoverImageReader
 import com.mowtiie.spinebound.fake.FakeCoverStore
 import com.mowtiie.spinebound.fake.FakeDocumentSource
 import com.mowtiie.spinebound.fake.FakeMetadataReader
+import com.mowtiie.spinebound.fake.FakeOnlineCoverFinder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BookRepositoryTest : DatabaseTest() {
     private val documents = FakeDocumentSource()
     private val metadata = FakeMetadataReader()
     private val covers = FakeCoverStore()
+    private val coverImages = FakeCoverImageReader()
+    private val coverExporter = FakeCoverExporter()
+    private val onlineCovers = FakeOnlineCoverFinder()
 
     private val repository
         get() = DefaultBookRepository(
             database.bookDao(),
+            database.bookEditsDao(),
             database.watchedFolderDao(),
             LibraryLock(),
             documents,
             metadata,
             covers,
+            coverImages,
+            coverExporter,
+            onlineCovers,
             Clock(),
             Dispatchers.Unconfined
         )
@@ -148,5 +165,255 @@ class BookRepositoryTest : DatabaseTest() {
         documents.permissionResult = PermissionResult.LIMIT_REACHED
         assertEquals(RelocateResult.LIMIT_REACHED, repository.relocate(id, "picker:c"))
         assertEquals("picker:a", database.bookDao().getById(id)?.uri)
+    }
+
+    private suspend fun editableBook(): Long = database.bookDao().insert(
+        book(uri = "picker:a").copy(
+            author = "George Eliot",
+            publisher = "Blackwood",
+            coverPath = "covers/book.jpg",
+            seriesIndex = 2.0,
+            publishedAt = 1_000L,
+            subjects = listOf("Classic")
+        )
+    )
+
+    private suspend fun fieldsOf(id: Long) = checkNotNull(database.bookDao().getById(id)).toFields()
+
+    @Test
+    fun `saving keeps only what differs from the book, and the book shows it`() = runTest {
+        val id = editableBook()
+        val fields = fieldsOf(id).copy(
+            title = "Middlemarch: A Study",
+            author = "Mary Ann Evans",
+            publisher = null,
+            subjects = emptyList(),
+            isbn = "9780306406157"
+        )
+
+        assertTrue(repository.saveEdits(id, fields, CoverChange.Keep))
+
+        val edits = checkNotNull(database.bookEditsDao().getByBookId(id))
+        assertEquals("Middlemarch: A Study", edits.title)
+        assertEquals("Mary Ann Evans", edits.author)
+        assertEquals("", edits.publisher)
+        assertEquals(emptyList<String>(), edits.subjects)
+        assertEquals("9780306406157", edits.isbn)
+        assertNull(edits.description)
+        assertNull(edits.series)
+        assertNull(edits.coverPath)
+        // The book's own row keeps what the file says.
+        assertEquals("Middlemarch", database.bookDao().getById(id)?.title)
+        assertEquals("Blackwood", database.bookDao().getById(id)?.publisher)
+
+        val book = checkNotNull(repository.observeBook(id).first())
+        assertEquals("Middlemarch: A Study", book.title)
+        assertEquals("Mary Ann Evans", book.author)
+        assertNull(book.publisher)
+        assertEquals(emptyList<String>(), book.subjects)
+        assertEquals("9780306406157", book.isbn)
+        assertEquals(2.0, book.seriesIndex)
+        assertTrue(book.isEdited)
+        assertEquals("George Eliot", book.original?.author)
+        assertEquals("Blackwood", book.original?.publisher)
+        assertEquals(listOf("Classic"), book.original?.subjects)
+        assertEquals(book, repository.observeBooks().first().single())
+    }
+
+    @Test
+    fun `a number or a date can be cleared`() = runTest {
+        val id = editableBook()
+
+        repository.saveEdits(id, fieldsOf(id).copy(seriesIndex = null, publishedAt = null), CoverChange.Keep)
+
+        val edits = checkNotNull(database.bookEditsDao().getByBookId(id))
+        assertEquals(CLEARED_SERIES_INDEX, edits.seriesIndex)
+        assertEquals(CLEARED_DATE, edits.publishedAt)
+        val book = checkNotNull(repository.observeBook(id).first())
+        assertNull(book.seriesIndex)
+        assertNull(book.publishedAt)
+    }
+
+    @Test
+    fun `text is trimmed, and writing back what the book says is not an edit`() = runTest {
+        val id = editableBook()
+
+        repository.saveEdits(id, fieldsOf(id).copy(author = "  George Eliot ", publisher = "  "), CoverChange.Keep)
+
+        val edits = checkNotNull(database.bookEditsDao().getByBookId(id))
+        assertNull(edits.author)
+        assertEquals("", edits.publisher)
+    }
+
+    @Test
+    fun `saving what the book says again removes the edits`() = runTest {
+        val id = editableBook()
+        repository.saveEdits(id, fieldsOf(id).copy(title = "Changed"), CoverChange.Keep)
+        assertNotNull(database.bookEditsDao().getByBookId(id))
+
+        repository.saveEdits(id, fieldsOf(id), CoverChange.Keep)
+
+        assertNull(database.bookEditsDao().getByBookId(id))
+        val book = checkNotNull(repository.observeBook(id).first())
+        assertFalse(book.isEdited)
+        assertEquals("Middlemarch", book.title)
+    }
+
+    @Test
+    fun `a chosen cover is saved, replaces the one before it, and restoring brings the book's back`() = runTest {
+        val id = editableBook()
+        coverImages.pictures["content://pictures/1"] = byteArrayOf(1)
+        coverImages.pictures["content://pictures/2"] = byteArrayOf(2)
+
+        assertTrue(repository.saveEdits(id, fieldsOf(id), CoverChange.Replace("content://pictures/1")))
+        val first = checkNotNull(database.bookEditsDao().getByBookId(id)?.coverPath)
+        var book = checkNotNull(repository.observeBook(id).first())
+        assertEquals(first, book.coverPath)
+        assertTrue(book.hasCustomCover)
+        assertTrue(book.isEdited)
+        assertEquals(1, repository.loadFullCover(id)?.single()?.toInt())
+
+        assertTrue(repository.saveEdits(id, fieldsOf(id), CoverChange.Replace("content://pictures/2")))
+        val second = checkNotNull(database.bookEditsDao().getByBookId(id)?.coverPath)
+        assertEquals(listOf(first), covers.deleted)
+
+        // Kept as it is while other details change.
+        repository.saveEdits(id, fieldsOf(id).copy(title = "Changed"), CoverChange.Keep)
+        assertEquals(second, database.bookEditsDao().getByBookId(id)?.coverPath)
+
+        repository.saveEdits(id, fieldsOf(id).copy(title = "Changed"), CoverChange.Restore)
+        assertNull(database.bookEditsDao().getByBookId(id)?.coverPath)
+        assertEquals(listOf(first, second), covers.deleted)
+        book = checkNotNull(repository.observeBook(id).first())
+        assertEquals("covers/book.jpg", book.coverPath)
+        assertFalse(book.hasCustomCover)
+    }
+
+    @Test
+    fun `restoring the cover of a book with no other edits removes its edits`() = runTest {
+        val id = editableBook()
+        coverImages.pictures["content://pictures/1"] = byteArrayOf(1)
+        repository.saveEdits(id, fieldsOf(id), CoverChange.Replace("content://pictures/1"))
+
+        repository.saveEdits(id, fieldsOf(id), CoverChange.Restore)
+
+        assertNull(database.bookEditsDao().getByBookId(id))
+    }
+
+    @Test
+    fun `a picture that cannot be read or saved changes nothing`() = runTest {
+        val id = editableBook()
+        coverImages.pictures["content://pictures/1"] = byteArrayOf(1)
+
+        assertFalse(
+            repository.saveEdits(id, fieldsOf(id).copy(title = "Changed"), CoverChange.Replace("content://gone"))
+        )
+        covers.isFull = true
+        assertFalse(
+            repository.saveEdits(id, fieldsOf(id).copy(title = "Changed"), CoverChange.Replace("content://pictures/1"))
+        )
+
+        assertNull(database.bookEditsDao().getByBookId(id))
+        assertFalse(repository.saveEdits(404, fieldsOf(id), CoverChange.Keep))
+    }
+
+    @Test
+    fun `the full cover is the chosen one, even when the book's file is missing`() = runTest {
+        val id = editableBook()
+        database.bookDao().setMissing(listOf(id), true)
+        coverImages.pictures["content://pictures/1"] = byteArrayOf(7)
+
+        repository.saveEdits(id, fieldsOf(id), CoverChange.Replace("content://pictures/1"))
+
+        assertEquals(7, repository.loadFullCover(id)?.single()?.toInt())
+    }
+
+    @Test
+    fun `purging a book deletes its chosen cover along with its cover`() = runTest {
+        val id = editableBook()
+        coverImages.pictures["content://pictures/1"] = byteArrayOf(1)
+        repository.saveEdits(id, fieldsOf(id), CoverChange.Replace("content://pictures/1"))
+        val chosen = checkNotNull(database.bookEditsDao().getByBookId(id)?.coverPath)
+        repository.remove(setOf(id))
+
+        repository.purgeRemoved()
+
+        assertEquals(listOf("covers/book.jpg", chosen), covers.deleted)
+        assertNull(database.bookEditsDao().getByBookId(id))
+    }
+
+    @Test
+    fun `a cover found online is kept as a draft, looked up by the ISBN without its hyphens`() = runTest {
+        onlineCovers.answers["9780306406157"] = FetchedCover.Found(byteArrayOf(5, 6))
+
+        val result = repository.findOnlineCover("978-0-306-40615-7")
+
+        val source = (result as OnlineCoverResult.Found).source
+        assertEquals(listOf("9780306406157"), onlineCovers.asked)
+        assertEquals(5, covers.saved.getValue(source)[0].toInt())
+    }
+
+    @Test
+    fun `no cover online, an unreachable service and a draft that cannot be kept are told apart`() = runTest {
+        onlineCovers.answers["9780306406157"] = FetchedCover.NotFound
+        assertEquals(OnlineCoverResult.NotFound, repository.findOnlineCover("9780306406157"))
+
+        onlineCovers.answers["9780306406157"] = FetchedCover.Failed
+        assertEquals(OnlineCoverResult.Failed, repository.findOnlineCover("9780306406157"))
+
+        onlineCovers.answers["9780306406157"] = FetchedCover.Found(byteArrayOf(1))
+        covers.isFull = true
+        assertEquals(OnlineCoverResult.Failed, repository.findOnlineCover("9780306406157"))
+    }
+
+    @Test
+    fun `an ISBN that is not valid is never sent`() = runTest {
+        assertEquals(OnlineCoverResult.NotFound, repository.findOnlineCover("12345"))
+        assertEquals(OnlineCoverResult.NotFound, repository.findOnlineCover(""))
+
+        assertTrue(onlineCovers.asked.isEmpty())
+    }
+
+    @Test
+    fun `saving the cover as a picture uses the one in the book, named after the book`() = runTest {
+        val id = editableBook()
+        covers.saved["covers/book.jpg"] = byteArrayOf(3)
+        metadata.add("picker:a", cover = byteArrayOf(9))
+
+        assertTrue(repository.saveCoverImage(id))
+
+        // The sharper copy read from the book, and not the small one kept for the library.
+        assertEquals(9, coverExporter.exported.getValue("Middlemarch").single().toInt())
+    }
+
+    @Test
+    fun `saving the cover uses the stored one when the book cannot be read, and the reader's title and picture`() =
+        runTest {
+            val id = editableBook()
+            covers.saved["covers/book.jpg"] = byteArrayOf(3)
+
+            assertTrue(repository.saveCoverImage(id))
+            assertEquals(3, coverExporter.exported.getValue("Middlemarch").single().toInt())
+
+            coverImages.pictures["content://pictures/1"] = byteArrayOf(7)
+            repository.saveEdits(
+                id,
+                fieldsOf(id).copy(title = "Middlemarch: A Study"),
+                CoverChange.Replace("content://pictures/1")
+            )
+            assertTrue(repository.saveCoverImage(id))
+            assertEquals(7, coverExporter.exported.getValue("Middlemarch: A Study").single().toInt())
+        }
+
+    @Test
+    fun `a cover that is not there or cannot be written is not saved`() = runTest {
+        val bare = database.bookDao().insert(book(uri = "picker:bare"))
+        assertFalse(repository.saveCoverImage(bare))
+        assertFalse(repository.saveCoverImage(404))
+
+        val id = editableBook()
+        covers.saved["covers/book.jpg"] = byteArrayOf(3)
+        coverExporter.canWrite = false
+        assertFalse(repository.saveCoverImage(id))
     }
 }

@@ -153,6 +153,12 @@ class BookImporter @Inject constructor(
             series = metadata.series,
             seriesIndex = metadata.seriesIndex,
             subjects = metadata.subjects.ifEmpty { null },
+            subtitle = metadata.subtitle,
+            isbn = metadata.isbn,
+            publishedAt = metadata.publishedAt,
+            translator = metadata.translator,
+            editor = metadata.editor,
+            illustrator = metadata.illustrator,
             fileSize = document.size,
             addedAt = clock.now(),
             folderId = folderId

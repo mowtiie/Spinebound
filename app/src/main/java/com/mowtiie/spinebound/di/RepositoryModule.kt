@@ -10,12 +10,18 @@ import com.mowtiie.spinebound.data.backup.SafBackupFiles
 import com.mowtiie.spinebound.data.backup.WorkManagerAutoBackupScheduler
 import com.mowtiie.spinebound.data.crash.CrashReportStore
 import com.mowtiie.spinebound.data.crash.FileCrashReportStore
+import com.mowtiie.spinebound.data.importer.ContentCoverImageReader
+import com.mowtiie.spinebound.data.importer.CoverExporter
+import com.mowtiie.spinebound.data.importer.CoverImageReader
 import com.mowtiie.spinebound.data.importer.CoverStore
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.FileCoverStore
+import com.mowtiie.spinebound.data.importer.MediaStoreCoverExporter
 import com.mowtiie.spinebound.data.importer.SafDocumentSource
 import com.mowtiie.spinebound.data.importer.ScanScheduler
 import com.mowtiie.spinebound.data.importer.WorkManagerScanScheduler
+import com.mowtiie.spinebound.data.network.OnlineCoverFinder
+import com.mowtiie.spinebound.data.network.OpenLibraryCoverFinder
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.BackupPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.DefaultAppPreferencesRepository
@@ -77,6 +83,15 @@ interface RepositoryModule {
 
     @Binds
     fun bindCoverStore(store: FileCoverStore): CoverStore
+
+    @Binds
+    fun bindCoverImageReader(reader: ContentCoverImageReader): CoverImageReader
+
+    @Binds
+    fun bindCoverExporter(exporter: MediaStoreCoverExporter): CoverExporter
+
+    @Binds
+    fun bindOnlineCoverFinder(finder: OpenLibraryCoverFinder): OnlineCoverFinder
 
     @Binds
     fun bindCrashReportStore(store: FileCrashReportStore): CrashReportStore

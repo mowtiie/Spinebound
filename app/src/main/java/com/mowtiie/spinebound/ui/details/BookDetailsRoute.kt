@@ -17,7 +17,11 @@ fun BookDetailsRoute(
     onBackClick: () -> Unit,
     onReadClick: (Long) -> Unit,
     onBookmarksClick: (Long) -> Unit,
+    onEditClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    // The reader has just saved their edits, which the screen says once.
+    isEditSaved: Boolean = false,
+    onEditSavedShown: () -> Unit = {},
     // Beside the library, where it is closed rather than gone back from.
     isInPane: Boolean = false,
     isOpenedFromReader: Boolean = false,
@@ -46,12 +50,17 @@ fun BookDetailsRoute(
         onFavoriteToggle = viewModel::onFavoriteToggled,
         onRatingSelected = viewModel::onRatingSelected,
         onBookmarksClick = { uiState.book?.let { onBookmarksClick(it.id) } },
+        onEditClick = { uiState.book?.let { onEditClick(it.id) } },
         onRemoveConfirm = viewModel::onRemoveConfirmed,
         onLocateClick = { filePicker.launch(arrayOf("application/epub+zip")) },
         onLocateResultShown = viewModel::onLocateResultShown,
         onCoverClick = viewModel::onCoverOpened,
         onCoverClose = viewModel::onCoverClosed,
+        onCoverSaveClick = viewModel::onCoverSaveClick,
+        onCoverSaveResultShown = viewModel::onCoverSaveResultShown,
         modifier = modifier,
+        isEditSaved = isEditSaved,
+        onEditSavedShown = onEditSavedShown,
         isInPane = isInPane,
         isOpenedFromReader = isOpenedFromReader
     )

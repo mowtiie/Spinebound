@@ -7,6 +7,9 @@ import com.mowtiie.spinebound.data.importer.FolderScanner
 import com.mowtiie.spinebound.data.importer.ImportOutcome
 import com.mowtiie.spinebound.data.importer.ImporterTest
 import com.mowtiie.spinebound.domain.model.ImportSummary
+import com.mowtiie.spinebound.fake.FakeCoverExporter
+import com.mowtiie.spinebound.fake.FakeCoverImageReader
+import com.mowtiie.spinebound.fake.FakeOnlineCoverFinder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -30,11 +33,15 @@ class FolderRepositoryTest : ImporterTest() {
     private val bookRepository
         get() = DefaultBookRepository(
             database.bookDao(),
+            database.bookEditsDao(),
             database.watchedFolderDao(),
             lock,
             documents,
             metadata,
             covers,
+            FakeCoverImageReader(),
+            FakeCoverExporter(),
+            FakeOnlineCoverFinder(),
             Clock(),
             Dispatchers.Unconfined
         )

@@ -17,6 +17,7 @@ import com.mowtiie.spinebound.ui.components.LocalAnimatedVisibilityScope
 import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import com.mowtiie.spinebound.ui.details.BookDetailsRoute
+import com.mowtiie.spinebound.ui.edit.EditBookRoute
 import com.mowtiie.spinebound.ui.library.LibraryRoute
 
 private const val NO_BOOK = -1L
@@ -47,6 +48,9 @@ fun LibraryPanes(
     }
 
     val hasDetail = isWide && selected != NO_BOOK
+    // The editor takes the place of the details, and goes back to them. A different book starts without it.
+    var isEditing by rememberSaveable(selected) { mutableStateOf(false) }
+    var isEditSaved by rememberSaveable { mutableStateOf(false) }
     // Covers appear in both panes at once, so on a wide window neither can carry one to another screen.
     val coverScope = if (isWide) null else LocalAnimatedVisibilityScope.current
     // The library is composed in this one place at every width. A second one would lose its scroll position,
@@ -56,7 +60,7 @@ fun LibraryPanes(
         listShare = LIBRARY_SHARE,
         list = {
             // Before the library, so that its search and selection answer Back first.
-            BackHandler(enabled = hasDetail) { selected = NO_BOOK }
+            BackHandler(enabled = hasDetail && !isEditing) { selected = NO_BOOK }
             CompositionLocalProvider(LocalAnimatedVisibilityScope provides coverScope) {
                 LibraryRoute(
                     onReadClick = onRead,
@@ -71,13 +75,27 @@ fun LibraryPanes(
                 // A new screen for each book, so scrolling and messages do not carry over.
                 key(selected) {
                     CompositionLocalProvider(LocalAnimatedVisibilityScope provides null) {
-                        BookDetailsRoute(
-                            bookId = selected,
-                            onBackClick = { selected = NO_BOOK },
-                            onReadClick = onRead,
-                            onBookmarksClick = onBookmarks,
-                            isInPane = true
-                        )
+                        if (isEditing) {
+                            EditBookRoute(
+                                bookId = selected,
+                                onClose = { isEditing = false },
+                                onSaved = {
+                                    isEditing = false
+                                    isEditSaved = true
+                                }
+                            )
+                        } else {
+                            BookDetailsRoute(
+                                bookId = selected,
+                                onBackClick = { selected = NO_BOOK },
+                                onReadClick = onRead,
+                                onBookmarksClick = onBookmarks,
+                                onEditClick = { isEditing = true },
+                                isEditSaved = isEditSaved,
+                                onEditSavedShown = { isEditSaved = false },
+                                isInPane = true
+                            )
+                        }
                     }
                 }
             }

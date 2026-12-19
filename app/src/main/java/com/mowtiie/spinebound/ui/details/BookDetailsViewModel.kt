@@ -35,19 +35,22 @@ class BookDetailsViewModel @AssistedInject constructor(
 
     private val coverView = MutableStateFlow(CoverView())
     private var coverJob: Job? = null
+    private val coverSaveResult = MutableStateFlow<Boolean?>(null)
 
     val uiState: StateFlow<BookDetailsUiState> = combine(
         bookRepository.observeBook(bookId),
         locateResult,
-        coverView
-    ) { book, result, cover ->
+        coverView,
+        coverSaveResult
+    ) { book, result, cover, saveResult ->
         BookDetailsUiState(
             isLoading = false,
             book = book,
             location = book?.let { bookRepository.displayLocation(it.uri) }.orEmpty(),
             locateResult = result,
             isCoverOpen = cover.isOpen,
-            fullCover = cover.sharp
+            fullCover = cover.sharp,
+            coverSaveResult = saveResult
         )
     }.stateIn(
         viewModelScope,
@@ -95,6 +98,14 @@ class BookDetailsViewModel @AssistedInject constructor(
     fun onCoverClosed() {
         coverJob?.cancel()
         coverView.value = CoverView()
+    }
+
+    fun onCoverSaveClick() {
+        viewModelScope.launch { coverSaveResult.value = bookRepository.saveCoverImage(bookId) }
+    }
+
+    fun onCoverSaveResultShown() {
+        coverSaveResult.value = null
     }
 
     fun onLocateResultShown() {

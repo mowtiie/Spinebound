@@ -12,6 +12,8 @@ fun writeTestEpub(
     creators: String = "<dc:creator>George Eliot</dc:creator>",
     // More of the package's metadata, such as a series or subjects.
     extraMetadata: String = "",
+    // What the package says the book is, such as an ISBN.
+    identifier: String = "urn:test",
     // Extra files, listed in the manifest by their extension. None is declared as a cover.
     images: Map<String, ByteArray> = emptyMap(),
     firstPage: String? = null,
@@ -51,7 +53,7 @@ fun writeTestEpub(
             "content.opf",
             """<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" """ +
                 """unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">""" +
-                """<dc:identifier id="id">urn:test</dc:identifier><dc:title>Middlemarch</dc:title>""" +
+                """<dc:identifier id="id">$identifier</dc:identifier><dc:title>Middlemarch</dc:title>""" +
                 creators + extraMetadata + """<dc:publisher>Blackwood</dc:publisher>""" +
                 """<dc:language>en</dc:language>""" +
                 """<dc:description>&lt;p&gt;A study of provincial life.&lt;/p&gt;</dc:description>""" +

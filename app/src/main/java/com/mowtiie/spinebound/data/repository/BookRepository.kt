@@ -3,23 +3,33 @@ package com.mowtiie.spinebound.data.repository
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.core.DefaultDispatcher
 import com.mowtiie.spinebound.data.db.dao.BookDao
+import com.mowtiie.spinebound.data.db.dao.BookEditsDao
 import com.mowtiie.spinebound.data.db.dao.WatchedFolderDao
 import com.mowtiie.spinebound.data.db.entity.BookEntity
+import com.mowtiie.spinebound.data.importer.CoverExporter
+import com.mowtiie.spinebound.data.importer.CoverImageReader
 import com.mowtiie.spinebound.data.importer.CoverStore
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.importer.PermissionResult
 import com.mowtiie.spinebound.data.importer.isFolderDocument
 import com.mowtiie.spinebound.data.importer.releaseUnusedFolderPermissions
+import com.mowtiie.spinebound.data.network.FetchedCover
+import com.mowtiie.spinebound.data.network.OnlineCoverFinder
 import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.BookFields
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.CoverChange
+import com.mowtiie.spinebound.domain.model.Isbn
 import com.mowtiie.spinebound.domain.model.MAX_RATING
 import com.mowtiie.spinebound.domain.model.MIN_RATING
+import com.mowtiie.spinebound.domain.model.OnlineCoverResult
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -68,28 +78,96 @@ interface BookRepository {
 
     // The cover at a size fit for the whole screen, read from the book. Null if the file or cover is not there.
     suspend fun loadFullCover(id: Long): ByteArray?
+
+    // Keeps what differs from the book as the reader's edits; fields that match the book are not kept. False when
+    // the book is gone or a new cover could not be read or saved, in which case nothing is changed.
+    suspend fun saveEdits(id: Long, fields: BookFields, cover: CoverChange): Boolean
+
+    // Looks the book's cover up online by its ISBN, the only thing that is sent. A cover found is kept as a draft,
+    // for the editor to show and the reader to save as the book's cover or not.
+    suspend fun findOnlineCover(isbn: String): OnlineCoverResult
+
+    // Saves the book's cover as a picture on the device, at the size it can be shown full screen. False if the
+    // book has no cover or it could not be written.
+    suspend fun saveCoverImage(id: Long): Boolean
 }
 
 class DefaultBookRepository @Inject constructor(
     private val bookDao: BookDao,
+    private val editsDao: BookEditsDao,
     private val folderDao: WatchedFolderDao,
     private val lock: LibraryLock,
     private val documentSource: DocumentSource,
     private val metadataReader: PublicationMetadataReader,
     private val coverStore: CoverStore,
+    private val coverImageReader: CoverImageReader,
+    private val coverExporter: CoverExporter,
+    private val onlineCoverFinder: OnlineCoverFinder,
     private val clock: Clock,
     @param:DefaultDispatcher private val dispatcher: CoroutineDispatcher
 ) : BookRepository {
-    override fun observeBooks(): Flow<List<Book>> = bookDao.observeAll()
-        .map { books -> books.map { it.toBook() } }
-        .flowOn(dispatcher)
+    override fun observeBooks(): Flow<List<Book>> = combine(bookDao.observeAll(), editsDao.observeAll()) {
+            books,
+            edits
+        ->
+        val editsByBook = edits.associateBy { it.bookId }
+        books.map { it.toBook(editsByBook[it.id]) }
+    }.flowOn(dispatcher)
 
     override suspend fun loadFullCover(id: Long): ByteArray? {
+        // The reader's own picture is already stored at full size, and does not need the file.
+        editsDao.getByBookId(id)?.coverPath?.let { path -> coverStore.read(path)?.let { return it } }
         val book = bookDao.getById(id)?.takeUnless { it.isRemoved || it.isMissing } ?: return null
         return metadataReader.readCover(book.uri, FULL_COVER_WIDTH, FULL_COVER_HEIGHT)
     }
 
-    override fun observeBook(id: Long): Flow<Book?> = bookDao.observeById(id).map { it?.toBook() }.flowOn(dispatcher)
+    override suspend fun findOnlineCover(isbn: String): OnlineCoverResult {
+        val valid = Isbn.normalize(isbn) ?: return OnlineCoverResult.NotFound
+        return when (val fetched = onlineCoverFinder.find(valid)) {
+            is FetchedCover.Found ->
+                coverStore.saveDraft(fetched.bytes)?.let { OnlineCoverResult.Found(it) } ?: OnlineCoverResult.Failed
+
+            FetchedCover.NotFound -> OnlineCoverResult.NotFound
+
+            FetchedCover.Failed -> OnlineCoverResult.Failed
+        }
+    }
+
+    override suspend fun saveCoverImage(id: Long): Boolean {
+        val book = bookDao.getById(id) ?: return false
+        val edits = editsDao.getByBookId(id)
+        val picture = loadFullCover(id)
+            ?: (edits?.coverPath ?: book.coverPath)?.let { coverStore.read(it) }
+            ?: return false
+        return coverExporter.save(edits?.title?.takeIf { it.isNotEmpty() } ?: book.title, picture)
+    }
+
+    override fun observeBook(id: Long): Flow<Book?> =
+        combine(bookDao.observeById(id), editsDao.observeByBookId(id)) { book, edits -> book?.toBook(edits) }
+            .flowOn(dispatcher)
+
+    override suspend fun saveEdits(id: Long, fields: BookFields, cover: CoverChange): Boolean =
+        withContext(dispatcher) {
+            lock.withLock {
+                val book = bookDao.getById(id) ?: return@withLock false
+                val existing = editsDao.getByBookId(id)
+                val coverPath = when (cover) {
+                    CoverChange.Keep -> existing?.coverPath
+
+                    CoverChange.Restore -> null
+
+                    is CoverChange.Replace -> {
+                        val picture = coverImageReader.read(cover.source) ?: return@withLock false
+                        coverStore.save(picture) ?: return@withLock false
+                    }
+                }
+                val edits = fields.toEdits(id, book.toFields(), coverPath)
+                if (edits == null) editsDao.delete(id) else editsDao.upsert(edits)
+                // The old picture goes only once the new state is written.
+                existing?.coverPath?.takeIf { it != coverPath }?.let { coverStore.delete(it) }
+                true
+            }
+        }
 
     override fun displayLocation(uri: String): String = documentSource.displayPath(uri)
 
@@ -116,8 +194,11 @@ class DefaultBookRepository @Inject constructor(
                 .filter { ids == null || it.id in ids }
                 .forEach { book ->
                     if (!keepRecords) {
+                        // The edits go with the row, but the picture they point to is a file of its own.
+                        val customCover = editsDao.getByBookId(book.id)?.coverPath
                         if (bookDao.deleteRemoved(book.id) == 0) return@forEach
                         book.coverPath?.let { coverStore.delete(it) }
+                        customCover?.let { coverStore.delete(it) }
                     } else if (bookDao.getById(book.id)?.isRemoved != true) {
                         return@forEach
                     }
@@ -188,8 +269,10 @@ class DefaultBookRepository @Inject constructor(
         }
         // A removed record of this file is replaced by the book the user is pointing at it.
         sameFile.forEach { removed ->
+            val customCover = editsDao.getByBookId(removed.id)?.coverPath
             bookDao.delete(removed)
             removed.coverPath?.let { coverStore.delete(it) }
+            customCover?.let { coverStore.delete(it) }
         }
         // The file is now one the user picked, so it no longer follows a folder.
         bookDao.updateLocation(id, uri, document.size, folderId = null)
@@ -197,29 +280,5 @@ class DefaultBookRepository @Inject constructor(
         return RelocateResult.RELOCATED
     }
 }
-
-private fun BookEntity.toBook() = Book(
-    id = id,
-    uri = uri,
-    title = title,
-    author = author,
-    description = description,
-    publisher = publisher,
-    language = language,
-    coverPath = coverPath,
-    fileSize = fileSize,
-    addedAt = addedAt,
-    lastOpenedAt = lastOpenedAt,
-    progression = progression,
-    locator = locator,
-    isFinished = isFinished,
-    isMissing = isMissing,
-    folderId = folderId,
-    isFavorite = isFavorite,
-    rating = rating,
-    series = series,
-    seriesIndex = seriesIndex,
-    subjects = subjects.orEmpty()
-)
 
 private fun BookEntity.toSnapshot() = ReadingSnapshot(id, isFinished, lastOpenedAt, progression, locator)

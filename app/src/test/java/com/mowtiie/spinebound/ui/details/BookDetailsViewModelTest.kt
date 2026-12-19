@@ -58,6 +58,21 @@ class BookDetailsViewModelTest {
     }
 
     @Test
+    fun `saving the cover says whether it worked, once`() = runTest {
+        val viewModel = loadedViewModel()
+
+        viewModel.onCoverSaveClick()
+        assertEquals(true, viewModel.uiState.value.coverSaveResult)
+        viewModel.onCoverSaveResultShown()
+        assertNull(viewModel.uiState.value.coverSaveResult)
+
+        books.coverSaved = false
+        viewModel.onCoverSaveClick()
+        assertEquals(false, viewModel.uiState.value.coverSaveResult)
+        assertEquals(listOf("save cover 1", "save cover 1"), books.calls)
+    }
+
+    @Test
     fun `toggles favorite and sets the rating`() = runTest {
         val viewModel = loadedViewModel()
 

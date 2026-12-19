@@ -1,8 +1,10 @@
 package com.mowtiie.spinebound.data.backup
 
 import com.mowtiie.spinebound.core.Clock
+import com.mowtiie.spinebound.data.db.entity.BookEditsEntity
 import com.mowtiie.spinebound.data.importer.ImportOutcome
 import com.mowtiie.spinebound.data.importer.ImporterTest
+import com.mowtiie.spinebound.data.repository.CLEARED_SERIES_INDEX
 import com.mowtiie.spinebound.data.repository.DefaultHighlightRepository
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupOutcome
@@ -21,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -54,6 +57,7 @@ class BackupRepositoryTest : ImporterTest() {
         repository = DefaultBackupRepository(
             database,
             database.bookDao(),
+            database.bookEditsDao(),
             database.bookmarkDao(),
             database.highlightDao(),
             appPreferences,
@@ -370,6 +374,7 @@ class BackupRepositoryTest : ImporterTest() {
         val repository = DefaultBackupRepository(
             database,
             database.bookDao(),
+            database.bookEditsDao(),
             database.bookmarkDao(),
             database.highlightDao(),
             appPreferences,
@@ -398,5 +403,60 @@ class BackupRepositoryTest : ImporterTest() {
         appPreferences.emit(AppSettings())
 
         assertTrue(repository.snapshot().isEmpty)
+    }
+
+    @Test
+    fun `what the reader edited comes back beside what the book says, and edits made here are kept`() = runTest {
+        appPreferences.emit(AppSettings())
+        metadata.add("picker:emma", title = "Emma", isbn = "9780306406157", translator = "Ada Translator")
+        documents.file("picker:emma", 100)
+        importer.import(documents.files.getValue("picker:emma"), folderId = null)
+        val id = books().single().id
+        val edits = BookEditsEntity(
+            bookId = id,
+            title = "Emma, Revised",
+            publisher = "",
+            seriesIndex = CLEARED_SERIES_INDEX,
+            subjects = listOf("Classic"),
+            coverPath = "covers/chosen.jpg"
+        )
+        database.bookEditsDao().upsert(edits)
+        repository.export("file:backup")
+        assertTrue(files.written.getValue("file:backup").contains("\"isbn\": \"9780306406157\""))
+        clearLibrary()
+
+        repository.import("file:backup")
+
+        val restored = books().single()
+        assertEquals("Emma", restored.title)
+        assertEquals("9780306406157", restored.isbn)
+        assertEquals("Ada Translator", restored.translator)
+        // The chosen picture is not in the backup.
+        assertEquals(
+            edits.copy(bookId = restored.id, coverPath = null),
+            database.bookEditsDao().getByBookId(restored.id)
+        )
+
+        // Edited differently here since: importing again does not replace it.
+        database.bookEditsDao().upsert(BookEditsEntity(bookId = restored.id, title = "Emma, Again"))
+        repository.import("file:backup")
+        assertEquals("Emma, Again", database.bookEditsDao().getByBookId(restored.id)?.title)
+    }
+
+    @Test
+    fun `a backup without the newer details or edits still imports`() = runTest {
+        appPreferences.emit(AppSettings())
+        metadata.add("picker:emma", title = "Emma", isbn = "9780306406157")
+        documents.file("picker:emma", 100)
+        importer.import(documents.files.getValue("picker:emma"), folderId = null)
+        repository.export("file:backup")
+        clearLibrary()
+        files.written["file:old"] = files.written.getValue("file:backup")
+            .replace(Regex(",\\s*\"(subtitle|isbn|publishedAt|translator|editor|illustrator)\": [^,\\n]+"), "")
+
+        assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 0), repository.import("file:old"))
+
+        assertNull(books().single().isbn)
+        assertNull(database.bookEditsDao().getByBookId(books().single().id))
     }
 }

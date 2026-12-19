@@ -433,4 +433,64 @@
     <string name="details_series">Series</string>
     <string name="details_series_number">%1$s, number %2$s</string>
     <string name="details_tags">Tags</string>
+
+    <string name="details_edit">Edit details</string>
+    <string name="details_translated_by">Translated by</string>
+    <string name="details_edited_by">Edited by</string>
+    <string name="details_illustrated_by">Illustrated by</string>
+    <string name="details_published">Published</string>
+    <string name="details_isbn">ISBN</string>
+    <string name="details_edit_saved">Details saved</string>
+
+    <string name="edit_title">Edit details</string>
+    <string name="edit_close">Close editor</string>
+    <string name="edit_save">Save</string>
+    <string name="edit_save_failed">Couldn\'t save your changes</string>
+    <string name="edit_save_failed_cover">Couldn\'t use that picture. Try another one.</string>
+    <string name="edit_discard_title">Discard changes?</string>
+    <string name="edit_discard_message">Your changes to this book won\'t be saved.</string>
+    <string name="edit_discard_keep">Keep editing</string>
+    <string name="edit_discard_confirm">Discard</string>
+    <string name="edit_change_cover">Change cover</string>
+    <string name="edit_cover_restore">Restore book\'s cover</string>
+    <string name="edit_restore_field">Restore book\'s value</string>
+    <string name="edit_restore_all">Restore all</string>
+    <string name="edit_section_people">People</string>
+    <string name="edit_section_publication">Publication</string>
+    <string name="edit_section_about">About</string>
+    <string name="edit_field_title">Title</string>
+    <string name="edit_field_subtitle">Subtitle</string>
+    <string name="edit_field_series">Series</string>
+    <string name="edit_field_series_number">Number</string>
+    <string name="edit_field_authors">Authors</string>
+    <string name="edit_field_translators">Translators</string>
+    <string name="edit_field_editors">Editors</string>
+    <string name="edit_field_illustrators">Illustrators</string>
+    <string name="edit_field_publisher">Publisher</string>
+    <string name="edit_field_published">Published</string>
+    <string name="edit_field_language">Language</string>
+    <string name="edit_field_isbn">ISBN</string>
+    <string name="edit_field_description">Description</string>
+    <string name="edit_field_tags">Tags</string>
+    <string name="edit_hint_names">Separate names with commas</string>
+    <string name="edit_hint_tags">Separate tags with commas</string>
+    <string name="edit_hint_number">Decimals are fine, like 2.5</string>
+    <string name="edit_hint_isbn">10 or 13 digits</string>
+    <string name="edit_hint_language">Start typing to pick a language</string>
+    <string name="edit_error_title">A title is needed</string>
+    <string name="edit_error_isbn">Not a valid ISBN. Check the digits.</string>
+    <string name="edit_error_number">Not a number. Use digits, like 2 or 2.5</string>
+    <string name="edit_language_none">None</string>
+    <string name="edit_published_pick">Pick a date</string>
+    <string name="edit_published_ok">OK</string>
+    <string name="edit_published_clear">Clear</string>
+
+    <string name="details_cover_save">Save image</string>
+    <string name="details_cover_saved">Cover saved to Pictures</string>
+    <string name="details_cover_save_failed">Couldn\'t save the cover</string>
+
+    <string name="edit_cover_find">Find on Open Library</string>
+    <string name="edit_cover_finding">Looking for a cover</string>
+    <string name="edit_find_not_found">Open Library has no cover for this ISBN</string>
+    <string name="edit_find_failed">Couldn\'t reach Open Library. Check your connection.</string>
 </resources>

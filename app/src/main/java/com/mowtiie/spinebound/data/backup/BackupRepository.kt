@@ -6,8 +6,10 @@ import com.mowtiie.spinebound.core.IoDispatcher
 import com.mowtiie.spinebound.data.db.AppDatabase
 import com.mowtiie.spinebound.data.db.Converters
 import com.mowtiie.spinebound.data.db.dao.BookDao
+import com.mowtiie.spinebound.data.db.dao.BookEditsDao
 import com.mowtiie.spinebound.data.db.dao.BookmarkDao
 import com.mowtiie.spinebound.data.db.dao.HighlightDao
+import com.mowtiie.spinebound.data.db.entity.BookEditsEntity
 import com.mowtiie.spinebound.data.db.entity.BookEntity
 import com.mowtiie.spinebound.data.db.entity.BookmarkEntity
 import com.mowtiie.spinebound.data.db.entity.HighlightEntity
@@ -60,6 +62,7 @@ interface BackupRepository {
 class DefaultBackupRepository @Inject constructor(
     private val database: AppDatabase,
     private val bookDao: BookDao,
+    private val editsDao: BookEditsDao,
     private val bookmarkDao: BookmarkDao,
     private val highlightDao: HighlightDao,
     private val appPreferences: AppPreferencesRepository,
@@ -92,10 +95,11 @@ class DefaultBackupRepository @Inject constructor(
             books = lock.withLock {
                 val bookmarks = bookmarkDao.getAll().groupBy { it.bookId }
                 val highlights = highlightDao.getAll().groupBy { it.bookId }
+                val edits = editsDao.getAll().associateBy { it.bookId }
                 // Removed books are on their way out, waiting only for Undo to run out.
                 bookDao.getAll().filterNot {
                     it.isRemoved
-                }.map { it.toBackup(bookmarks[it.id].orEmpty(), highlights[it.id].orEmpty()) }
+                }.map { it.toBackup(bookmarks[it.id].orEmpty(), highlights[it.id].orEmpty(), edits[it.id]) }
             }
         )
         BackupSnapshot(
@@ -167,6 +171,10 @@ class DefaultBackupRepository @Inject constructor(
                 id
             }
             books++
+            // Edits made here are not replaced.
+            if (book.edits != null && editsDao.getByBookId(bookId) == null) {
+                editsDao.upsert(book.edits.toEntity(bookId))
+            }
             val existing = known.getOrPut(bookId) { mutableSetOf() }
             val added = book.bookmarks
                 .filter { converters.jsonToLocator(it.locator) != null && existing.add(it.locator to it.createdAt) }
@@ -198,7 +206,11 @@ class DefaultBackupRepository @Inject constructor(
         if (rating != null && current.rating == null) bookDao.setRating(listOf(current.id), rating)
     }
 
-    private fun BookEntity.toBackup(bookmarks: List<BookmarkEntity>, highlights: List<HighlightEntity>) = BookBackup(
+    private fun BookEntity.toBackup(
+        bookmarks: List<BookmarkEntity>,
+        highlights: List<HighlightEntity>,
+        edits: BookEditsEntity?
+    ) = BookBackup(
         uri = uri,
         title = title,
         author = author,
@@ -216,6 +228,13 @@ class DefaultBackupRepository @Inject constructor(
         series = series,
         seriesIndex = seriesIndex,
         subjects = subjects.orEmpty(),
+        subtitle = subtitle,
+        isbn = isbn,
+        publishedAt = publishedAt,
+        translator = translator,
+        editor = editor,
+        illustrator = illustrator,
+        edits = edits?.toBackup(),
         bookmarks = bookmarks.map {
             BookmarkBackup(it.locatorJson, it.chapterTitle, it.snippet, it.progression, it.createdAt, it.note)
         },
@@ -242,7 +261,36 @@ class DefaultBackupRepository @Inject constructor(
         rating = rating.asRating(),
         series = series,
         seriesIndex = seriesIndex?.takeIf { it.isFinite() },
-        subjects = subjects.ifEmpty { null }
+        subjects = subjects.ifEmpty { null },
+        subtitle = subtitle,
+        isbn = isbn,
+        publishedAt = publishedAt,
+        translator = translator,
+        editor = editor,
+        illustrator = illustrator
+    )
+
+    private fun BookEditsEntity.toBackup() = BookEditsBackup(
+        title, subtitle, author, translator, editor, illustrator, description, publisher, language, isbn,
+        publishedAt, series, seriesIndex, subjects
+    )
+
+    private fun BookEditsBackup.toEntity(bookId: Long) = BookEditsEntity(
+        bookId = bookId,
+        title = title,
+        subtitle = subtitle,
+        author = author,
+        translator = translator,
+        editor = editor,
+        illustrator = illustrator,
+        description = description,
+        publisher = publisher,
+        language = language,
+        isbn = isbn,
+        publishedAt = publishedAt,
+        series = series,
+        seriesIndex = seriesIndex?.takeIf { it.isFinite() },
+        subjects = subjects
     )
 
     private fun HighlightBackup.toEntity(bookId: Long) = HighlightEntity(

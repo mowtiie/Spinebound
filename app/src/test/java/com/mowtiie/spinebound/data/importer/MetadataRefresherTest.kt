@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.data.importer
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.mowtiie.spinebound.data.db.entity.BookEditsEntity
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -19,6 +20,7 @@ class MetadataRefresherTest : ImporterTest() {
 
     private fun TestScope.refresher() = MetadataRefresher(
         database.bookDao(),
+        database.bookEditsDao(),
         metadata,
         covers,
         PreferenceDataStoreFactory.create(
@@ -104,4 +106,60 @@ class MetadataRefresherTest : ImporterTest() {
         assertEquals("covers/full.jpg", database.bookDao().getById(full)?.coverPath)
         assertEquals("covers/bare.jpg", database.bookDao().getById(bare)?.coverPath)
     }
+
+    @Test
+    fun `reads the subtitle, ISBN, date and translator of books already in the library`() = runTest {
+        val id = database.bookDao().insert(book(uri = "picker:a"))
+        metadata.add(
+            "picker:a",
+            subtitle = "A Study",
+            isbn = "9780306406157",
+            publishedAt = 1_000L,
+            translator = "Ada Translator"
+        )
+
+        refresher().refreshOutdated()
+
+        val updated = checkNotNull(database.bookDao().getById(id))
+        assertEquals("A Study", updated.subtitle)
+        assertEquals("9780306406157", updated.isbn)
+        assertEquals(1_000L, updated.publishedAt)
+        assertEquals("Ada Translator", updated.translator)
+    }
+
+    @Test
+    fun `a refresh leaves what the reader edited alone`() = runTest {
+        val id = database.bookDao().insert(book(uri = "picker:a").copy(author = "Everyone"))
+        val edits = BookEditsEntity(bookId = id, author = "Mary Ann Evans", coverPath = "covers/chosen.jpg")
+        database.bookEditsDao().upsert(edits)
+        metadata.add("picker:a", author = "Kenichi", cover = byteArrayOf(1))
+
+        refresher().refreshOutdated()
+
+        assertEquals("Kenichi", database.bookDao().getById(id)?.author)
+        assertEquals(edits, database.bookEditsDao().getByBookId(id))
+    }
+
+    @Test
+    fun `a chosen cover that is gone after a restore is dropped, and with nothing else edited so are the edits`() =
+        runTest {
+            val lost = database.bookDao().insert(book(uri = "picker:lost"))
+            val lostAndEdited = database.bookDao().insert(book(uri = "picker:edited"))
+            val kept = database.bookDao().insert(book(uri = "picker:kept"))
+            database.bookEditsDao().upsert(BookEditsEntity(bookId = lost, coverPath = "covers/gone.jpg"))
+            database.bookEditsDao().upsert(
+                BookEditsEntity(bookId = lostAndEdited, title = "Changed", coverPath = "covers/gone-too.jpg")
+            )
+            database.bookEditsDao().upsert(BookEditsEntity(bookId = kept, coverPath = "covers/here.jpg"))
+            covers.lost += listOf("covers/gone.jpg", "covers/gone-too.jpg")
+
+            refresher().restoreCovers()
+
+            assertNull(database.bookEditsDao().getByBookId(lost))
+            assertEquals(
+                BookEditsEntity(bookId = lostAndEdited, title = "Changed"),
+                database.bookEditsDao().getByBookId(lostAndEdited)
+            )
+            assertEquals("covers/here.jpg", database.bookEditsDao().getByBookId(kept)?.coverPath)
+        }
 }

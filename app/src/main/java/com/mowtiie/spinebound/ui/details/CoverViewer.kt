@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +31,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
@@ -49,7 +54,15 @@ private const val LIGHT_SURFACE_LUMINANCE = 0.5f
 // The cover on its own, as large as the screen allows. Pinch to zoom, drag to move, double tap to zoom in and out.
 // The stored cover shows at once; a sharper copy, when there is one, replaces it.
 @Composable
-internal fun CoverViewer(title: String, coverPath: String, sharpCover: ByteArray?, onClose: () -> Unit) {
+internal fun CoverViewer(
+    title: String,
+    coverPath: String,
+    sharpCover: ByteArray?,
+    saveResult: Boolean?,
+    onSaveClick: () -> Unit,
+    onSaveResultShown: () -> Unit,
+    onClose: () -> Unit
+) {
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
@@ -69,6 +82,9 @@ internal fun CoverViewer(title: String, coverPath: String, sharpCover: ByteArray
             pan = clamped(pan + panChange, zoom)
         }
         val description = stringResource(R.string.details_cover_viewer, title)
+        // The viewer is a window of its own, over the screen's snackbars, so it says things itself.
+        val snackbarHostState = remember { SnackbarHostState() }
+        SaveResultSnackbar(saveResult, snackbarHostState, onSaveResultShown)
         BarIconsFollowTheme()
         Box(
             modifier = Modifier
@@ -116,7 +132,40 @@ internal fun CoverViewer(title: String, coverPath: String, sharpCover: ByteArray
                     .padding(8.dp),
                 style = TooltipIconButtonStyle.FILLED_TONAL
             )
+            // In a box of its own, since the tooltip around a button does not take the alignment.
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(8.dp)
+            ) {
+                TooltipIconButton(
+                    icon = R.drawable.ic_download,
+                    label = stringResource(R.string.details_cover_save),
+                    onClick = onSaveClick,
+                    style = TooltipIconButtonStyle.FILLED_TONAL
+                )
+            }
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+            )
         }
+    }
+}
+
+@Composable
+private fun SaveResultSnackbar(result: Boolean?, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val resources = LocalResources.current
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(result) {
+        if (result == null) return@LaunchedEffect
+        hostState.showSnackbar(
+            resources.getString(if (result) R.string.details_cover_saved else R.string.details_cover_save_failed)
+        )
+        currentOnShown()
     }
 }
 

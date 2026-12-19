@@ -65,8 +65,36 @@ data class BookBackup(
     val series: String? = null,
     val seriesIndex: Double? = null,
     val subjects: List<String> = emptyList(),
+    val subtitle: String? = null,
+    val isbn: String? = null,
+    val publishedAt: Long? = null,
+    val translator: String? = null,
+    val editor: String? = null,
+    val illustrator: String? = null,
+    // What the reader changed, kept apart so that the values above stay what the book says.
+    val edits: BookEditsBackup? = null,
     val bookmarks: List<BookmarkBackup> = emptyList(),
     val highlights: List<HighlightBackup> = emptyList()
+)
+
+// Like the edits in the database: missing is not edited, and empty, or the cleared number or date, is cleared.
+// The reader's own cover picture is not backed up.
+@Serializable
+data class BookEditsBackup(
+    val title: String? = null,
+    val subtitle: String? = null,
+    val author: String? = null,
+    val translator: String? = null,
+    val editor: String? = null,
+    val illustrator: String? = null,
+    val description: String? = null,
+    val publisher: String? = null,
+    val language: String? = null,
+    val isbn: String? = null,
+    val publishedAt: Long? = null,
+    val series: String? = null,
+    val seriesIndex: Double? = null,
+    val subjects: List<String>? = null
 )
 
 @Serializable

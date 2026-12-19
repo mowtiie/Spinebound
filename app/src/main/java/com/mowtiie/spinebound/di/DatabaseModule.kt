@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.mowtiie.spinebound.core.DATABASE_NAME
 import com.mowtiie.spinebound.data.db.AppDatabase
 import com.mowtiie.spinebound.data.db.dao.BookDao
+import com.mowtiie.spinebound.data.db.dao.BookEditsDao
 import com.mowtiie.spinebound.data.db.dao.BookmarkDao
 import com.mowtiie.spinebound.data.db.dao.HighlightDao
 import com.mowtiie.spinebound.data.db.dao.WatchedFolderDao
@@ -25,6 +26,9 @@ object DatabaseModule {
 
     @Provides
     fun provideBookDao(database: AppDatabase): BookDao = database.bookDao()
+
+    @Provides
+    fun provideBookEditsDao(database: AppDatabase): BookEditsDao = database.bookEditsDao()
 
     @Provides
     fun provideBookmarkDao(database: AppDatabase): BookmarkDao = database.bookmarkDao()

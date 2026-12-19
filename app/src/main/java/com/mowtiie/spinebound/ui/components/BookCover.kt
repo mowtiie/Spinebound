@@ -23,7 +23,16 @@ import java.io.File
 
 // Decorative: the title is always shown as text next to the cover.
 @Composable
-fun BookCover(title: String, coverPath: String?, modifier: Modifier = Modifier) {
+fun BookCover(title: String, coverPath: String?, modifier: Modifier = Modifier) =
+    CoverFrame(title, coverPath?.let(::File), modifier)
+
+// A cover from a picture the reader has just chosen, which is a content URI and not yet a file of the library's.
+@Composable
+fun BookCoverPicture(title: String, picture: String?, modifier: Modifier = Modifier) =
+    CoverFrame(title, picture, modifier)
+
+@Composable
+private fun CoverFrame(title: String, model: Any?, modifier: Modifier) {
     Box(
         modifier = modifier
             .aspectRatio(2f / 3f)
@@ -43,9 +52,9 @@ fun BookCover(title: String, coverPath: String?, modifier: Modifier = Modifier) 
             maxLines = 4,
             overflow = TextOverflow.Ellipsis
         )
-        if (coverPath != null) {
+        if (model != null) {
             AsyncImage(
-                model = File(coverPath),
+                model = model,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop

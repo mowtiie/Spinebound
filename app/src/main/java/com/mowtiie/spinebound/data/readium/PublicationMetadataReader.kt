@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.data.readium
 
 import androidx.core.text.HtmlCompat
 import com.mowtiie.spinebound.core.IoDispatcher
+import com.mowtiie.spinebound.domain.model.Isbn
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -19,7 +20,14 @@ class PublicationMetadata(
     val series: String? = null,
     // Where the book comes in its series, if it says.
     val seriesIndex: Double? = null,
-    val subjects: List<String> = emptyList()
+    val subjects: List<String> = emptyList(),
+    val subtitle: String? = null,
+    // Only an identifier that is a valid ISBN; the rest (UUIDs, URLs) is not shown.
+    val isbn: String? = null,
+    val publishedAt: Long? = null,
+    val translator: String? = null,
+    val editor: String? = null,
+    val illustrator: String? = null
 )
 
 interface PublicationMetadataReader {
@@ -74,7 +82,13 @@ class ReadiumMetadataReader @Inject constructor(
         cover = coverExtractor.extract(this),
         series = metadata.belongsToSeries.firstOrNull()?.name.clean(),
         seriesIndex = metadata.belongsToSeries.firstOrNull()?.position,
-        subjects = metadata.subjects.mapNotNull { it.name.clean() }.distinct()
+        subjects = metadata.subjects.mapNotNull { it.name.clean() }.distinct(),
+        subtitle = metadata.localizedSubtitle?.string.clean(),
+        isbn = Isbn.normalize(metadata.identifier),
+        publishedAt = metadata.published?.toEpochMilliseconds(),
+        translator = metadata.translators.joinToString { it.name }.clean(),
+        editor = metadata.editors.joinToString { it.name }.clean(),
+        illustrator = metadata.illustrators.joinToString { it.name }.clean()
     )
 
     private fun String?.clean(): String? = this?.trim()?.ifEmpty { null }

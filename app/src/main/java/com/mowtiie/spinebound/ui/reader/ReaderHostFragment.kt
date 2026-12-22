@@ -517,7 +517,12 @@ class ReaderHostFragment : Fragment() {
             ReaderFont.SERIF -> FontFamily.SERIF
             ReaderFont.SANS_SERIF -> FontFamily.SANS_SERIF
         },
+        fontWeight = appearance.fontWeight?.toDouble(),
         lineHeight = appearance.lineHeight?.toDouble(),
+        letterSpacing = appearance.letterSpacing?.toDouble(),
+        paragraphSpacing = appearance.paragraphSpacing?.toDouble(),
+        paragraphIndent = appearance.paragraphIndent?.toDouble(),
+        hyphens = appearance.hyphens,
         textAlign = when (appearance.alignment) {
             TextAlignment.START -> TextAlign.START
             TextAlignment.JUSTIFIED -> TextAlign.JUSTIFY

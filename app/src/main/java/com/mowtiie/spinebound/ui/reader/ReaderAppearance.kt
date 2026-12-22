@@ -5,8 +5,8 @@ import com.mowtiie.spinebound.domain.model.MIN_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
-import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import kotlin.math.roundToInt
 
@@ -25,8 +25,16 @@ data class ReaderAppearance(
     val font: ReaderFont = ReaderFont.PUBLISHER_DEFAULT,
     // Null leaves the book's own value.
     val lineHeight: Float? = null,
+    val letterSpacing: Float? = null,
+    val paragraphSpacing: Float? = null,
+    val paragraphIndent: Float? = null,
+    val hyphens: Boolean? = null,
+    // A multiple of the normal weight.
+    val fontWeight: Float? = null,
     val alignment: TextAlignment? = null,
     val pageMargins: Float = 1f,
+    // In dp.
+    val verticalMargin: Float = ReaderValue.VERTICAL_MARGIN.default,
     val isScrolling: Boolean = false,
     val publisherStyles: Boolean = true,
     val isWideLandscape: Boolean = false,
@@ -52,18 +60,17 @@ fun readerAppearance(
     },
     fontSize = settings.fontSize,
     font = settings.font,
-    // Readium ignores these two while the book's styles are on.
-    lineHeight = when (settings.lineSpacing) {
-        SpacingPreset.COMPACT -> 1.2f
-        SpacingPreset.NORMAL -> 1.4f
-        SpacingPreset.RELAXED -> 1.8f
-    }.takeUnless { settings.publisherStyles },
+    fontWeight = settings.fontWeight.takeIf { it != ReaderValue.FONT_WEIGHT.default }
+        ?.let { it / ReaderValue.FONT_WEIGHT.default },
+    // Readium ignores these while the book's styles are on.
+    lineHeight = settings.lineSpacing.takeUnless { settings.publisherStyles },
+    letterSpacing = settings.letterSpacing.takeIf { it > 0f && !settings.publisherStyles },
+    paragraphSpacing = settings.paragraphSpacing.takeIf { it > 0f && !settings.publisherStyles },
+    paragraphIndent = settings.paragraphIndent.takeIf { it > 0f && !settings.publisherStyles },
+    hyphens = settings.hyphenation.takeUnless { settings.publisherStyles },
     alignment = settings.textAlignment.takeUnless { settings.publisherStyles },
-    pageMargins = when (settings.pageMargins) {
-        SpacingPreset.COMPACT -> 0.5f
-        SpacingPreset.NORMAL -> 1f
-        SpacingPreset.RELAXED -> 2f
-    },
+    pageMargins = settings.sideMargin,
+    verticalMargin = settings.verticalMargin,
     isScrolling = settings.readingMode == ReadingMode.SCROLL && !isFixedLayout,
     publisherStyles = settings.publisherStyles,
     isWideLandscape = isWideLandscape,

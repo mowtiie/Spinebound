@@ -56,8 +56,6 @@ enum class ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }
 
 enum class ReadingMode { PAGINATED, SCROLL }
 
-enum class SpacingPreset { COMPACT, NORMAL, RELAXED }
-
 enum class TextAlignment { START, JUSTIFIED }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

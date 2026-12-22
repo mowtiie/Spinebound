@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -172,11 +173,12 @@ fun ReaderRoute(
                 onThemeSelected = viewModel::onThemeSelected,
                 onFontSizeChanged = viewModel::onFontSizeChanged,
                 onFontSelected = viewModel::onFontSelected,
-                onLineSpacingSelected = viewModel::onLineSpacingSelected,
-                onPageMarginsSelected = viewModel::onPageMarginsSelected,
+                onValueChanged = viewModel::onValueChanged,
+                onHyphenationChanged = viewModel::onHyphenationChanged,
                 onAlignmentSelected = viewModel::onAlignmentSelected,
                 onReadingModeSelected = viewModel::onReadingModeSelected,
                 onPublisherStylesChanged = viewModel::onPublisherStylesChanged,
+                onGroupReset = viewModel::onGroupReset,
                 onReset = viewModel::onSettingsReset
             )
         ),
@@ -189,6 +191,7 @@ fun ReaderRoute(
             }
         },
         pageTheme = appearance.theme,
+        pageMargin = appearance.verticalMargin.dp,
         modifier = modifier
     )
 }

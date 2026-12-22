@@ -145,7 +145,7 @@ com.mowtiie.spinebound
 | display_name | String | |
 | last_scanned_at | Long? | |
 
-Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, RATING }`, `LibraryLayout { GRID, COVERS, LIST, DETAILS }`, `ReaderTheme { AUTO, DAY, SEPIA, NIGHT }`, `ReadingMode { PAGINATED, SCROLL }`, `SpacingPreset { COMPACT, NORMAL, RELAXED }`, `TextAlignment { START, JUSTIFIED }`, `ThemeMode { SYSTEM, LIGHT, DARK }`, `ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }`, `ContrastLevel { STANDARD, MEDIUM, HIGH }`, `HighlightColor { YELLOW, GREEN, BLUE, PINK }`, `HighlightStyle { HIGHLIGHT, UNDERLINE, STRIKETHROUGH, SQUIGGLY }`, `MissingBooksBehavior { KEEP, REMOVE }`.
+Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, RATING }`, `LibraryLayout { GRID, COVERS, LIST, DETAILS }`, `ReaderTheme { AUTO, DAY, SEPIA, NIGHT }`, `ReadingMode { PAGINATED, SCROLL }`, `TextAlignment { START, JUSTIFIED }`, `ThemeMode { SYSTEM, LIGHT, DARK }`, `ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }`, `ContrastLevel { STANDARD, MEDIUM, HIGH }`, `HighlightColor { YELLOW, GREEN, BLUE, PINK }`, `HighlightStyle { HIGHLIGHT, UNDERLINE, STRIKETHROUGH, SQUIGGLY }`, `MissingBooksBehavior { KEEP, REMOVE }`.
 
 ### Importing rules
 
@@ -183,7 +183,8 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 - The saved `Locator` in the database is the source of truth: saved about once a second while reading and on stop.
 - A book is marked finished once its last page has stayed on screen for about a second; dragging the slider past it does not count.
 - Reader settings apply to all books. The Auto theme follows the app's light or dark theme; the page theme changes only the page.
-- Changing line spacing or alignment turns publisher styles off, with a notice, because Readium ignores both while they are on.
+- Changing line, letter or paragraph spacing, first-line indent, hyphenation or alignment turns publisher styles off, with a notice, because Readium ignores them while they are on. Font weight and margins do not.
+- Page numbers and their steps: line spacing 1.0–2.0 (0.1), letter spacing 0–50% (5), paragraph spacing 0–2.0 (0.2), indent 0–3.0 (0.3), weight 300–700 (100), side margin 0.5–2.0 times Readium's own (0.1), top and bottom margin 16–64 dp (4; 16 keeps the faint progress clear of the text; not used with a screen reader, where the page is laid out between the bars). Zero paragraph spacing or indent, and weight 400, leave the book's own. Until hyphenation is chosen, justified text is hyphenated.
 - The Day/Night button switches to the opposite of what is showing; Auto and Sepia are chosen in the settings sheet.
 - The Rotate screen button switches between portrait and landscape and holds it, even with auto-rotate off, until the reader is left, which returns to the device's own rotation. It is hidden on screens 600dp and wider on Android 16 and later, where the system ignores such requests.
 - Night pages keep pictures in their own colors, including those on pages marked as title pages, which Readium would invert. Pictures with "gaiji" in their class are small characters and stay inverted. This is done by adding a style to pages as they are read.
@@ -206,12 +207,12 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 
 - App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `library_filters` (string set), `keep_screen_on`, `volume_keys_turn_pages`, `tap_zones_enabled`, `missing_books_behavior`.
 - Automatic backup, never exported: `auto_backup_enabled`, `auto_backup_folder`, `auto_backup_frequency`, `auto_backup_kept`, `auto_backup_last_backup_at`, `auto_backup_last_hash`, `auto_backup_last_run_at`, `auto_backup_last_result`.
-- Reader defaults: `reader_theme`, `font_size`, `font_family`, `line_spacing`, `page_margins`, `text_alignment`, `reading_mode`, `publisher_styles`.
+- Reader defaults: `reader_theme`, `font_size`, `font_family`, `line_height`, `letter_spacing`, `paragraph_spacing`, `paragraph_indent`, `font_weight`, `side_margin`, `vertical_margin`, `hyphenation`, `text_alignment`, `reading_mode`, `publisher_styles`. The `line_spacing` and `page_margins` names written up to 1.2 (Compact, Normal, Relaxed) are read as 1.2/1.4/1.8 and 0.5/1.0/2.0 where the numbers are absent, in settings and in backups.
 
 Defaults:
 
 - App: theme System, dynamic color off, contrast Standard, sort Recently read, layout Grid, keep screen on, volume keys off, tap zones on, missing books Keep (shown as missing).
-- Reader: theme Auto, font size 1.0×, font Publisher default, line spacing and margins Normal, alignment Start, Paginated, publisher styles on.
+- Reader: theme Auto, font size 1.0×, font Publisher default, line spacing 1.4, letter and paragraph spacing and indent the book's own, weight 400, side margin 1.0, top and bottom 16 dp, alignment Start, Paginated, publisher styles on.
 
 Key names are `const val`s in the repository companion objects.
 
@@ -237,7 +238,7 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - Favorites show a heart on covers and rows; the detailed list shows the rating. The Library Filter sheet has a Favorites chip (it narrows the shelf together with the status chips) and Sort by Rating (best first, unrated last). Book details has the star rating (tap the current star to clear) and a filled heart toggle in the app bar. The favorite heart is tertiary.
 - Export and import carry favorites and ratings: a favorite in either copy stays a favorite, and a rating given here is not replaced by the file's.
 - The reader's Chapters and Bookmarks sheet has a search field on each tab that narrows its list; chapters match by title, bookmarks by chapter, note and snippet.
-- The Display settings sheet opens at half the screen and can be dragged up to show every setting.
+- The Display settings sheet opens at half the screen and can be dragged up to show every setting. It has three tabs: Theme, Text and Layout.
 - On Book details the cover opens full screen (pinch, drag, double tap). Covers are stored at up to 400×600; the viewer reads a copy of up to 1600×2400 from the book file for it, in memory only, and keeps the stored one if the file is missing or has no cover.
 - The reader's toolbar has a Book details button. Details opened from there has no Bookmarks, and its reading button, like Back, returns to the page. Removing the book from there closes the reader too and returns to where the book was opened from.
 

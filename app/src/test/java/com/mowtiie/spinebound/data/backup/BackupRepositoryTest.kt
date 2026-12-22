@@ -15,7 +15,9 @@ import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
@@ -503,6 +505,31 @@ class BackupRepositoryTest : ImporterTest() {
 
         assertEquals(HistorySort.LAST_READ, appPreferences.settings.first().historySort)
         assertEquals(SortDirection.DESCENDING, appPreferences.settings.first().historySortDirection)
+    }
+
+    @Test
+    fun `page numbers come back, and a file with the old names still sets them`() = runTest {
+        appPreferences.emit(AppSettings())
+        readerPreferences.setValue(ReaderValue.LINE_SPACING, 1.7f)
+        readerPreferences.setValue(ReaderValue.VERTICAL_MARGIN, 32f)
+        readerPreferences.setHyphenation(true)
+        repository.export("file:backup")
+        readerPreferences.resetToDefaults()
+
+        repository.import("file:backup")
+
+        assertEquals(
+            ReaderSettings(lineSpacing = 1.7f, verticalMargin = 32f, hyphenation = true),
+            readerPreferences.settings.value
+        )
+
+        files.written["file:old"] = """{"format":"spinebound-library","version":1,"exportedAt":1,"app":{},""" +
+            """"reader":{"lineSpacing":"COMPACT","pageMargins":"RELAXED"},"books":[]}"""
+        readerPreferences.resetToDefaults()
+
+        repository.import("file:old")
+
+        assertEquals(ReaderSettings(lineSpacing = 1.2f, sideMargin = 2f), readerPreferences.settings.value)
     }
 
     @Test

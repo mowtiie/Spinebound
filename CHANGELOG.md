@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Finer control of the page: line, letter and paragraph spacing, first-line indent, font weight, hyphenation, and separate side and top and bottom margins. Scroll to a value or type it.
+- Reset each group of settings by itself.
+
+### Changed
+
+- Display settings are in three tabs: Theme, Text and Layout.
+- The Compact, Normal and Relaxed choices for line spacing and margins are now numbers. What you had picked is kept, including from older backups.
+
 ## [1.2] - 2026-12-20
 
 ### Added

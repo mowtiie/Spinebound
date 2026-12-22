@@ -10,9 +10,10 @@ import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SearchHit
-import com.mowtiie.spinebound.domain.model.SpacingPreset
+import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
@@ -305,14 +306,14 @@ class ReaderViewModelTest {
         assertEquals(1, reading.saved.size)
         viewModel.onFontSizeChanged(1.34f)
         viewModel.onFontSelected(ReaderFont.SERIF)
-        viewModel.onPageMarginsSelected(SpacingPreset.RELAXED)
+        viewModel.onValueChanged(ReaderValue.SIDE_MARGIN, 2f)
         viewModel.onReadingModeSelected(ReadingMode.SCROLL)
 
         val settings = state(viewModel).settings
         assertEquals(ReaderTheme.SEPIA, settings.theme)
         assertEquals(1.3f, settings.fontSize)
         assertEquals(ReaderFont.SERIF, settings.font)
-        assertEquals(SpacingPreset.RELAXED, settings.pageMargins)
+        assertEquals(2f, settings.sideMargin)
         assertEquals(ReadingMode.SCROLL, settings.readingMode)
         assertTrue(settings.publisherStyles)
 
@@ -325,7 +326,7 @@ class ReaderViewModelTest {
         val viewModel = openViewModel()
         runCurrent()
 
-        viewModel.onLineSpacingSelected(SpacingPreset.RELAXED)
+        viewModel.onValueChanged(ReaderValue.LINE_SPACING, 1.8f)
         var state = state(viewModel)
         assertFalse(state.settings.publisherStyles)
         assertTrue(state.showPublisherStylesNotice)
@@ -338,11 +339,27 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `hyphenation switches publisher styles off, and a group reset does not`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        runCurrent()
+
+        viewModel.onValueChanged(ReaderValue.FONT_WEIGHT, 500f)
+        assertTrue(state(viewModel).settings.publisherStyles)
+
+        viewModel.onHyphenationChanged(true)
+        assertFalse(state(viewModel).settings.publisherStyles)
+        assertTrue(state(viewModel).showPublisherStylesNotice)
+
+        viewModel.onGroupReset(SettingsGroup.SPACING)
+        assertEquals(ReaderSettings(publisherStyles = false), state(viewModel).settings)
+    }
+
+    @Test
     fun `choosing what is already chosen leaves publisher styles on`() = runTest(dispatcher) {
         val viewModel = openViewModel()
         runCurrent()
 
-        viewModel.onLineSpacingSelected(SpacingPreset.NORMAL)
+        viewModel.onValueChanged(ReaderValue.LINE_SPACING, 1.4f)
         viewModel.onAlignmentSelected(TextAlignment.START)
 
         assertTrue(state(viewModel).settings.publisherStyles)

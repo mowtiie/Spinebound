@@ -5,7 +5,6 @@ import com.mowtiie.spinebound.domain.model.MIN_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReadingMode
-import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,19 +27,45 @@ class ReaderAppearanceTest {
     @Test
     fun `spacing and alignment apply only without publisher styles, margins always`() {
         val chosen = ReaderSettings(
-            lineSpacing = SpacingPreset.RELAXED,
-            pageMargins = SpacingPreset.COMPACT,
+            lineSpacing = 1.8f,
+            letterSpacing = 0.1f,
+            paragraphSpacing = 0.4f,
+            paragraphIndent = 0.9f,
+            hyphenation = true,
+            sideMargin = 0.5f,
+            verticalMargin = 32f,
             textAlignment = TextAlignment.JUSTIFIED
         )
 
         val styled = appearance(chosen)
         assertNull(styled.lineHeight)
         assertNull(styled.alignment)
+        assertNull(styled.letterSpacing)
+        assertNull(styled.paragraphSpacing)
+        assertNull(styled.paragraphIndent)
+        assertNull(styled.hyphens)
         assertEquals(0.5f, styled.pageMargins)
+        assertEquals(32f, styled.verticalMargin)
 
         val plain = appearance(chosen.copy(publisherStyles = false))
         assertEquals(1.8f, plain.lineHeight)
         assertEquals(TextAlignment.JUSTIFIED, plain.alignment)
+        assertEquals(0.1f, plain.letterSpacing)
+        assertEquals(0.4f, plain.paragraphSpacing)
+        assertEquals(0.9f, plain.paragraphIndent)
+        assertEquals(true, plain.hyphens)
+    }
+
+    @Test
+    fun `what is left at its default stays the book's own`() {
+        val plain = appearance(ReaderSettings(publisherStyles = false))
+
+        assertNull(plain.fontWeight)
+        assertNull(plain.letterSpacing)
+        assertNull(plain.paragraphSpacing)
+        assertNull(plain.paragraphIndent)
+        assertNull(plain.hyphens)
+        assertEquals(1.5f, appearance(ReaderSettings(fontWeight = 600f)).fontWeight)
     }
 
     @Test

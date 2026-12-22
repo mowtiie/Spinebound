@@ -33,11 +33,13 @@ import com.mowtiie.spinebound.domain.model.MIN_RATING
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SortDirection
-import com.mowtiie.spinebound.domain.model.SpacingPreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.ThemeMode
+import com.mowtiie.spinebound.domain.model.lineSpacingNamed
+import com.mowtiie.spinebound.domain.model.sideMarginNamed
 import java.security.MessageDigest
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -339,8 +341,14 @@ private fun ReaderSettings.toBackup() = ReaderSettingsBackup(
     theme = theme.name,
     fontSize = fontSize,
     font = font.name,
-    lineSpacing = lineSpacing.name,
-    pageMargins = pageMargins.name,
+    lineHeight = lineSpacing,
+    letterSpacing = letterSpacing,
+    paragraphSpacing = paragraphSpacing,
+    paragraphIndent = paragraphIndent,
+    fontWeight = fontWeight,
+    sideMargin = sideMargin,
+    verticalMargin = verticalMargin,
+    hyphenation = hyphenation,
     textAlignment = textAlignment.name,
     readingMode = readingMode.name,
     publisherStyles = publisherStyles
@@ -375,8 +383,20 @@ private suspend fun ReaderSettingsBackup.applyTo(preferences: ReaderPreferencesR
     enumOrNull<ReaderTheme>(theme)?.let { preferences.setTheme(it) }
     fontSize?.takeIf { it.isFinite() }?.let { preferences.setFontSize(it.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)) }
     enumOrNull<ReaderFont>(font)?.let { preferences.setFont(it) }
-    enumOrNull<SpacingPreset>(lineSpacing)?.let { preferences.setLineSpacing(it) }
-    enumOrNull<SpacingPreset>(pageMargins)?.let { preferences.setPageMargins(it) }
+    val numbers = mapOf(
+        ReaderValue.LINE_SPACING to (lineHeight ?: lineSpacingNamed(lineSpacing)),
+        ReaderValue.LETTER_SPACING to letterSpacing,
+        ReaderValue.PARAGRAPH_SPACING to paragraphSpacing,
+        ReaderValue.PARAGRAPH_INDENT to paragraphIndent,
+        ReaderValue.FONT_WEIGHT to fontWeight,
+        ReaderValue.SIDE_MARGIN to (sideMargin ?: sideMarginNamed(pageMargins)),
+        ReaderValue.VERTICAL_MARGIN to verticalMargin
+    )
+    // The repository puts each on its own steps, which keeps it in range.
+    numbers.forEach { (value, number) ->
+        number?.takeIf { it.isFinite() }?.let { preferences.setValue(value, it) }
+    }
+    hyphenation?.let { preferences.setHyphenation(it) }
     enumOrNull<TextAlignment>(textAlignment)?.let { preferences.setTextAlignment(it) }
     enumOrNull<ReadingMode>(readingMode)?.let { preferences.setReadingMode(it) }
     publisherStyles?.let { preferences.setPublisherStyles(it) }

@@ -42,8 +42,17 @@ data class ReaderSettingsBackup(
     val theme: String? = null,
     val fontSize: Float? = null,
     val font: String? = null,
+    // Names written up to 1.2, read only where the file has no number.
     val lineSpacing: String? = null,
     val pageMargins: String? = null,
+    val lineHeight: Float? = null,
+    val letterSpacing: Float? = null,
+    val paragraphSpacing: Float? = null,
+    val paragraphIndent: Float? = null,
+    val fontWeight: Float? = null,
+    val sideMargin: Float? = null,
+    val verticalMargin: Float? = null,
+    val hyphenation: Boolean? = null,
     val textAlignment: String? = null,
     val readingMode: String? = null,
     val publisherStyles: Boolean? = null

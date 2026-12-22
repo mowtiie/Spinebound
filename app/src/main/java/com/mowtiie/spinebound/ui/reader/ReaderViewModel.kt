@@ -22,9 +22,10 @@ import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SearchHit
-import com.mowtiie.spinebound.domain.model.SpacingPreset
+import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -512,11 +513,19 @@ class ReaderViewModel @Inject constructor(
 
     fun onFontSelected(font: ReaderFont) = change { setFont(font) }
 
-    fun onPageMarginsSelected(margins: SpacingPreset) = change { setPageMargins(margins) }
-
-    fun onLineSpacingSelected(spacing: SpacingPreset) {
-        if (spacing != readerSettings.lineSpacing) changeIgnoredByPublisherStyles { setLineSpacing(spacing) }
+    fun onValueChanged(value: ReaderValue, number: Float) {
+        val snapped = value.snap(number)
+        if (snapped == readerSettings[value]) return
+        if (value.needsPublisherStylesOff) {
+            changeIgnoredByPublisherStyles { setValue(value, snapped) }
+        } else {
+            change { setValue(value, snapped) }
+        }
     }
+
+    fun onHyphenationChanged(enabled: Boolean) = changeIgnoredByPublisherStyles { setHyphenation(enabled) }
+
+    fun onGroupReset(group: SettingsGroup) = change { reset(group) }
 
     fun onAlignmentSelected(alignment: TextAlignment) {
         if (alignment != readerSettings.textAlignment) changeIgnoredByPublisherStyles { setTextAlignment(alignment) }

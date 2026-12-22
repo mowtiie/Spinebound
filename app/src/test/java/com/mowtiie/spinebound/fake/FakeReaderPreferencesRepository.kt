@@ -6,8 +6,9 @@ import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
-import com.mowtiie.spinebound.domain.model.SpacingPreset
+import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -21,9 +22,11 @@ class FakeReaderPreferencesRepository : ReaderPreferencesRepository {
 
     override suspend fun setFont(font: ReaderFont) = settings.update { it.copy(font = font) }
 
-    override suspend fun setLineSpacing(spacing: SpacingPreset) = settings.update { it.copy(lineSpacing = spacing) }
+    override suspend fun setValue(value: ReaderValue, number: Float) = settings.update { it.with(value, number) }
 
-    override suspend fun setPageMargins(margins: SpacingPreset) = settings.update { it.copy(pageMargins = margins) }
+    override suspend fun setHyphenation(enabled: Boolean) = settings.update { it.copy(hyphenation = enabled) }
+
+    override suspend fun reset(group: SettingsGroup) = settings.update { it.reset(group) }
 
     override suspend fun setTextAlignment(alignment: TextAlignment) =
         settings.update { it.copy(textAlignment = alignment) }

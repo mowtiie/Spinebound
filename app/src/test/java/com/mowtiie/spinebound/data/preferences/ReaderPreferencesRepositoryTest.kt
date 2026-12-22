@@ -1,10 +1,13 @@
 package com.mowtiie.spinebound.data.preferences
 
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
+import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
-import com.mowtiie.spinebound.domain.model.SpacingPreset
+import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -26,8 +29,14 @@ class ReaderPreferencesRepositoryTest : PreferencesTest() {
         repository.setTheme(ReaderTheme.SEPIA)
         repository.setFontSize(1.4f)
         repository.setFont(ReaderFont.SERIF)
-        repository.setLineSpacing(SpacingPreset.RELAXED)
-        repository.setPageMargins(SpacingPreset.COMPACT)
+        repository.setValue(ReaderValue.LINE_SPACING, 1.7f)
+        repository.setValue(ReaderValue.LETTER_SPACING, 0.1f)
+        repository.setValue(ReaderValue.PARAGRAPH_SPACING, 0.4f)
+        repository.setValue(ReaderValue.PARAGRAPH_INDENT, 0.9f)
+        repository.setValue(ReaderValue.FONT_WEIGHT, 500f)
+        repository.setValue(ReaderValue.SIDE_MARGIN, 1.3f)
+        repository.setValue(ReaderValue.VERTICAL_MARGIN, 24f)
+        repository.setHyphenation(true)
         repository.setTextAlignment(TextAlignment.JUSTIFIED)
         repository.setReadingMode(ReadingMode.SCROLL)
         repository.setPublisherStyles(false)
@@ -37,14 +46,65 @@ class ReaderPreferencesRepositoryTest : PreferencesTest() {
                 theme = ReaderTheme.SEPIA,
                 fontSize = 1.4f,
                 font = ReaderFont.SERIF,
-                lineSpacing = SpacingPreset.RELAXED,
-                pageMargins = SpacingPreset.COMPACT,
+                lineSpacing = 1.7f,
+                letterSpacing = 0.1f,
+                paragraphSpacing = 0.4f,
+                paragraphIndent = 0.9f,
+                fontWeight = 500f,
+                sideMargin = 1.3f,
+                verticalMargin = 24f,
+                hyphenation = true,
                 textAlignment = TextAlignment.JUSTIFIED,
                 readingMode = ReadingMode.SCROLL,
                 publisherStyles = false
             ),
             repository.settings.first()
         )
+    }
+
+    @Test
+    fun `the names saved before the numbers still count, until a number or a reset replaces them`() = runTest {
+        val dataStore = createDataStore()
+        val repository = DefaultReaderPreferencesRepository(dataStore)
+        dataStore.edit {
+            it[stringPreferencesKey("line_spacing")] = "RELAXED"
+            it[stringPreferencesKey("page_margins")] = "COMPACT"
+        }
+
+        assertEquals(ReaderSettings(lineSpacing = 1.8f, sideMargin = 0.5f), repository.settings.first())
+
+        repository.setValue(ReaderValue.LINE_SPACING, 1.3f)
+        assertEquals(1.3f, repository.settings.first().lineSpacing)
+
+        repository.reset(SettingsGroup.SPACING)
+        repository.reset(SettingsGroup.MARGINS)
+        assertEquals(ReaderSettings(), repository.settings.first())
+    }
+
+    @Test
+    fun `numbers are kept on their steps and in range`() = runTest {
+        val repository = DefaultReaderPreferencesRepository(createDataStore())
+
+        repository.setValue(ReaderValue.LINE_SPACING, 9f)
+        repository.setValue(ReaderValue.FONT_WEIGHT, 449f)
+        repository.setValue(ReaderValue.VERTICAL_MARGIN, 0f)
+
+        val settings = repository.settings.first()
+        assertEquals(2f, settings.lineSpacing)
+        assertEquals(400f, settings.fontWeight)
+        assertEquals(16f, settings.verticalMargin)
+    }
+
+    @Test
+    fun `resetting a group leaves the others`() = runTest {
+        val repository = DefaultReaderPreferencesRepository(createDataStore())
+        repository.setFontSize(1.5f)
+        repository.setValue(ReaderValue.SIDE_MARGIN, 1.5f)
+        repository.setValue(ReaderValue.LINE_SPACING, 1.6f)
+
+        repository.reset(SettingsGroup.SPACING)
+
+        assertEquals(ReaderSettings(fontSize = 1.5f, sideMargin = 1.5f), repository.settings.first())
     }
 
     @Test

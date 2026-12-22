@@ -56,11 +56,13 @@ import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -71,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -80,10 +83,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.data.repository.RelocateResult
+import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.Tooltip
@@ -94,11 +99,11 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 
 // Waits shorter than this show nothing.
 private const val LOADING_DELAY_MILLIS = 200L
 
-private val PAGE_MARGIN = 16.dp
 private const val JUMP_BACK_MILLIS = 10_000L
 
 // As faint as small text can be and still reach 4.5:1 on every page color.
@@ -121,7 +126,8 @@ fun ReaderScreen(
     actions: ReaderActions,
     page: @Composable () -> Unit,
     pageTheme: PageTheme,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pageMargin: Dp = ReaderValue.VERTICAL_MARGIN.default.dp
 ) {
     val useSidePanel = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
@@ -138,7 +144,7 @@ fun ReaderScreen(
             ReaderStatus.MISSING -> Problem(R.string.details_missing, actions.onBackClick, actions.onLocateClick)
             ReaderStatus.UNREADABLE -> Problem(R.string.details_locate_failed, actions.onBackClick)
             ReaderStatus.GONE -> Unit
-            ReaderStatus.READING -> Reading(uiState, actions, page, pageTheme, useSidePanel)
+            ReaderStatus.READING -> Reading(uiState, actions, page, pageTheme, pageMargin, useSidePanel)
         }
         if (uiState.status == ReaderStatus.READING && !uiState.isPageDrawn) Loading(Modifier.align(Alignment.Center))
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
@@ -153,6 +159,7 @@ private fun Reading(
     actions: ReaderActions,
     page: @Composable () -> Unit,
     pageTheme: PageTheme,
+    pageMargin: Dp,
     useSidePanel: Boolean
 ) {
     // The sheet opens at half the screen, so the page stays in view, and can be dragged up to show every
@@ -166,7 +173,10 @@ private fun Reading(
     val sheetState = scaffoldState.bottomSheetState
     val halfScreen = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() }
     val currentOnDismiss by rememberUpdatedState(actions.onSettingsDismiss)
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(uiState.isSettingsOpen) {
+        // The sheet stays composed while hidden: leaving its fields is what applies a typed value.
+        if (!uiState.isSettingsOpen) focusManager.clearFocus()
         if (uiState.isSettingsOpen) sheetState.partialExpand() else sheetState.hide()
     }
     // Dragging the sheet away closes it.
@@ -186,10 +196,22 @@ private fun Reading(
     )
     JumpBackTimeout(uiState, actions.onJumpBackExpired)
 
+    var isWheelTouched by remember { mutableStateOf(false) }
+    val onWheelTouched = remember { { touched: Boolean -> isWheelTouched = touched } }
+    val scope = rememberCoroutineScope()
+    val onTypingStarted = remember { { scope.launch { sheetState.expand() }.let { } } }
     BottomSheetScaffold(
         scaffoldState = scaffoldState,
         sheetPeekHeight = halfScreen,
-        sheetContent = { DisplaySettings(uiState.settings, actions.display) },
+        sheetContent = {
+            CompositionLocalProvider(
+                LocalWheelTouch provides onWheelTouched,
+                LocalTypingStarted provides onTypingStarted
+            ) {
+                DisplaySettings(uiState.settings, actions.display)
+            }
+        },
+        sheetSwipeEnabled = !isWheelTouched,
         // The app's own surface, not the page's color, so the sheet stands apart from the page in every theme.
         sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         sheetShadowElevation = 8.dp,
@@ -215,7 +237,7 @@ private fun Reading(
             } else {
                 Modifier
                     .windowInsetsPadding(WindowInsets.displayCutout)
-                    .padding(vertical = PAGE_MARGIN)
+                    .padding(vertical = pageMargin)
             }
             Box(Modifier.fillMaxSize().then(pagePadding)) { page() }
             if (!uiState.showsControls) FaintProgress(uiState.progression, pageTheme)

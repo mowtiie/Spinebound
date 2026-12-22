@@ -641,7 +641,7 @@
     <string name="reader_more">More</string>
     <string name="reader_customize_toolbar">Customize toolbar</string>
     <string name="toolbar_title">Toolbar</string>
-    <string name="toolbar_link_summary">Choose and order the buttons</string>
+    <string name="toolbar_link_summary">Choose and order the reader\'s buttons</string>
     <string name="toolbar_pinned">Pinned</string>
     <string name="toolbar_pinned_count">%1$d of %2$d</string>
     <string name="toolbar_more">In the More menu</string>

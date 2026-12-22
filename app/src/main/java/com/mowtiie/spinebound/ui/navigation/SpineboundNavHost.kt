@@ -134,13 +134,13 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                             onMenuClick = onMenuClick,
                             onWatchedFoldersClick = { navController.navigateFrom(entry, WatchedFolders) },
                             onLicenseClick = { navController.navigateFrom(entry, License) },
-                            onReaderControlsClick = { navController.navigateFrom(entry, ReaderControls) }
+                            onReaderControlsClick = { navController.navigateFrom(entry, ReaderControls) },
+                            onToolbarClick = { navController.navigateFrom(entry, ReaderToolbarSettings) }
                         )
                     }
                     composable<ReaderControls> { entry ->
                         ReaderControlsRoute(
-                            onBackClick = dropUnlessResumed { navController.popBackStack() },
-                            onToolbarClick = { navController.navigateFrom(entry, ReaderToolbarSettings) }
+                            onBackClick = dropUnlessResumed { navController.popBackStack() }
                         )
                     }
                     composable<ReaderToolbarSettings> {

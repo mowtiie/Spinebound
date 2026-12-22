@@ -116,17 +116,6 @@ fun ReaderControlsScreen(
                     .fillMaxWidth()
                     .padding(start = margin, end = margin, bottom = 24.dp)
             ) {
-                SettingsGroup(
-                    stringResource(R.string.toolbar_title),
-                    listOf(
-                        SettingRow.Entry(
-                            stringResource(R.string.reader_customize_toolbar),
-                            stringResource(R.string.toolbar_link_summary),
-                            actions.onToolbarClick
-                        )
-                    ),
-                    Modifier.fillMaxWidth()
-                )
                 TapZones(uiState.app.tapZones, actions.onPresetSelected) { choose(Target.ZONE, it) }
                 ActionGroups(uiState, choose)
                 SettingsGroup(

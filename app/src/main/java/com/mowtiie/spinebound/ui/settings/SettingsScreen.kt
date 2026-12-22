@@ -267,6 +267,11 @@ private fun readingRows(uiState: SettingsUiState, actions: SettingsActions, open
         stringResource(R.string.reader_controls_summary),
         onClick = actions.onReaderControlsClick
     ),
+    SettingRow.Entry(
+        stringResource(R.string.toolbar_title),
+        stringResource(R.string.toolbar_link_summary),
+        onClick = actions.onToolbarClick
+    ),
     SettingRow.Toggle(
         stringResource(R.string.settings_keep_screen_on),
         uiState.app.keepScreenOn,

@@ -19,6 +19,7 @@ data class SettingsActions(
     val onFontSelected: (ReaderFont) -> Unit = {},
     val onReadingModeSelected: (ReadingMode) -> Unit = {},
     val onReaderControlsClick: () -> Unit = {},
+    val onToolbarClick: () -> Unit = {},
     val onKeepScreenOnChanged: (Boolean) -> Unit = {},
     val onContinueReadingCarouselChanged: (Boolean) -> Unit = {},
     val onWatchedFoldersClick: () -> Unit = {},

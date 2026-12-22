@@ -6,7 +6,6 @@ import com.mowtiie.spinebound.domain.model.TapZonePreset
 // The screen's events, grouped so previews can omit them.
 data class ReaderControlsActions(
     val onBackClick: () -> Unit = {},
-    val onToolbarClick: () -> Unit = {},
     val onTapZoneSelected: (Int, ReaderAction) -> Unit = { _, _ -> },
     val onPresetSelected: (TapZonePreset) -> Unit = {},
     val onSwipeActionSelected: (up: Boolean, ReaderAction) -> Unit = { _, _ -> },

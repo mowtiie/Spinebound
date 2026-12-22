@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Choose which buttons are on the reader's bottom toolbar and in what order; the rest are under More.
+- Choose which buttons are on the reader's bottom toolbar and in what order; the rest are under More. Set it up from More or under Settings → Reading.
 - Reverse the order of chapters, bookmarks or highlights with a button beside their search field.
 - Auto-scroll for scrolled pages, at ten speeds. Touch the page to pause; the place is saved as it goes.
 - Reader controls: choose what each of nine tap zones does, or pick a ready-made layout.

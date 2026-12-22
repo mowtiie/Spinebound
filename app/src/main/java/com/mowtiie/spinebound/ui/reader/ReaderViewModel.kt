@@ -91,6 +91,9 @@ class ReaderViewModel @Inject constructor(
     // Where the page is, whoever moved it: the place a jump returns to.
     private var shown: Locator? = null
     private var readingOrder: List<Url> = emptyList()
+
+    // The contents entry last gone to by name.
+    private var chosenChapter: Int? = null
     private var isAtEnd = false
     private var finishJob: Job? = null
     private var unsaved: Locator? = null
@@ -211,9 +214,8 @@ class ReaderViewModel @Inject constructor(
         if (locator.href != shown?.href || locator.locations.progression != shown?.locations?.progression) page = null
         shown = locator
         val contents = state.value.contents
-        val chapter = contents.indexOfChapter(locator, readingOrder)
-        // A file with no contents entry, such as a lone illustration, has no title of its own.
-        val title = locator.title ?: chapter?.let { contents[it].title }
+        val chapter = chapterAt(locator)
+        val title = titleAt(locator, chapter, contents)
         state.update { it.copy(chapterTitle = title, progression = locator.progression(), currentChapter = chapter) }
         markPage()
         if (!byUser) return
@@ -424,8 +426,46 @@ class ReaderViewModel @Inject constructor(
         state.update { it.copy(isPageDrawn = isDrawn) }
     }
 
+    // A file can hold several chapters, and only the page knows which of them is on screen. Until it says, the
+    // one already found in the same file stands.
+    private fun chapterAt(locator: Locator): Int? {
+        val contents = state.value.contents
+        val byFile = contents.indexOfChapter(locator, readingOrder)
+        if (!contents.hasAnchorsIn(locator.href)) return byFile
+        val anchors = page?.takeIf { it.href == locator.href }?.anchors
+        if (anchors != null) return contents.indexOfChapter(locator, readingOrder, anchors, chosenChapter)
+        val current = state.value.currentChapter
+        return current?.takeIf { contents.getOrNull(it)?.isIn(locator.href) == true } ?: byFile
+    }
+
+    // A file with no contents entry, such as a lone illustration, has no title of its own. In a file with
+    // several chapters the book's title for the file is that of the first.
+    private fun titleAt(locator: Locator, chapter: Int?, contents: List<TocEntry>): String? {
+        val entry = chapter?.let { contents[it].title }
+        return if (contents.hasAnchorsIn(locator.href)) entry ?: locator.title else locator.title ?: entry
+    }
+
+    private fun showChapterOf(shownPage: ShownPage) {
+        val position = shown?.takeIf { it.href == shownPage.href } ?: return
+        val anchors = shownPage.anchors ?: return
+        val contents = state.value.contents
+        // Gone to, and then read past.
+        chosenChapter?.let { chosen ->
+            val entry = contents.getOrNull(chosen)
+            val anchor = entry?.anchor
+            if (entry?.isIn(position.href) == true && anchor != null && anchor !in anchors.onScreen) {
+                chosenChapter = null
+            }
+        }
+        val chapter = chapterAt(position)
+        val title = titleAt(position, chapter, contents)
+        state.update { it.copy(chapterTitle = title, currentChapter = chapter) }
+        unsaved = unsaved?.let { if (it.href == position.href) it.copy(title = title) else it }
+    }
+
     fun onPageShown(shownPage: ShownPage) {
         page = shownPage
+        showChapterOf(shownPage)
         val metrics = shownPage.metrics as? PageMetrics
         state.update { current ->
             current.copy(chapterPage = metrics?.let { ChapterPage(it.page + 1, it.pageCount) })
@@ -852,6 +892,7 @@ class ReaderViewModel @Inject constructor(
         // A seek still pending from the slider must not override this jump.
         seekJob?.cancel()
         rememberJumpOrigin()
+        chosenChapter = state.value.contents.indexOf(entry).takeIf { it >= 0 }
         goTo(entry.locator)
         state.update { it.copy(isContentsOpen = false) }
     }
@@ -929,15 +970,34 @@ class ReaderViewModel @Inject constructor(
 // Several entries can share a file, so the title decides between them when it matches. A file without an
 // entry of its own belongs to the chapter that started last before it in reading order, which is not always
 // the order the contents list uses.
-internal fun List<TocEntry>.indexOfChapter(locator: Locator, readingOrder: List<Url> = emptyList()): Int? {
-    val file = locator.href.removeFragment()
-    val inSameFile = indices.filter { this[it].locator.href.removeFragment() == file }
-    val own = inSameFile.lastOrNull { this[it].title == locator.title } ?: inSameFile.firstOrNull()
-    if (own != null) return own
-    val current = readingOrder.indexOf(file)
+internal fun List<TocEntry>.indexOfChapter(
+    locator: Locator,
+    readingOrder: List<Url> = emptyList(),
+    anchors: ChapterAnchors? = null,
+    // The entry last gone to, which stays the chapter while its heading is in view.
+    chosen: Int? = null
+): Int? {
+    val inSameFile = indices.filter { this[it].isIn(locator.href) }
+    if (anchors != null && inSameFile.isNotEmpty()) {
+        fun entry(anchor: String) = inSameFile.lastOrNull { this[it].anchor == anchor }
+        val wanted = chosen?.takeIf { it in inSameFile }
+        if (wanted != null && this[wanted].anchor in anchors.onScreen) return wanted
+        anchors.onScreen.lastOrNull()?.let(::entry)?.let { return it }
+        entry(anchors.before)?.let { return it }
+        // Ahead of the file's first heading: still in what came before it.
+        inSameFile.lastOrNull { this[it].anchor == null }?.let { return it }
+    } else {
+        val own = inSameFile.lastOrNull { this[it].title == locator.title } ?: inSameFile.firstOrNull()
+        if (own != null) return own
+    }
+    val current = readingOrder.indexOf(locator.href.removeFragment())
     val starts = indices.associateWith { readingOrder.indexOf(this[it].locator.href.removeFragment()) }
     return indices.reversed().filter { starts.getValue(it) in 0 until current }.maxByOrNull { starts.getValue(it) }
 }
+
+private fun TocEntry.isIn(href: Url): Boolean = locator.href.removeFragment() == href.removeFragment()
+
+private fun List<TocEntry>.hasAnchorsIn(href: Url): Boolean = any { it.isIn(href) && it.anchor != null }
 
 private fun effectiveReadingMode(state: ReaderUiState, saved: ReaderSettings): ReadingMode =
     state.readingModeOverride ?: if (state.hasVeryLongChapter) ReadingMode.SCROLL else saved.readingMode

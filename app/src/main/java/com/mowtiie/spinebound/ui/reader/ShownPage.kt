@@ -14,7 +14,9 @@ data class ShownPage(
     val metrics: ViewMetrics?,
     val snippet: String?,
     // The other file on screen, in a spread of a fixed-layout book.
-    val facing: Url? = null
+    val facing: Url? = null,
+    // Null where no chapter begins partway through the file.
+    val anchors: ChapterAnchors? = null
 )
 
 private const val SAME_SPOT = 0.002

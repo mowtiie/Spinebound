@@ -603,6 +603,34 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `the chapter in a file of several follows what is on screen`() {
+        val order = listOf("a.xhtml", "b.xhtml").map { checkNotNull(Url(it)) }
+        val toc =
+            listOf(
+                anchored("One", "a.xhtml", "c1"),
+                anchored("Two", "b.xhtml", "c2"),
+                anchored("Three", "b.xhtml", "c3")
+            )
+        val here = testLocator("b.xhtml")
+        fun find(before: String, vararg shown: String, chosen: Int? = null) =
+            toc.indexOfChapter(here, order, ChapterAnchors(before, shown.toList()), chosen)
+
+        assertEquals(1, find("", "c2"))
+        assertEquals(1, find("c2"))
+        assertEquals(2, find("c2", "c3"))
+        // Ahead of the first heading of the file, the chapter before is still being read.
+        assertEquals(0, find(""))
+        // Gone to by name, it stays while its heading shows, though a later one shows too.
+        assertEquals(1, find("", "c2", "c3", chosen = 1))
+        assertEquals(2, find("c2", "c3", chosen = 1))
+    }
+
+    private fun anchored(title: String, href: String, id: String): TocEntry {
+        val locator = testLocator(href)
+        return TocEntry(title, 0, locator.copy(locations = locator.locations.copy(fragments = listOf(id))))
+    }
+
+    @Test
     fun `locating a missing file opens it`() = runTest(dispatcher) {
         reading.result = OpenResult.Missing
         val viewModel = viewModel()

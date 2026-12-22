@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The small percentage in the corner of the page is gone. Turn on the status bar to keep progress in view.
 - The Compact, Normal and Relaxed choices for line spacing and margins are now numbers. What you had picked is kept, including from older backups.
 
+### Fixed
+
+- The reader shows the right chapter title in books that keep several chapters in one file.
+
 ## [1.2] - 2026-12-20
 
 ### Added

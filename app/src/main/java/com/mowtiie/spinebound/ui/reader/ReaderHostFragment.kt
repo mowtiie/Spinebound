@@ -554,8 +554,22 @@ class ReaderHostFragment : Fragment() {
             val metrics = if (isMeasurable) measure(current) else null
             val snippet = if (isFixed) null else parseSnippet(evaluate(current, SNIPPET_SCRIPT)) ?: firstText(current)
             val facing = if (isFixed && appearance.hasTwoPages) facingPage(current, session, href) else null
-            callbacks?.onPageShown(ShownPage(href, metrics, snippet, facing))
+            val anchors = if (isFixed) null else chapterAnchors(current, session, href)
+            callbacks?.onPageShown(ShownPage(href, metrics, snippet, facing, anchors))
         }
+    }
+
+    private suspend fun chapterAnchors(
+        current: EpubNavigatorFragment,
+        session: ReaderSession,
+        href: Url
+    ): ChapterAnchors? {
+        val ids = session.facts?.contents.orEmpty()
+            .filter { it.locator.href.removeFragment() == href.removeFragment() }
+            .mapNotNull { it.anchor }
+        if (ids.isEmpty()) return null
+        val backwards = current.overflow.value.readingProgression == ReadingProgression.RTL || isVerticalText(current)
+        return parseChapterAnchors(evaluate(current, chapterAnchorScript(ids, backwards)))
     }
 
     private fun facingPage(current: EpubNavigatorFragment, session: ReaderSession, href: Url): Url? {

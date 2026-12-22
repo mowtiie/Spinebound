@@ -82,13 +82,7 @@ internal fun HighlightRow(
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         overlineContent = { Text(details) },
         leadingContent = {
-            val colorName = stringResource(highlight.color.label())
-            val description = when (highlight.style) {
-                HighlightStyle.HIGHLIGHT -> colorName
-                HighlightStyle.UNDERLINE -> stringResource(R.string.reader_highlight_underlined, colorName)
-                HighlightStyle.STRIKETHROUGH -> stringResource(R.string.reader_highlight_struck, colorName)
-                HighlightStyle.SQUIGGLY -> stringResource(R.string.reader_highlight_squiggled, colorName)
-            }
+            val description = penDescription(highlight)
             Column(
                 modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -115,6 +109,18 @@ internal fun HighlightRow(
         }
     ) {
         Text(text = highlight.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// What the pen looks like, for a screen reader.
+@Composable
+internal fun penDescription(highlight: Highlight): String {
+    val colorName = stringResource(highlight.color.label())
+    return when (highlight.style) {
+        HighlightStyle.HIGHLIGHT -> colorName
+        HighlightStyle.UNDERLINE -> stringResource(R.string.reader_highlight_underlined, colorName)
+        HighlightStyle.STRIKETHROUGH -> stringResource(R.string.reader_highlight_struck, colorName)
+        HighlightStyle.SQUIGGLY -> stringResource(R.string.reader_highlight_squiggled, colorName)
     }
 }
 

@@ -14,6 +14,7 @@ data class NotebookActions(
     val onBookmarkSortSelected: (BookmarkSort) -> Unit = {},
     val onTabSelected: (NotebookTab) -> Unit = {},
     val onSearchScopeToggled: (NotebookSearchScope) -> Unit = {},
+    val onReadClick: (bookId: Long) -> Unit = {},
     val onBookmarkClick: (bookId: Long, bookmarkId: Long) -> Unit = { _, _ -> },
     // Opens the details of a book whose file is missing.
     val onMissingBookClick: (bookId: Long) -> Unit = {},

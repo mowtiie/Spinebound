@@ -116,6 +116,7 @@ fun SpineboundNavHost(
                     }
                     composable<Notebook> { entry ->
                         NotebookRoute(
+                            onReadClick = { navController.navigateFrom(entry, Reader(it)) },
                             onBookmarkClick = { bookId, bookmarkId ->
                                 navController.navigateFrom(entry, Reader(bookId, bookmarkId = bookmarkId))
                             },

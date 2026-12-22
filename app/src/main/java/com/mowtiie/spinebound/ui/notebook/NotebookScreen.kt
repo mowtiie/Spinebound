@@ -5,16 +5,13 @@ package com.mowtiie.spinebound.ui.notebook
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -27,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LeadingIconTab
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -75,9 +71,7 @@ import com.mowtiie.spinebound.ui.components.MenuHeading
 import com.mowtiie.spinebound.ui.components.SortItem
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.TwoPanes
-import com.mowtiie.spinebound.ui.components.capWidth
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
-import com.mowtiie.spinebound.ui.components.isAtLeastExpanded
 import com.mowtiie.spinebound.ui.components.isAtLeastMedium
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.reader.BookmarkRow
@@ -87,7 +81,6 @@ import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
 
 // Space above the first row and below the last one.
-private val TABS_MAX_WIDTH = 600.dp
 private val LIST_TOP_PADDING = 8.dp
 private val LIST_BOTTOM_PADDING = 16.dp
 
@@ -153,7 +146,8 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
                             actions = actions
                         )
                         // Only for a book that is open.
-                        if (selected != null) NotesMenu(uiState.hasNotesToExport, actions)
+                        // Beside the list, the book's own header has it.
+                        if (selected != null && !isWide) NotesMenu(uiState.hasNotesToExport, actions)
                     }
                 }
                 if (isBookPage) {
@@ -190,7 +184,8 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
             snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { innerPadding ->
             Column(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).fillMaxSize()) {
-                if (!uiState.isLoading && uiState.hasBookmarks) {
+                // With two panes the tabs belong to the list.
+                if (!isWide && !uiState.isLoading && uiState.hasBookmarks) {
                     NotebookTabs(uiState.tab, actions.onTabSelected)
                 }
                 Box(Modifier.weight(1f)) {
@@ -203,17 +198,22 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
                             // The right side says what it is for until a book is chosen.
                             hasDetail = selected != null || uiState.books.isNotEmpty(),
                             fixed = FixedPane.LIST,
-                            list = { BookList(uiState, actions, isSelectable = true) },
+                            list = {
+                                Column {
+                                    NotebookTabs(uiState.tab, actions.onTabSelected)
+                                    BookList(uiState, actions, isSelectable = true)
+                                }
+                            },
                             detail = {
                                 if (selected == null) {
                                     NoBookChosen(uiState.tab)
                                 } else {
-                                    BookmarkPage(uiState, actions, showsHeader = true)
+                                    NotebookPage(uiState, actions)
                                 }
                             }
                         )
 
-                        selected != null -> BookmarkPage(uiState, actions, showsHeader = false)
+                        selected != null -> BookmarkPage(uiState, actions)
 
                         else -> BookList(uiState, actions, isSelectable = false)
                     }
@@ -236,42 +236,25 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
 // Under the app bar. The tab chosen has the filled icon.
 @Composable
 private fun NotebookTabs(selected: NotebookTab, onSelect: (NotebookTab) -> Unit) {
-    // Spread across a wide window the tabs would be far apart, so there they are short and close together.
-    val isWide = isAtLeastExpanded()
     PrimaryTabRow(
         selectedTabIndex = selected.ordinal,
-        modifier = if (isWide) Modifier.capWidth(TABS_MAX_WIDTH) else Modifier,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         NotebookTab.entries.forEach { tab ->
             val isSelected = tab == selected
-            val onClick = { onSelect(tab) }
-            val label: @Composable () -> Unit = { Text(stringResource(tab.label())) }
-            val icon: @Composable () -> Unit = {
-                Icon(
-                    painter = painterResource(if (isSelected) tab.filledIcon() else tab.icon()),
-                    contentDescription = null
-                )
-            }
-            if (isWide) {
-                LeadingIconTab(
-                    selected = isSelected,
-                    onClick = onClick,
-                    text = label,
-                    icon = icon,
-                    selectedContentColor = MaterialTheme.colorScheme.primary,
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Tab(
-                    selected = isSelected,
-                    onClick = onClick,
-                    text = label,
-                    icon = icon,
-                    selectedContentColor = MaterialTheme.colorScheme.primary,
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Tab(
+                selected = isSelected,
+                onClick = { onSelect(tab) },
+                text = { Text(stringResource(tab.label())) },
+                icon = {
+                    Icon(
+                        painter = painterResource(if (isSelected) tab.filledIcon() else tab.icon()),
+                        contentDescription = null
+                    )
+                },
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -447,7 +430,7 @@ private fun BookList(
 
 // How many of the tab's kind the book has: "3 bookmarks", "5 highlights" or "4 notes".
 @Composable
-private fun BookBookmarks.countText(tab: NotebookTab): String = when (tab) {
+internal fun BookBookmarks.countText(tab: NotebookTab): String = when (tab) {
     NotebookTab.BOOKMARKS -> pluralStringResource(R.plurals.notebook_count, bookmarks.size, bookmarks.size)
 
     NotebookTab.HIGHLIGHTS -> pluralStringResource(R.plurals.highlights_count, highlights.size, highlights.size)
@@ -460,19 +443,11 @@ private fun BookBookmarks.countText(tab: NotebookTab): String = when (tab) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BookmarkPage(
-    uiState: NotebookUiState,
-    actions: NotebookActions,
-    showsHeader: Boolean,
-    modifier: Modifier = Modifier
-) {
+private fun BookmarkPage(uiState: NotebookUiState, actions: NotebookActions, modifier: Modifier = Modifier) {
     val book = uiState.selectedBook ?: return
     // The book may have none of the tab's kind, which another tab would show.
     if (uiState.selectedBookmarks.isEmpty() && uiState.selectedHighlights.isEmpty()) {
-        Column(modifier.fillMaxSize()) {
-            if (showsHeader) BookHeader(book)
-            TabEmpty(uiState.tab, Modifier.weight(1f))
-        }
+        TabEmpty(uiState.tab, modifier)
         return
     }
     // Two kinds meet only on the notes tab, where they need their headings.
@@ -483,7 +458,6 @@ private fun BookmarkPage(
         contentPadding = PaddingValues(top = LIST_TOP_PADDING, bottom = LIST_BOTTOM_PADDING),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        if (showsHeader) item(key = "header") { BookHeader(book) }
         if (showsHeadings && uiState.selectedBookmarks.isNotEmpty()) {
             item(key = "bookmarks-heading") { SectionHeading(R.string.notebook_tab_bookmarks) }
         }
@@ -521,7 +495,7 @@ private fun BookmarkPage(
 }
 
 @Composable
-private fun SectionHeading(title: Int) {
+internal fun SectionHeading(title: Int) {
     Text(
         text = stringResource(title),
         modifier = Modifier
@@ -532,46 +506,9 @@ private fun SectionHeading(title: Int) {
     )
 }
 
-@Composable
-private fun BookHeader(book: Book) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .semantics(mergeDescendants = true) { heading() },
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        BookCover(book.title, book.coverPath, Modifier.width(32.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = book.title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val line = if (book.isMissing) stringResource(R.string.library_book_missing) else book.author
-            line?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (book.isMissing) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
 // A tab with nothing of its kind says what is missing and how to add one.
 @Composable
-private fun TabEmpty(tab: NotebookTab, modifier: Modifier = Modifier) {
+internal fun TabEmpty(tab: NotebookTab, modifier: Modifier = Modifier) {
     val (icon, title, body) = when (tab) {
         NotebookTab.BOOKMARKS -> Triple(
             R.drawable.ic_bookmark,

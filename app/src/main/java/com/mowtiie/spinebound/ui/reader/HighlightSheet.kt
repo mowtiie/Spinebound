@@ -75,6 +75,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
@@ -208,8 +209,6 @@ private fun PassageCard(highlight: Highlight) {
     val style = MaterialTheme.typography.bodyLarge
     // In lines, so that it grows with the reader's font size.
     val maxHeight = with(LocalDensity.current) { style.lineHeight.toDp() * QUOTE_MAX_LINES }
-    val ink = highlight.color.color()
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.large) {
         Column(
             modifier = Modifier
@@ -217,18 +216,12 @@ private fun PassageCard(highlight: Highlight) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = if (highlight.style == HighlightStyle.HIGHLIGHT) {
-                    AnnotatedString(highlight.text, SpanStyle(background = ink.copy(alpha = HIGHLIGHT_ALPHA)))
-                } else {
-                    AnnotatedString(highlight.text)
-                },
+            PennedText(
+                highlight = highlight,
+                style = style,
                 modifier = Modifier
                     .heightIn(max = maxHeight)
                     .verticalScroll(rememberScrollState())
-                    .penLines(highlight.style, ink) { layout },
-                style = style,
-                onTextLayout = { layout = it }
             )
             val made = DateFormat.getDateInstance().format(Date(highlight.createdAt))
             Text(
@@ -238,6 +231,23 @@ private fun PassageCard(highlight: Highlight) {
             )
         }
     }
+}
+
+// The words highlighted, drawn with their pen.
+@Composable
+internal fun PennedText(highlight: Highlight, style: TextStyle, modifier: Modifier = Modifier) {
+    val ink = highlight.color.color()
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text = if (highlight.style == HighlightStyle.HIGHLIGHT) {
+            AnnotatedString(highlight.text, SpanStyle(background = ink.copy(alpha = HIGHLIGHT_ALPHA)))
+        } else {
+            AnnotatedString(highlight.text)
+        },
+        modifier = modifier.penLines(highlight.style, ink) { layout },
+        style = style,
+        onTextLayout = { layout = it }
+    )
 }
 
 // The lines a pen draws, in its color rather than the text's, under or through each line of words.

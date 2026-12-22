@@ -22,6 +22,7 @@ import java.util.Date
 
 @Composable
 fun NotebookRoute(
+    onReadClick: (bookId: Long) -> Unit,
     onBookmarkClick: (bookId: Long, bookmarkId: Long) -> Unit,
     onHighlightClick: (bookId: Long, highlightId: Long) -> Unit,
     onMissingBookClick: (bookId: Long) -> Unit,
@@ -54,6 +55,7 @@ fun NotebookRoute(
             onBookmarkSortSelected = viewModel::onBookmarkSortSelected,
             onTabSelected = viewModel::onTabSelected,
             onSearchScopeToggled = viewModel::onSearchScopeToggled,
+            onReadClick = onReadClick,
             onBookmarkClick = onBookmarkClick,
             onHighlightClick = onHighlightClick,
             onMissingBookClick = onMissingBookClick,

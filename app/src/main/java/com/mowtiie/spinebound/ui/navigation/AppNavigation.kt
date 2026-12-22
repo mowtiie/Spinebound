@@ -35,7 +35,6 @@ import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -45,10 +44,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -57,6 +54,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.ui.components.AppBarTitle
+import com.mowtiie.spinebound.ui.components.CappedFontScale
 import com.mowtiie.spinebound.ui.components.NavigationKind
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.navigationKind
@@ -64,7 +62,8 @@ import com.mowtiie.spinebound.ui.components.windowSize
 import kotlin.reflect.KClass
 import kotlinx.coroutines.launch
 
-private const val SLIM_RAIL_MAX_FONT_SCALE = 1.3f
+// Lower than this, items centered in the rail would run into the buttons above them.
+private val CENTERED_RAIL_MIN_HEIGHT = 720.dp
 
 // The places the drawer leads to. Outlined icons, and the filled ones for the place being shown.
 enum class TopLevelDestination(
@@ -176,6 +175,10 @@ fun AppNavigation(
     }
 }
 
+@Composable
+private fun railArrangement(): Arrangement.Vertical =
+    if (windowSize().height >= CENTERED_RAIL_MIN_HEIGHT) Arrangement.Center else Arrangement.Top
+
 private class AddActions(val onFiles: () -> Unit, val onFolder: () -> Unit)
 
 // Opens and closes beside the screens.
@@ -193,7 +196,7 @@ private fun ExpandingRail(
     WideNavigationRail(
         state = state,
         header = { RailHeader(isExpanded, adding) { onExpandedChange(!isExpanded) } },
-        arrangement = Arrangement.Center
+        arrangement = railArrangement()
     ) { RailItems(current, isExpanded, onSelect) }
 }
 
@@ -206,7 +209,7 @@ private fun OverlayRail(current: TopLevelDestination, adding: AddActions, onSele
     ModalWideNavigationRail(
         state = state,
         header = { RailHeader(isExpanded, adding) { scope.launch { state.toggle() } } },
-        arrangement = Arrangement.Center
+        arrangement = railArrangement()
     ) {
         RailItems(current, isExpanded) { destination ->
             scope.launch {
@@ -286,7 +289,10 @@ private fun RailItems(current: TopLevelDestination, isExpanded: Boolean, onSelec
             selected = isSelected,
             onClick = { onSelect(destination) },
             icon = { DestinationIcon(destination, isSelected) },
-            label = { RailLabel(stringResource(destination.label), isExpanded) },
+            label = {
+                // Under an icon on the slim rail there is little width.
+                CappedFontScale(isCapped = !isExpanded) { Text(stringResource(destination.label)) }
+            },
             railExpanded = isExpanded
         )
     }
@@ -326,12 +332,4 @@ private fun NavHostController.navigateTo(destination: TopLevelDestination) {
         launchSingleTop = true
         restoreState = true
     }
-}
-
-// Under an icon on the slim rail there is no width for very large text, which would break words apart.
-@Composable
-private fun RailLabel(text: String, isExpanded: Boolean) {
-    val density = LocalDensity.current
-    val fontScale = if (isExpanded) density.fontScale else density.fontScale.coerceAtMost(SLIM_RAIL_MAX_FONT_SCALE)
-    CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) { Text(text) }
 }

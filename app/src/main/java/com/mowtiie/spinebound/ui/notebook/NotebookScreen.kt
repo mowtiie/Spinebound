@@ -65,6 +65,7 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.BookCover
+import com.mowtiie.spinebound.ui.components.CappedFontScale
 import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.FixedPane
 import com.mowtiie.spinebound.ui.components.MenuHeading
@@ -79,6 +80,9 @@ import com.mowtiie.spinebound.ui.reader.HighlightRow
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
+
+// Three tabs share the list pane, where "Bookmarks" breaks at anything larger.
+private const val TAB_MAX_FONT_SCALE = 1.15f
 
 // Space above the first row and below the last one.
 private val LIST_TOP_PADDING = 8.dp
@@ -245,7 +249,9 @@ private fun NotebookTabs(selected: NotebookTab, onSelect: (NotebookTab) -> Unit)
             Tab(
                 selected = isSelected,
                 onClick = { onSelect(tab) },
-                text = { Text(stringResource(tab.label())) },
+                text = {
+                    CappedFontScale(maxScale = TAB_MAX_FONT_SCALE) { Text(stringResource(tab.label())) }
+                },
                 icon = {
                     Icon(
                         painter = painterResource(if (isSelected) tab.filledIcon() else tab.icon()),

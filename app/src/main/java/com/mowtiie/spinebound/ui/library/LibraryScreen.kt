@@ -86,10 +86,13 @@ import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
+import com.mowtiie.spinebound.ui.components.NavigationKind
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.isAtLeastMedium
 import com.mowtiie.spinebound.ui.components.message
+import com.mowtiie.spinebound.ui.components.navigationKind
 import com.mowtiie.spinebound.ui.components.screenMargin
+import com.mowtiie.spinebound.ui.components.windowSize
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlinx.coroutines.launch
@@ -118,6 +121,7 @@ fun LibraryScreen(
     val horizontalMargin = screenMargin()
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var isAddMenuOpen by rememberSaveable { mutableStateOf(false) }
+    val hasRail = navigationKind(windowSize()) != NavigationKind.MODAL_DRAWER
     var isFilterSheetOpen by rememberSaveable { mutableStateOf(false) }
     var isRatingOpen by rememberSaveable { mutableStateOf(false) }
     var isStatusOpen by rememberSaveable { mutableStateOf(false) }
@@ -242,8 +246,13 @@ fun LibraryScreen(
             },
             floatingActionButton = {
                 if (!uiState.isSelecting && !uiState.isLoading) {
-                    // The menu brings its own 16dp margin on top of the Scaffold's.
-                    val inset = if (isAtLeastMedium) 8.dp else 16.dp
+                    // Beside a rail, the rail holds the add button. The menu brings its own 16dp margin on top of the
+                    // Scaffold's.
+                    val inset = when {
+                        hasRail -> 0.dp
+                        isAtLeastMedium -> 8.dp
+                        else -> 16.dp
+                    }
                     Column(
                         modifier = Modifier.offset(x = inset, y = inset - fabLift),
                         horizontalAlignment = Alignment.End
@@ -252,16 +261,18 @@ fun LibraryScreen(
                             visible = isFarDown && !isAddMenuOpen && (!isFabHidden || isScreenReaderOn),
                             onClick = scrollToTop,
                             // In line with the add button, inside the menu's margin.
-                            modifier = Modifier.padding(end = 12.dp, bottom = 12.dp)
+                            modifier = if (hasRail) Modifier else Modifier.padding(end = 12.dp, bottom = 12.dp)
                         )
-                        AddBooksMenu(
-                            expanded = isAddMenuOpen,
-                            onExpandedChange = { isAddMenuOpen = it },
-                            onAddFilesClick = actions.onAddFilesClick,
-                            onAddFolderClick = actions.onAddFolderClick,
-                            // With a screen reader it stays, since it is the only way to add books.
-                            isButtonVisible = !isFabHidden || isAddMenuOpen || isScreenReaderOn
-                        )
+                        if (!hasRail) {
+                            AddBooksMenu(
+                                expanded = isAddMenuOpen,
+                                onExpandedChange = { isAddMenuOpen = it },
+                                onAddFilesClick = actions.onAddFilesClick,
+                                onAddFolderClick = actions.onAddFolderClick,
+                                // With a screen reader it stays, since it is the only way to add books.
+                                isButtonVisible = !isFabHidden || isAddMenuOpen || isScreenReaderOn
+                            )
+                        }
                     }
                 }
             }

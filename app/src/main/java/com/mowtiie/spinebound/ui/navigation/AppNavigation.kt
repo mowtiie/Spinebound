@@ -1,8 +1,12 @@
 package com.mowtiie.spinebound.ui.navigation
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -11,6 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -30,9 +39,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -40,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -109,6 +121,23 @@ fun AppNavigation(
     val select: (TopLevelDestination) -> Unit = { destination ->
         if (destination != current) navController.navigateTo(destination)
     }
+    // Registered here, where they stay whatever becomes of the rail while a picker is open. What is picked is
+    // shown arriving in the library.
+    val addBooks: AddBooksViewModel = hiltViewModel()
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        addBooks.onFilesPicked(uris.map { it.toString() })
+        navController.navigateTo(TopLevelDestination.LIBRARY)
+    }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        addBooks.onFolderPicked(uri.toString())
+        navController.navigateTo(TopLevelDestination.LIBRARY)
+    }
+    val adding = AddActions(
+        onFiles = { filePicker.launch(arrayOf("application/epub+zip")) },
+        onFolder = { folderPicker.launch(null) }
+    )
     if (kind == NavigationKind.MODAL_DRAWER) {
         ModalNavigationDrawer(
             drawerContent = {
@@ -131,9 +160,9 @@ fun AppNavigation(
         Row(modifier.fillMaxSize()) {
             if (current != null) {
                 if (kind == NavigationKind.WIDE_RAIL) {
-                    ExpandingRail(current, isRailExpanded, onRailExpandedChange, select)
+                    ExpandingRail(current, isRailExpanded, onRailExpandedChange, adding, select)
                 } else {
-                    OverlayRail(current, select)
+                    OverlayRail(current, adding, select)
                 }
             }
             // The rail already stands clear of what the system draws at the start edge.
@@ -147,12 +176,15 @@ fun AppNavigation(
     }
 }
 
+private class AddActions(val onFiles: () -> Unit, val onFolder: () -> Unit)
+
 // Opens and closes beside the screens.
 @Composable
 private fun ExpandingRail(
     current: TopLevelDestination,
     isExpanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
+    adding: AddActions,
     onSelect: (TopLevelDestination) -> Unit
 ) {
     val value = if (isExpanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed
@@ -160,25 +192,77 @@ private fun ExpandingRail(
     LaunchedEffect(value) { if (isExpanded) state.expand() else state.collapse() }
     WideNavigationRail(
         state = state,
-        header = { MenuButton(isExpanded) { onExpandedChange(!isExpanded) } }
+        header = { RailHeader(isExpanded, adding) { onExpandedChange(!isExpanded) } },
+        arrangement = Arrangement.Center
     ) { RailItems(current, isExpanded, onSelect) }
 }
 
 // Opens over the screens, and closes once a place is picked.
 @Composable
-private fun OverlayRail(current: TopLevelDestination, onSelect: (TopLevelDestination) -> Unit) {
+private fun OverlayRail(current: TopLevelDestination, adding: AddActions, onSelect: (TopLevelDestination) -> Unit) {
     val state = rememberWideNavigationRailState()
     val scope = rememberCoroutineScope()
     val isExpanded = state.targetValue == WideNavigationRailValue.Expanded
     ModalWideNavigationRail(
         state = state,
-        header = { MenuButton(isExpanded) { scope.launch { state.toggle() } } }
+        header = { RailHeader(isExpanded, adding) { scope.launch { state.toggle() } } },
+        arrangement = Arrangement.Center
     ) {
         RailItems(current, isExpanded) { destination ->
             scope.launch {
                 state.collapse()
                 onSelect(destination)
             }
+        }
+    }
+}
+
+// The menu button, and under it the button that adds books.
+@Composable
+private fun RailHeader(isExpanded: Boolean, adding: AddActions, onMenuClick: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MenuButton(isExpanded, onMenuClick)
+        AddButton(isExpanded, adding)
+    }
+}
+
+// The phone's button menu only opens upwards, so from the top of a rail it is a dropdown.
+@Composable
+private fun AddButton(isExpanded: Boolean, adding: AddActions) {
+    var isOpen by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.library_add_menu)
+    val icon = painterResource(R.drawable.ic_add)
+    Box(Modifier.padding(start = 20.dp)) {
+        if (isExpanded) {
+            ExtendedFloatingActionButton(
+                text = { Text(label) },
+                icon = { Icon(icon, contentDescription = null) },
+                onClick = { isOpen = true },
+                elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()
+            )
+        } else {
+            FloatingActionButton(
+                onClick = { isOpen = true },
+                elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()
+            ) { Icon(icon, contentDescription = label) }
+        }
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_add_files)) },
+                onClick = {
+                    isOpen = false
+                    adding.onFiles()
+                },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_draft_filled), contentDescription = null) }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_add_folder)) },
+                onClick = {
+                    isOpen = false
+                    adding.onFolder()
+                },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_folder_filled), contentDescription = null) }
+            )
         }
     }
 }

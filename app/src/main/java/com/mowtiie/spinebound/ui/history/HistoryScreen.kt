@@ -57,6 +57,7 @@ import com.mowtiie.spinebound.ui.components.SearchPanel
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.isAtLeastExpanded
 import com.mowtiie.spinebound.ui.components.isAtLeastMedium
+import com.mowtiie.spinebound.ui.components.onRightClick
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.time.ZoneId
@@ -251,6 +252,7 @@ private fun HistoryRow(book: Book, period: HistoryPeriod, actions: HistoryAction
         onClick = { actions.onBookClick(book.id) },
         onLongClick = { actions.onBookLongClick(book.id) },
         onLongClickLabel = detailsLabel,
+        modifier = Modifier.onRightClick { actions.onBookLongClick(book.id) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shapes = ListItemDefaults.shapes(),
         leadingContent = { BookCover(book.title, book.coverPath, Modifier.width(48.dp)) },

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Keyboard and mouse: arrows, Page Up, Page Down and Space turn pages, Ctrl+F searches the book, Escape goes back, and a right-click selects a book like a long press.
 - Choose which buttons are on the reader's bottom toolbar and in what order; the rest are under More. Set it up from More or under Settings → Reading.
 - Reverse the order of chapters, bookmarks or highlights with a button beside their search field.
 - Auto-scroll for scrolled pages, at ten speeds. Touch the page to pause; the place is saved as it goes.

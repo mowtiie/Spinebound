@@ -115,6 +115,8 @@ class ReaderHostFragment : Fragment() {
         }
     var isBrightnessSwipeEnabled = false
     var isPageSwipeEnabled = false
+
+    val isRightToLeft: Boolean get() = navigator?.overflow?.value?.readingProgression == ReadingProgression.RTL
     private var autoScrollSpeed: Int? = null
     private var autoScrollJob: Job? = null
     private var isSelecting = false

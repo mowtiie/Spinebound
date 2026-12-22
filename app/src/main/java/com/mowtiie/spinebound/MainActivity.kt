@@ -22,8 +22,8 @@ import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.ui.MainViewModel
 import com.mowtiie.spinebound.ui.crash.CrashReportRoute
 import com.mowtiie.spinebound.ui.navigation.SpineboundNavHost
+import com.mowtiie.spinebound.ui.reader.ReaderKeyHost
 import com.mowtiie.spinebound.ui.reader.VolumeKeyHandler
-import com.mowtiie.spinebound.ui.reader.VolumeKeyHost
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -33,12 +33,20 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class MainActivity :
     FragmentActivity(),
-    VolumeKeyHost {
+    ReaderKeyHost {
     private val viewModel: MainViewModel by viewModels()
 
     override var volumeKeyHandler: VolumeKeyHandler? = null
 
+    override var keyboardHandler: ((KeyEvent) -> Boolean)? = null
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (keyboardHandler?.invoke(event) == true) return true
+        // Escape goes back wherever it is pressed. A text field would otherwise keep it.
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
+            return true
+        }
         val handler = volumeKeyHandler
         val isVolumeKey = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
         val isDown = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN

@@ -58,6 +58,7 @@ import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.RatingLabel
 import com.mowtiie.spinebound.ui.components.isAtLeastExpanded
+import com.mowtiie.spinebound.ui.components.onRightClick
 import com.mowtiie.spinebound.ui.components.sharedCover
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import kotlin.math.roundToInt
@@ -139,7 +140,7 @@ internal fun BookGrid(
                         isCoversOnly = isCoversOnly,
                         isCoverShared = entry.isFirst,
                         isOpen = book.id == openBookId,
-                        modifier = Modifier.combinedClickable(
+                        modifier = Modifier.onRightClick { onLongClick(book.id) }.combinedClickable(
                             onLongClickLabel = selectLabel,
                             onClick = { onClick(book.id) },
                             onLongClick = { onLongClick(book.id) }
@@ -461,10 +462,12 @@ private fun BookListItem(
         }
     )
     val selectLabel = stringResource(R.string.library_select_book)
+    val rowModifier = Modifier.onRightClick(onLongClick)
     // A selectable row announces "not selected", so rows are only that while books are being selected.
     if (isSelecting) {
         ListItem(
             selected = isSelected,
+            modifier = rowModifier,
             onClick = onClick,
             onLongClick = onLongClick,
             onLongClickLabel = selectLabel,
@@ -477,6 +480,7 @@ private fun BookListItem(
         )
     } else {
         ListItem(
+            modifier = rowModifier,
             onClick = onClick,
             onLongClick = onLongClick,
             onLongClickLabel = selectLabel,

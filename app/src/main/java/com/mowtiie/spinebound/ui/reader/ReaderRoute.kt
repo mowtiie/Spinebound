@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.ui.reader
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
+import android.view.KeyEvent
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
@@ -166,6 +167,29 @@ fun ReaderRoute(
         },
         onPress = { isVolumeDown, isRepeat -> viewModel.onVolumeKey(isVolumeDown, isRepeat, isPageDark) }
     )
+    // Not while a panel is open: it may have a field being typed in.
+    val hasKeyboard = uiState.status == ReaderStatus.READING && !uiState.search.isOpen &&
+        !uiState.isContentsOpen && !uiState.isSettingsOpen
+    KeyboardKeys(isEnabled = hasKeyboard) { event ->
+        val key = readerKey(
+            keyCode = event.keyCode,
+            isCtrlPressed = event.isCtrlPressed,
+            isShiftPressed = event.isShiftPressed,
+            isRightToLeft = host?.isRightToLeft == true,
+            // Scrolled pages scroll with these keys by themselves.
+            canTurnPages = !appearance.isScrolling,
+            areControlsShown = uiState.showsControls
+        ) ?: return@KeyboardKeys false
+        // The release is taken as well, so nothing else acts on it.
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            when (key) {
+                ReaderKey.PREVIOUS_PAGE -> viewModel.onPageButtonClick(forward = false)
+                ReaderKey.NEXT_PAGE -> viewModel.onPageButtonClick(forward = true)
+                ReaderKey.SEARCH -> viewModel.onSearchClick()
+            }
+        }
+        true
+    }
 
     ReaderScreen(
         uiState = uiState,
@@ -331,8 +355,18 @@ private fun rotateAction(): (() -> Unit)? {
 }
 
 @Composable
+private fun KeyboardKeys(isEnabled: Boolean, onKey: (KeyEvent) -> Boolean) {
+    val host = LocalActivity.current as? ReaderKeyHost ?: return
+    val currentOnKey by rememberUpdatedState(onKey)
+    DisposableEffect(host, isEnabled) {
+        if (isEnabled) host.keyboardHandler = { currentOnKey(it) }
+        onDispose { host.keyboardHandler = null }
+    }
+}
+
+@Composable
 private fun VolumeKeys(isEnabled: Boolean, takes: (Boolean) -> Boolean, onPress: (Boolean, Boolean) -> Unit) {
-    val host = LocalActivity.current as? VolumeKeyHost ?: return
+    val host = LocalActivity.current as? ReaderKeyHost ?: return
     val currentTakes by rememberUpdatedState(takes)
     val currentOnPress by rememberUpdatedState(onPress)
     DisposableEffect(host, isEnabled) {

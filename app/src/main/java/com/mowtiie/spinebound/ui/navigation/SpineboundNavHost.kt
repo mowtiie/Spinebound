@@ -26,6 +26,7 @@ import com.mowtiie.spinebound.ui.notebook.NotebookRoute
 import com.mowtiie.spinebound.ui.reader.ReaderRoute
 import com.mowtiie.spinebound.ui.settings.LicenseRoute
 import com.mowtiie.spinebound.ui.settings.SettingsRoute
+import com.mowtiie.spinebound.ui.toolbar.ToolbarRoute
 
 // Set on the details screen's entry when the editor above it saves, so that the screen says so once.
 private const val KEY_EDIT_SAVED = "edit_saved"
@@ -105,7 +106,8 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                         ReaderRoute(
                             onBackClick = dropUnlessResumed { navController.popBackStack() },
                             onInfoClick = { navController.navigateFrom(entry, BookDetails(bookId, fromReader = true)) },
-                            onReaderControlsClick = { navController.navigateFrom(entry, ReaderControls) }
+                            onReaderControlsClick = { navController.navigateFrom(entry, ReaderControls) },
+                            onCustomizeToolbarClick = { navController.navigateFrom(entry, ReaderToolbarSettings) }
                         )
                     }
                     composable<Notebook> { entry ->
@@ -135,8 +137,14 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                             onReaderControlsClick = { navController.navigateFrom(entry, ReaderControls) }
                         )
                     }
-                    composable<ReaderControls> {
-                        ReaderControlsRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })
+                    composable<ReaderControls> { entry ->
+                        ReaderControlsRoute(
+                            onBackClick = dropUnlessResumed { navController.popBackStack() },
+                            onToolbarClick = { navController.navigateFrom(entry, ReaderToolbarSettings) }
+                        )
+                    }
+                    composable<ReaderToolbarSettings> {
+                        ToolbarRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })
                     }
                     composable<License> {
                         LicenseRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })

@@ -14,6 +14,7 @@ import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.CENTER_TAP_ZONE
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.DEFAULT_STATUS_HOLD
+import com.mowtiie.spinebound.domain.model.DEFAULT_TOOLBAR
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HistorySort
@@ -25,8 +26,10 @@ import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.TAP_ZONE_COUNT
 import com.mowtiie.spinebound.domain.model.TapZonePreset
 import com.mowtiie.spinebound.domain.model.ThemeMode
+import com.mowtiie.spinebound.domain.model.ToolbarItem
 import com.mowtiie.spinebound.domain.model.statusHoldOf
 import com.mowtiie.spinebound.domain.model.tapZonesOf
+import com.mowtiie.spinebound.domain.model.toolbarOf
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -78,6 +81,9 @@ interface AppPreferencesRepository {
     suspend fun setStatusHoldAction(index: Int, action: ReaderAction)
 
     suspend fun setAutoScrollSpeed(speed: Int)
+
+    // Changed in one step, so that quick presses do not undo each other.
+    suspend fun updateToolbarItems(change: (List<ToolbarItem>) -> List<ToolbarItem>)
 
     suspend fun setMissingBooksBehavior(behavior: MissingBooksBehavior)
 }
@@ -164,6 +170,13 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     override suspend fun setAutoScrollSpeed(speed: Int) = set(AUTO_SCROLL_SPEED, speed.coerceIn(AUTO_SCROLL_SPEEDS))
 
+    override suspend fun updateToolbarItems(change: (List<ToolbarItem>) -> List<ToolbarItem>) {
+        dataStore.edit {
+            val items = toolbarOf(change(it.toolbarItems()).map(ToolbarItem::name)) ?: return@edit
+            it[TOOLBAR_ITEMS] = items.joinToString(SEPARATOR) { item -> item.name }
+        }
+    }
+
     override suspend fun setStatusHoldAction(index: Int, action: ReaderAction) {
         if (index !in 0 until STATUS_HOLD_COUNT) return
         dataStore.edit {
@@ -207,6 +220,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             volumeUpAction = enum(VOLUME_UP, legacyVolumeAction(ReaderAction.PREVIOUS_PAGE)),
             volumeDownAction = enum(VOLUME_DOWN, legacyVolumeAction(ReaderAction.NEXT_PAGE)),
             statusHoldActions = statusHold(),
+            toolbarItems = toolbarItems(),
             autoScrollSpeed = this[AUTO_SCROLL_SPEED]?.coerceIn(AUTO_SCROLL_SPEEDS) ?: defaults.autoScrollSpeed,
             missingBooksBehavior = enum(MISSING_BOOKS_BEHAVIOR, defaults.missingBooksBehavior)
         )
@@ -215,6 +229,9 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
     // Before 1.3 the zones could only be switched off.
     private fun Preferences.tapZones(): List<ReaderAction> = this[TAP_ZONES]?.let { tapZonesOf(it.split(SEPARATOR)) }
         ?: if (this[TAP_ZONES_ENABLED] == false) TapZonePreset.OFF.zones else TapZonePreset.THIRDS.zones
+
+    private fun Preferences.toolbarItems(): List<ToolbarItem> =
+        this[TOOLBAR_ITEMS]?.let { toolbarOf(it.split(SEPARATOR)) } ?: DEFAULT_TOOLBAR
 
     private fun Preferences.statusHold(): List<ReaderAction> =
         this[STATUS_HOLD]?.let { statusHoldOf(it.split(SEPARATOR)) } ?: DEFAULT_STATUS_HOLD
@@ -255,6 +272,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_VOLUME_DOWN = "volume_down"
         const val KEY_STATUS_HOLD = "status_hold"
         const val KEY_AUTO_SCROLL_SPEED = "auto_scroll_speed"
+        const val KEY_TOOLBAR_ITEMS = "toolbar_items"
+        private val TOOLBAR_ITEMS = stringPreferencesKey(KEY_TOOLBAR_ITEMS)
         private val AUTO_SCROLL_SPEED = intPreferencesKey(KEY_AUTO_SCROLL_SPEED)
         private const val SEPARATOR = ","
 

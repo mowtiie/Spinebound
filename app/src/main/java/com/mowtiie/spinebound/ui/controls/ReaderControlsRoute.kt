@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun ReaderControlsRoute(
     onBackClick: () -> Unit,
+    onToolbarClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ReaderControlsViewModel = hiltViewModel()
 ) {
@@ -17,6 +18,7 @@ fun ReaderControlsRoute(
         uiState = uiState,
         actions = ReaderControlsActions(
             onBackClick = onBackClick,
+            onToolbarClick = onToolbarClick,
             onTapZoneSelected = viewModel::onTapZoneSelected,
             onPresetSelected = viewModel::onPresetSelected,
             onSwipeActionSelected = viewModel::onSwipeActionSelected,

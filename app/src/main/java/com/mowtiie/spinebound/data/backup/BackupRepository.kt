@@ -48,6 +48,7 @@ import com.mowtiie.spinebound.domain.model.readerActionOf
 import com.mowtiie.spinebound.domain.model.sideMarginNamed
 import com.mowtiie.spinebound.domain.model.statusHoldOf
 import com.mowtiie.spinebound.domain.model.tapZonesOf
+import com.mowtiie.spinebound.domain.model.toolbarOf
 import com.mowtiie.spinebound.domain.model.withLook
 import java.security.MessageDigest
 import javax.inject.Inject
@@ -351,6 +352,7 @@ private fun AppSettings.toBackup() = AppSettingsBackup(
     volumeDown = volumeDownAction.name,
     statusHold = statusHoldActions.map { it.name },
     autoScrollSpeed = autoScrollSpeed,
+    toolbarItems = toolbarItems.map { it.name },
     missingBooksBehavior = missingBooksBehavior.name
 )
 
@@ -413,6 +415,7 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
     up?.let { preferences.setVolumeAction(down = false, it) }
     down?.let { preferences.setVolumeAction(down = true, it) }
     autoScrollSpeed?.let { preferences.setAutoScrollSpeed(it) }
+    toolbarItems?.let(::toolbarOf)?.let { restored -> preferences.updateToolbarItems { restored } }
     statusHold?.let(::statusHoldOf)?.forEachIndexed { index, action -> preferences.setStatusHoldAction(index, action) }
 }
 

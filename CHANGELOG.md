@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Choose which buttons are on the reader's bottom toolbar and in what order; the rest are under More.
 - Auto-scroll for scrolled pages, at ten speeds. Touch the page to pause; the place is saved as it goes.
 - Reader controls: choose what each of nine tap zones does, or pick a ready-made layout.
 - Give swipe up, swipe down, each volume key and a long press on the status bar an action, such as bookmarking, contents or day and night.
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The tap zone and volume key switches in Settings are now on the Reader controls screen; what you had set is kept.
+- Bookmark and Search moved from the top of the reader to the bottom toolbar.
 - Display settings are in three tabs: Theme, Text and Layout.
 - The Compact, Normal and Relaxed choices for line spacing and margins are now numbers. What you had picked is kept, including from older backups.
 

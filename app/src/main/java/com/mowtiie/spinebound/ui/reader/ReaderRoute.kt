@@ -56,6 +56,7 @@ fun ReaderRoute(
     onBackClick: () -> Unit,
     onInfoClick: () -> Unit,
     onReaderControlsClick: () -> Unit,
+    onCustomizeToolbarClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ReaderViewModel = hiltViewModel()
 ) {
@@ -171,6 +172,7 @@ fun ReaderRoute(
         actions = ReaderActions(
             onBackClick = onBackClick,
             onInfoClick = onInfoClick,
+            onCustomizeToolbarClick = onCustomizeToolbarClick,
             onStatusBarHeld = { viewModel.onStatusBarHeld(it, isPageDark) },
             onAutoScrollClick = viewModel::onAutoScrollToggled,
             onAutoScrollPlayPause = viewModel::onAutoScrollPlayPause,

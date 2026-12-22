@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.domain.model.TocEntry
 data class ReaderActions(
     val onBackClick: () -> Unit = {},
     val onInfoClick: () -> Unit = {},
+    val onCustomizeToolbarClick: () -> Unit = {},
     val onStatusBarHeld: (Int) -> Unit = {},
     val onAutoScrollClick: () -> Unit = {},
     val onAutoScrollPlayPause: () -> Unit = {},

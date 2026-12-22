@@ -115,6 +115,7 @@ class ReaderViewModel @Inject constructor(
             swipeUpAction = app.swipeUpAction,
             swipeDownAction = app.swipeDownAction,
             autoScrollSpeed = app.autoScrollSpeed,
+            toolbarItems = app.toolbarItems,
             // Said once, and only when the saved setting would have paged the book.
             showLongChaptersNotice = current.hasVeryLongChapter && !current.isLongChaptersNoticeGiven &&
                 current.readingModeOverride == null && reader.readingMode == ReadingMode.PAGINATED,

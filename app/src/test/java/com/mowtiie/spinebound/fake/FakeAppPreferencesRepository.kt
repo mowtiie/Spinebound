@@ -12,6 +12,7 @@ import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.ThemeMode
+import com.mowtiie.spinebound.domain.model.ToolbarItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 
@@ -97,6 +98,9 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
         emit(if (down) current.copy(volumeDownAction = action) else current.copy(volumeUpAction = action))
 
     override suspend fun setAutoScrollSpeed(speed: Int) = emit(current.copy(autoScrollSpeed = speed))
+
+    override suspend fun updateToolbarItems(change: (List<ToolbarItem>) -> List<ToolbarItem>) =
+        emit(current.copy(toolbarItems = change(current.toolbarItems)))
 
     override suspend fun setStatusHoldAction(index: Int, action: ReaderAction) =
         emit(current.copy(statusHoldActions = current.statusHoldActions.toMutableList().also { it[index] = action }))

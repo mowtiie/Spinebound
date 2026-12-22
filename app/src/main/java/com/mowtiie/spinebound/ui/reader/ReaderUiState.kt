@@ -3,12 +3,14 @@ package com.mowtiie.spinebound.ui.reader
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.DEFAULT_AUTO_SCROLL_SPEED
+import com.mowtiie.spinebound.domain.model.DEFAULT_TOOLBAR
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.TocEntry
+import com.mowtiie.spinebound.domain.model.ToolbarItem
 import org.readium.r2.shared.publication.Locator
 
 enum class ReaderStatus { LOADING, READING, MISSING, UNREADABLE, GONE }
@@ -102,6 +104,7 @@ data class ReaderUiState(
     // Null while the page is not scrolling by itself.
     val autoScroll: AutoScrollState? = null,
     val autoScrollSpeed: Int = DEFAULT_AUTO_SCROLL_SPEED,
+    val toolbarItems: List<ToolbarItem> = DEFAULT_TOOLBAR,
     // Tells the reader that auto-scroll needs scrolled pages.
     val showAutoScrollNotice: Boolean = false,
     val settings: ReaderSettings = ReaderSettings(),

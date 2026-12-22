@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -115,6 +116,17 @@ fun ReaderControlsScreen(
                     .fillMaxWidth()
                     .padding(start = margin, end = margin, bottom = 24.dp)
             ) {
+                SettingsGroup(
+                    stringResource(R.string.toolbar_title),
+                    listOf(
+                        SettingRow.Entry(
+                            stringResource(R.string.reader_customize_toolbar),
+                            stringResource(R.string.toolbar_link_summary),
+                            actions.onToolbarClick
+                        )
+                    ),
+                    Modifier.fillMaxWidth()
+                )
                 TapZones(uiState.app.tapZones, actions.onPresetSelected) { choose(Target.ZONE, it) }
                 ActionGroups(uiState, choose)
                 SettingsGroup(
@@ -211,7 +223,11 @@ private fun AutoScrollSpeed(speed: Int, onSelected: (Int) -> Unit) {
     ScrollField(
         state = state,
         contentDescription = title,
-        modifier = Modifier.width(120.dp).height(ScrollFieldDefaults.ScrollFieldHeight),
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentWidth()
+            .width(120.dp)
+            .height(ScrollFieldDefaults.ScrollFieldHeight),
         fieldAccessibilityDescription = { (AUTO_SCROLL_SPEEDS.first + it).toString() },
         field = { option, selected, _ ->
             Text(

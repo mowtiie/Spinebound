@@ -635,4 +635,16 @@
     <string name="auto_scroll_speed_value">Speed %1$d</string>
     <string name="auto_scroll_needs_scroll">Auto-scroll needs scroll mode</string>
     <string name="auto_scroll_switch">Switch</string>
+    <string name="reader_more">More</string>
+    <string name="reader_customize_toolbar">Customize toolbar</string>
+    <string name="toolbar_title">Toolbar</string>
+    <string name="toolbar_link_summary">Choose and order the buttons</string>
+    <string name="toolbar_pinned">Pinned</string>
+    <string name="toolbar_pinned_count">%1$d of %2$d</string>
+    <string name="toolbar_more">In the More menu</string>
+    <string name="toolbar_full">Unpin a button to pin another. %1$d is the most.</string>
+    <string name="toolbar_pin">Pin %1$s</string>
+    <string name="toolbar_unpin">Unpin %1$s</string>
+    <string name="toolbar_move_up">Move up</string>
+    <string name="toolbar_move_down">Move down</string>
 </resources>

@@ -213,7 +213,9 @@ private fun Reading(
         scaffoldState.snackbarHostState,
         actions.onLongChaptersNoticeShown
     )
-    AutoScrollNotice(uiState.showAutoScrollNotice, scaffoldState.snackbarHostState, actions)
+    // Shown above the bottom controls, which would cover one at the foot of the screen.
+    val autoScrollNoticeState = remember { SnackbarHostState() }
+    AutoScrollNotice(uiState.showAutoScrollNotice, autoScrollNoticeState, actions)
     JumpBackTimeout(uiState, actions.onJumpBackExpired)
 
     var isWheelTouched by remember { mutableStateOf(false) }
@@ -295,6 +297,7 @@ private fun Reading(
                 uiState = uiState,
                 actions = actions,
                 pageTheme = pageTheme,
+                noticeState = autoScrollNoticeState,
                 onTopBarHeight = { topBarHeight = it },
                 onBottomBarHeight = { bottomBarHeight = it }
             )
@@ -313,19 +316,6 @@ private fun Reading(
                 LazyListState()
             }
             if (uiState.search.isOpen) SearchOverlay(uiState.search, searchListState, useSidePanel, actions)
-        }
-    }
-}
-
-@Composable
-private fun BookmarkToggle(isMarked: Boolean, onToggle: () -> Unit) {
-    val label = stringResource(if (isMarked) R.string.reader_bookmark_remove else R.string.reader_bookmark_add)
-    Tooltip(label) {
-        IconToggleButton(checked = isMarked, onCheckedChange = { onToggle() }) {
-            Icon(
-                painter = painterResource(if (isMarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark),
-                contentDescription = label
-            )
         }
     }
 }
@@ -445,6 +435,7 @@ private fun BoxScope.Controls(
     uiState: ReaderUiState,
     actions: ReaderActions,
     pageTheme: PageTheme,
+    noticeState: SnackbarHostState,
     onTopBarHeight: (Int) -> Unit,
     onBottomBarHeight: (Int) -> Unit
 ) {
@@ -463,16 +454,6 @@ private fun BoxScope.Controls(
                     stringResource(R.string.navigate_back),
                     onClick = actions.onBackClick
                 )
-            },
-            actions = {
-                BookmarkToggle(uiState.pageBookmarks.isNotEmpty(), actions.onBookmarkToggle)
-                if (uiState.isSearchable) {
-                    TooltipIconButton(
-                        R.drawable.ic_search,
-                        stringResource(R.string.reader_search),
-                        onClick = actions.onSearchClick
-                    )
-                }
             }
         )
     }
@@ -486,6 +467,7 @@ private fun BoxScope.Controls(
         // While the list is open it shows its own.
         if (!uiState.isContentsOpen) RemovalSnackbar(uiState.removedBookmarks, actions)
         if (!uiState.isContentsOpen) HighlightNoticeSnackbar(uiState.highlightNotice, actions)
+        SnackbarHost(noticeState)
         if (uiState.canJumpBack) {
             AssistChip(
                 onClick = actions.onJumpBack,
@@ -518,7 +500,8 @@ private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions, pageT
         Column(
             modifier = Modifier
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                // Narrow, so that six toolbar buttons keep their full size on a 320dp window.
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -529,13 +512,13 @@ private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions, pageT
                     itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     PageButton(uiState, forward = false, actions.onPageButtonClick)
-                    ReaderToolbar(actions, pageTheme, uiState.canAutoScroll)
+                    ReaderToolbar(uiState, actions, pageTheme)
                     PageButton(uiState, forward = true, actions.onPageButtonClick)
                 }
             } else {
                 PositionSlider(uiState, actions)
                 if (uiState.isScreenReaderOn) PageButtons(uiState, actions.onPageButtonClick)
-                ReaderToolbar(actions, pageTheme, uiState.canAutoScroll)
+                ReaderToolbar(uiState, actions, pageTheme)
             }
         }
     }
@@ -553,6 +536,7 @@ private fun ColumnScope.PositionSlider(uiState: ReaderUiState, actions: ReaderAc
             stringResource(R.string.details_progress_chapter, percent, chapter)
         },
         style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(horizontal = 8.dp),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
@@ -572,56 +556,11 @@ private fun ColumnScope.PositionSlider(uiState: ReaderUiState, actions: ReaderAc
         },
         onValueChangeFinished = actions.onSliderReleased,
         modifier = Modifier
+            .padding(horizontal = 8.dp)
             .widthIn(max = 600.dp)
             .semantics { contentDescription = sliderDescription }
     )
 }
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ReaderToolbar(actions: ReaderActions, pageTheme: PageTheme, canAutoScroll: Boolean) {
-    // Standard colors would vanish into the panel behind it.
-    HorizontalFloatingToolbar(
-        expanded = true,
-        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
-    ) {
-        TooltipIconButton(
-            R.drawable.ic_list,
-            stringResource(R.string.reader_chapters),
-            onClick = actions.onContentsClick
-        )
-        TooltipIconButton(R.drawable.ic_info, stringResource(R.string.reader_book_info), onClick = actions.onInfoClick)
-        val settingsDescription = stringResource(R.string.reader_display_settings)
-        Tooltip(settingsDescription) {
-            IconButton(
-                onClick = actions.onSettingsClick,
-                modifier = Modifier.semantics { contentDescription = settingsDescription }
-            ) {
-                Text(stringResource(R.string.reader_display_settings_symbol))
-            }
-        }
-        val isNight = pageTheme == PageTheme.NIGHT
-        TooltipIconButton(
-            icon = if (isNight) R.drawable.ic_light_mode else R.drawable.ic_dark_mode,
-            label = stringResource(if (isNight) R.string.reader_switch_to_day else R.string.reader_switch_to_night),
-            onClick = actions.onDayNightToggle
-        )
-        actions.onRotateClick?.let {
-            TooltipIconButton(R.drawable.ic_screen_rotation, stringResource(R.string.reader_rotate), onClick = it)
-        }
-        if (canAutoScroll) {
-            TooltipIconButton(
-                R.drawable.ic_auto_scroll,
-                stringResource(R.string.auto_scroll_start),
-                onClick = actions.onAutoScrollClick
-            )
-        }
-    }
-}
-
-// Only scrolled pages can scroll by themselves, and a screen reader does its own moving.
-private val ReaderUiState.canAutoScroll: Boolean
-    get() = settings.readingMode == ReadingMode.SCROLL && !isFixedLayout && !isScreenReaderOn
 
 // A screen reader cannot use the tap zones or swipe the page reliably, so turning gets its own buttons.
 @Composable

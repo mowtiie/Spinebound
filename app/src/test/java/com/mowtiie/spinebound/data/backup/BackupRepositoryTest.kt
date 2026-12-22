@@ -25,6 +25,7 @@ import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.domain.model.TapZonePreset
+import com.mowtiie.spinebound.domain.model.ToolbarItem
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import kotlinx.coroutines.Dispatchers
@@ -607,7 +608,8 @@ class BackupRepositoryTest : ImporterTest() {
                 swipeUpAction = ReaderAction.BOOKMARK,
                 volumeDownAction = ReaderAction.NEXT_PAGE,
                 statusHoldActions = List(STATUS_HOLD_COUNT) { ReaderAction.SEARCH },
-                autoScrollSpeed = 7
+                autoScrollSpeed = 7,
+                toolbarItems = listOf(ToolbarItem.ROTATE, ToolbarItem.CONTENTS)
             )
         )
         repository.export("file:backup")
@@ -622,5 +624,6 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(ReaderAction.NOTHING, settings.volumeUpAction)
         assertEquals(List(STATUS_HOLD_COUNT) { ReaderAction.SEARCH }, settings.statusHoldActions)
         assertEquals(7, settings.autoScrollSpeed)
+        assertEquals(listOf(ToolbarItem.ROTATE, ToolbarItem.CONTENTS), settings.toolbarItems)
     }
 }

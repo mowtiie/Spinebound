@@ -31,6 +31,9 @@ data object History
 data object ReaderControls
 
 @Serializable
+data object ReaderToolbarSettings
+
+@Serializable
 data object Settings
 
 @Serializable

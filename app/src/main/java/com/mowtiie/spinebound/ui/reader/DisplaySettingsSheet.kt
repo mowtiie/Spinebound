@@ -69,6 +69,7 @@ internal fun DisplaySettings(
     settings: ReaderSettings,
     textColor: Int,
     pageColor: Int,
+    status: StatusReading,
     actions: DisplayActions,
     modifier: Modifier = Modifier
 ) {
@@ -86,7 +87,7 @@ internal fun DisplaySettings(
             when (tab) {
                 DisplayTab.THEME -> ThemeTab(settings, textColor, pageColor, actions)
                 DisplayTab.TEXT -> TextTab(settings, actions)
-                DisplayTab.LAYOUT -> LayoutTab(settings, actions)
+                DisplayTab.LAYOUT -> LayoutTab(settings, textColor, pageColor, status, actions)
             }
         }
     }

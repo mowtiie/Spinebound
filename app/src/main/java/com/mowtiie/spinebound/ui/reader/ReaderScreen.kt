@@ -234,6 +234,11 @@ private fun Reading(
                     settings = uiState.settings,
                     textColor = textColor.toArgb(),
                     pageColor = pageColor.toArgb(),
+                    status = StatusReading(
+                        uiState.chapterTitle ?: uiState.bookTitle,
+                        uiState.chapterPage,
+                        uiState.progression
+                    ),
                     actions = actions.display
                 )
             }
@@ -278,8 +283,6 @@ private fun Reading(
                     modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.displayCutout),
                     onHeld = actions.onStatusBarHeld
                 )
-            } else if (!uiState.showsControls) {
-                FaintProgress(uiState.progression, pageColor, textColor)
             }
             uiState.brightnessDrag?.let { BrightnessLevel(it) }
             uiState.autoScroll?.takeIf { !uiState.showsControls }?.let {
@@ -394,7 +397,7 @@ private fun LookNoticeSnackbar(notice: LookNotice?, hostState: SnackbarHostState
 }
 
 // Faded, unless that would be too faint to read on these colors.
-private fun faintInk(pageColor: Color, textColor: Color): Color {
+internal fun faintInk(pageColor: Color, textColor: Color): Color {
     val ink = if (isDark(pageColor.toArgb())) Color.White else Color.Black
     val faded = blend(ink.toArgb(), pageColor.toArgb(), FAINT_ALPHA)
     return if (contrast(faded, pageColor.toArgb()) >= READABLE_CONTRAST) Color(faded) else textColor
@@ -414,19 +417,6 @@ private fun BoxScope.BrightnessLevel(brightness: Float) {
             style = MaterialTheme.typography.titleMedium
         )
     }
-}
-
-@Composable
-private fun BoxScope.FaintProgress(progression: Float, pageColor: Color, textColor: Color) {
-    Text(
-        text = stringResource(R.string.library_progress_percent, (progression * 100).roundToInt()),
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .windowInsetsPadding(WindowInsets.displayCutout)
-            .padding(horizontal = 16.dp),
-        style = MaterialTheme.typography.labelSmall,
-        color = faintInk(pageColor, textColor)
-    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

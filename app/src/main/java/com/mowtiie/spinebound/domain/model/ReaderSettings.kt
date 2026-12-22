@@ -32,7 +32,7 @@ enum class ReaderValue(
     // A multiple of Readium's own side margin.
     SIDE_MARGIN(0.5f, 2f, 0.1f, 1f),
 
-    // In dp, above and below the page. The faint progress needs the smallest of these to stay clear of the text.
+    // In dp, above and below the page.
     VERTICAL_MARGIN(16f, 64f, 4f, 16f);
 
     val count: Int get() = ((max - min) / step).roundToInt() + 1

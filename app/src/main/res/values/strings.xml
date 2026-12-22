@@ -311,9 +311,9 @@
     <string name="display_warmth">Warmth</string>
     <string name="display_status_bar">Status bar</string>
     <string name="display_status_bar_show">Show status bar</string>
-    <string name="status_item_chapter">Chapter</string>
+    <string name="status_item_chapter">Chapter title</string>
     <string name="status_item_page">Page in chapter</string>
-    <string name="status_item_percent">Percent</string>
+    <string name="status_item_percent">Percentage</string>
     <string name="status_item_clock">Clock</string>
     <string name="status_item_battery">Battery</string>
     <string name="status_page">%1$d of %2$d</string>

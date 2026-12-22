@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The tap zone and volume key switches in Settings are now on the Reader controls screen; what you had set is kept.
 - Bookmark and Search moved from the top of the reader to the bottom toolbar.
 - Display settings are in three tabs: Theme, Text and Layout.
+- The small percentage in the corner of the page is gone. Turn on the status bar to keep progress in view.
 - The Compact, Normal and Relaxed choices for line spacing and margins are now numbers. What you had picked is kept, including from older backups.
 
 ## [1.2] - 2026-12-20

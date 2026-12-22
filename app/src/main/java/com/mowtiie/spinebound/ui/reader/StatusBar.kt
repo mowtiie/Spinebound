@@ -45,6 +45,9 @@ import kotlin.math.roundToInt
 internal fun statusBarHeight(): Dp =
     with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() } + 12.dp
 
+// What the bar reads off the book.
+internal data class StatusReading(val chapterTitle: String?, val chapterPage: ChapterPage?, val progression: Float)
+
 // The chapter at the left, the page and percent in the middle, the clock and battery at the right.
 @Composable
 internal fun StatusBar(
@@ -54,8 +57,9 @@ internal fun StatusBar(
     progression: Float,
     color: Color,
     modifier: Modifier = Modifier,
-    // Which third was long-pressed: 0, 1 or 2 from the left.
-    onHeld: (Int) -> Unit = {}
+    sidePadding: Dp = 20.dp,
+    // Which third was long-pressed: 0, 1 or 2 from the left. Null takes no touches.
+    onHeld: ((Int) -> Unit)? = null
 ) {
     val haptics = LocalHapticFeedback.current
     val currentOnHeld by rememberUpdatedState(onHeld)
@@ -74,15 +78,21 @@ internal fun StatusBar(
         modifier = modifier
             .fillMaxWidth()
             .height(statusBarHeight())
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onLongPress = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        currentOnHeld((it.x * 3 / size.width).toInt().coerceIn(0, 2))
+            .then(
+                if (onHeld == null) {
+                    Modifier
+                } else {
+                    Modifier.pointerInput(Unit) {
+                        detectTapGestures(
+                            onLongPress = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                currentOnHeld?.invoke((it.x * 3 / size.width).toInt().coerceIn(0, 2))
+                            }
+                        )
                     }
-                )
-            }
-            .padding(horizontal = 20.dp),
+                }
+            )
+            .padding(horizontal = sidePadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

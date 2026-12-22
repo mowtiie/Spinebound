@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.domain.model.ReaderSettings
 data class SettingsUiState(
     val isLoading: Boolean = true,
     val app: AppSettings = AppSettings(),
+    val folderCount: Int = 0,
     // The same values the reader's display sheet changes.
     val reader: ReaderSettings = ReaderSettings(),
     // A "Rescan now" is under way. Progress is only known while new folders are first read.

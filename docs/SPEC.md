@@ -219,7 +219,7 @@ Key names are `const val`s in the repository companion objects.
 ## 5. Navigation
 
 Routes (`@Serializable`): `Library`, `Notebook`, `History`, `Settings` (the four drawer destinations), `BookDetails(bookId: Long)`, `Reader(bookId: Long, openBookmarks: Boolean = false, bookmarkId: Long? = null)`, `License`, `WatchedFolders`.
-On expanded+ windows (840dp and wider, whatever the height), Library + BookDetails and Settings + category render in `ListDetailPaneScaffold`; the screens reached from Settings open in its right pane.
+On expanded+ windows (840dp and wider, whatever the height), Library + BookDetails and Settings + category render in `ListDetailPaneScaffold`; the screens reached from Settings open in its right pane. There each category has an icon and a line saying how it is set, rows are at most 640dp wide, and Reading starts with a sample page in the chosen page theme, font and layout.
 
 With a physical keyboard the reader turns pages with the arrows (mirrored for right-to-left books), Page Up, Page Down and Space, and Ctrl+F searches; Escape is Back throughout the app. The pane that does not stretch (the details, or the list of books or categories) is 360dp, 412dp from 1200dp.
 - The library has the whole width until a book is picked; details then open beside it, with a close button. A window made narrower shows them as the Book details screen. There is no shared-element transition into the pane.

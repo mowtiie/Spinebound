@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +63,9 @@ import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
+
+// Rows wider than this leave a switch far from its label.
+private val ROWS_MAX_WIDTH = 640.dp
 
 private val FAILED_RESULTS = setOf(BackupRunResult.FOLDER_UNAVAILABLE, BackupRunResult.FAILED)
 
@@ -127,6 +131,7 @@ fun SettingsScreen(
                 list = {
                     CategoryList(
                         selected,
+                        summaries = categorySummaries(uiState, version),
                         onSelected = {
                             selected = it
                             onCategorySelected()
@@ -144,7 +149,14 @@ fun SettingsScreen(
                                     .fillMaxSize()
                                     .verticalScroll(rememberScrollState())
                                     .padding(end = 24.dp, bottom = 24.dp)
-                            ) { content(selected) }
+                            ) {
+                                Column(Modifier.widthIn(max = ROWS_MAX_WIDTH).fillMaxWidth()) {
+                                    if (selected == SettingsCategory.READING) {
+                                        SamplePage(uiState.reader, Modifier.padding(top = 16.dp))
+                                    }
+                                    content(selected)
+                                }
+                            }
                         }
                     }
                 },
@@ -569,28 +581,28 @@ private fun BackupSnackbar(outcome: BackupOutcome?, hostState: SnackbarHostState
 }
 
 @StringRes
-private fun BackupFrequency.label() = when (this) {
+internal fun BackupFrequency.label() = when (this) {
     BackupFrequency.DAILY -> R.string.settings_backup_daily
     BackupFrequency.WEEKLY -> R.string.settings_backup_weekly
     BackupFrequency.MONTHLY -> R.string.settings_backup_monthly
 }
 
 @StringRes
-private fun ThemeMode.label() = when (this) {
+internal fun ThemeMode.label() = when (this) {
     ThemeMode.SYSTEM -> R.string.settings_theme_system
     ThemeMode.LIGHT -> R.string.settings_theme_light
     ThemeMode.DARK -> R.string.settings_theme_dark
 }
 
 @StringRes
-private fun ContrastLevel.label() = when (this) {
+internal fun ContrastLevel.label() = when (this) {
     ContrastLevel.STANDARD -> R.string.settings_contrast_standard
     ContrastLevel.MEDIUM -> R.string.settings_contrast_medium
     ContrastLevel.HIGH -> R.string.settings_contrast_high
 }
 
 @StringRes
-private fun ReaderTheme.label() = when (this) {
+internal fun ReaderTheme.label() = when (this) {
     ReaderTheme.AUTO -> R.string.display_theme_auto
     ReaderTheme.DAY -> R.string.display_theme_day
     ReaderTheme.SEPIA -> R.string.display_theme_sepia
@@ -599,7 +611,7 @@ private fun ReaderTheme.label() = when (this) {
 }
 
 @StringRes
-private fun ReaderFont.label() = when (this) {
+internal fun ReaderFont.label() = when (this) {
     ReaderFont.PUBLISHER_DEFAULT -> R.string.display_font_publisher
     ReaderFont.SERIF -> R.string.display_font_serif
     ReaderFont.SANS_SERIF -> R.string.display_font_sans_serif

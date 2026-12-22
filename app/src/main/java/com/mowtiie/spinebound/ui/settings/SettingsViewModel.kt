@@ -7,6 +7,7 @@ import com.mowtiie.spinebound.data.backup.AutoBackupRepository
 import com.mowtiie.spinebound.data.backup.BackupRepository
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
+import com.mowtiie.spinebound.data.repository.FolderRepository
 import com.mowtiie.spinebound.data.repository.ImportRepository
 import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.BackupOutcome
@@ -34,7 +35,8 @@ class SettingsViewModel @Inject constructor(
     private val readerPreferencesRepository: ReaderPreferencesRepository,
     private val importRepository: ImportRepository,
     private val backupRepository: BackupRepository,
-    private val autoBackupRepository: AutoBackupRepository
+    private val autoBackupRepository: AutoBackupRepository,
+    folderRepository: FolderRepository
 ) : ViewModel() {
     private data class Scan(val isRunning: Boolean = false, val result: ImportSummary? = null)
 
@@ -65,9 +67,10 @@ class SettingsViewModel @Inject constructor(
 
     private val autoBackup = combine(autoBackupRepository.state, backupRunResult, ::Pair)
 
-    val uiState: StateFlow<SettingsUiState> = combine(settingsState, autoBackup) { state, (auto, result) ->
-        state.copy(autoBackup = auto, backupRunResult = result)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
+    val uiState: StateFlow<SettingsUiState> =
+        combine(settingsState, autoBackup, folderRepository.observe()) { state, (auto, result), folders ->
+            state.copy(autoBackup = auto, backupRunResult = result, folderCount = folders.size)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
 
     fun onThemeModeSelected(mode: ThemeMode) = app { setThemeMode(mode) }
 

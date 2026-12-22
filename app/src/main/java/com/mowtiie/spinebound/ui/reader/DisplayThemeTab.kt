@@ -227,6 +227,14 @@ private fun Swatch(fill: Brush, ink: Color, isSelected: Boolean) {
     }
 }
 
+// The color of the page itself. Auto has none of its own.
+internal fun ReaderTheme.paper(settings: ReaderSettings): Color = when (this) {
+    ReaderTheme.AUTO, ReaderTheme.DAY -> Color(PageTheme.DAY.pageColor)
+    ReaderTheme.SEPIA -> Color(PageTheme.SEPIA.pageColor)
+    ReaderTheme.NIGHT -> Color(PageTheme.NIGHT.pageColor)
+    ReaderTheme.CUSTOM -> Color(settings.pageColor)
+}
+
 // Auto is shown as half a day page and half a night one.
 private fun ReaderTheme.fill(settings: ReaderSettings): Brush = when (this) {
     ReaderTheme.AUTO -> Brush.linearGradient(
@@ -243,7 +251,7 @@ private fun ReaderTheme.fill(settings: ReaderSettings): Brush = when (this) {
     ReaderTheme.CUSTOM -> SolidColor(Color(settings.pageColor))
 }
 
-private fun ReaderTheme.ink(settings: ReaderSettings): Color = when (this) {
+internal fun ReaderTheme.ink(settings: ReaderSettings): Color = when (this) {
     // Over both halves at once.
     ReaderTheme.AUTO -> Color.Gray
 
@@ -399,7 +407,7 @@ private fun NameDialog(oldName: String, taken: List<String>, onConfirm: (String)
     )
 }
 
-private fun ReaderFont.family(): FontFamily? = when (this) {
+internal fun ReaderFont.family(): FontFamily? = when (this) {
     ReaderFont.PUBLISHER_DEFAULT -> null
     ReaderFont.SERIF -> FontFamily.Serif
     ReaderFont.SANS_SERIF -> FontFamily.SansSerif

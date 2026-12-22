@@ -18,6 +18,7 @@ import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeAutoBackupRepository
 import com.mowtiie.spinebound.fake.FakeBackupRepository
+import com.mowtiie.spinebound.fake.FakeFolderRepository
 import com.mowtiie.spinebound.fake.FakeImportRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -43,9 +44,10 @@ class SettingsViewModelTest {
     private val imports = FakeImportRepository()
     private val backups = FakeBackupRepository()
     private val autoBackups = FakeAutoBackupRepository()
+    private val folders = FakeFolderRepository().apply { folders.tryEmit(emptyList()) }
 
     private suspend fun TestScope.loadedViewModel(): SettingsViewModel {
-        val viewModel = SettingsViewModel(app, reader, imports, backups, autoBackups)
+        val viewModel = SettingsViewModel(app, reader, imports, backups, autoBackups, folders)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         app.emit(AppSettings())
         return viewModel
@@ -53,7 +55,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `is loading until the settings are read, then shows them`() = runTest {
-        assertTrue(SettingsViewModel(app, reader, imports, backups, autoBackups).uiState.value.isLoading)
+        assertTrue(SettingsViewModel(app, reader, imports, backups, autoBackups, folders).uiState.value.isLoading)
 
         val state = loadedViewModel().uiState.value
 

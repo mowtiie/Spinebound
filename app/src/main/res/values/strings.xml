@@ -418,6 +418,19 @@
     <string name="settings_dynamic_color">Dynamic color</string>
     <string name="settings_dynamic_color_summary">Use colors from your wallpaper</string>
     <string name="settings_dynamic_color_unavailable">Needs Android 12 or later</string>
+    <string name="settings_summary_contrast">%1$s, %2$s contrast</string>
+    <string name="settings_summary_dynamic">%1$s, dynamic color</string>
+    <string name="settings_summary_reading">%1$s, %2$s</string>
+    <string name="settings_summary_no_folders">No watched folders</string>
+    <plurals name="settings_summary_folders">
+        <item quantity="one">%1$d watched folder</item>
+        <item quantity="other">%1$d watched folders</item>
+    </plurals>
+    <string name="settings_summary_backup_on">Automatic, %1$s</string>
+    <string name="settings_summary_backup_off">Automatic backup off</string>
+    <string name="settings_summary_version">Version %1$s</string>
+    <string name="settings_sample_text">It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.</string>
+    <string name="settings_sample_page">1 of 43</string>
     <string name="settings_contrast">Contrast</string>
     <string name="settings_contrast_standard">Standard</string>
     <string name="settings_contrast_medium">Medium</string>

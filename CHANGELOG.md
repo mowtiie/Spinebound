@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Tablets and other wide windows have a navigation rail in place of the drawer, which leaves more room for books and their details, and two panes start at narrower widths. The rail also holds the button that adds books, on all four of its screens.
 - On wide windows the Notebook shows the open book like an annotated page: passages set in serif with their pen, notes in the margin, and buttons to carry on reading and export.
+- On wide windows Settings says under each category how it is set, and Reading starts with a sample page in your page theme, font and layout.
 - On wide windows, Display settings, the highlight panel and the library filter open at the side, History's sort is a menu, and the reader's slider and toolbar share one row.
 - Wide windows make better use of their width: larger covers, two columns in the lists and in History, the open book marked in the library, Settings' own screens beside its categories, and narrower text in the license.
 - The tap zone and volume key switches in Settings are now on the Reader controls screen; what you had set is kept.

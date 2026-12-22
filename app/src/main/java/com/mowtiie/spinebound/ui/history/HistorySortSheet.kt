@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -24,9 +26,11 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.SortDirection
+import com.mowtiie.spinebound.ui.components.MenuHeading
 import com.mowtiie.spinebound.ui.components.OptionChip
 import com.mowtiie.spinebound.ui.components.SectionTitle
 import com.mowtiie.spinebound.ui.components.SortDirectionButtons
+import com.mowtiie.spinebound.ui.components.SortItem
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
 // How the books read are ordered, in the style of the library's sheet: the field as chips, and under them the two ways
@@ -78,6 +82,35 @@ private fun SortSheetContent(
             label = { it.label(sort) },
             onSelect = onDirectionSelect
         )
+    }
+}
+
+// The same choices as the sheet, for a wide window, where a sheet would be mostly empty.
+@Composable
+internal fun HistorySortMenu(
+    isOpen: Boolean,
+    sort: HistorySort,
+    direction: SortDirection,
+    onSortSelect: (HistorySort) -> Unit,
+    onDirectionSelect: (SortDirection) -> Unit,
+    onDismiss: () -> Unit
+) {
+    DropdownMenu(expanded = isOpen, onDismissRequest = onDismiss) {
+        MenuHeading(R.string.history_sort_by)
+        HistorySort.entries.forEach { option ->
+            SortItem(stringResource(option.label()), option == sort) {
+                onDismiss()
+                onSortSelect(option)
+            }
+        }
+        HorizontalDivider()
+        // The usual way first, as in the sheet.
+        SortDirection.entries.sortedByDescending { it == sort.defaultDirection }.forEach { option ->
+            SortItem(stringResource(option.label(sort)), option == direction) {
+                onDismiss()
+                onDirectionSelect(option)
+            }
+        }
     }
 }
 

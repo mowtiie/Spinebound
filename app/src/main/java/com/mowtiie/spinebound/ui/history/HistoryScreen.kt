@@ -52,6 +52,7 @@ import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.SearchHint
 import com.mowtiie.spinebound.ui.components.SearchPanel
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.isAtLeastExpanded
 import com.mowtiie.spinebound.ui.components.isAtLeastMedium
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -65,6 +66,7 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var isSortOpen by rememberSaveable { mutableStateOf(false) }
+    val isWide = isAtLeastExpanded()
     val searchText = rememberTextFieldState()
     LaunchedEffect(searchText) {
         snapshotFlow { searchText.text.toString() }.collect(actions.onQueryChanged)
@@ -93,11 +95,21 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
                                 stringResource(R.string.history_search),
                                 onClick = { isSearchOpen = true }
                             )
-                            TooltipIconButton(
-                                R.drawable.ic_sort,
-                                stringResource(R.string.history_sort),
-                                onClick = { isSortOpen = true }
-                            )
+                            Box {
+                                TooltipIconButton(
+                                    R.drawable.ic_sort,
+                                    stringResource(R.string.history_sort),
+                                    onClick = { isSortOpen = true }
+                                )
+                                HistorySortMenu(
+                                    isOpen = isSortOpen && isWide,
+                                    sort = uiState.sort,
+                                    direction = uiState.sortDirection,
+                                    onSortSelect = actions.onSortSelected,
+                                    onDirectionSelect = actions.onSortDirectionSelected,
+                                    onDismiss = { isSortOpen = false }
+                                )
+                            }
                         }
                     },
                     scrollBehavior = scrollBehavior
@@ -130,7 +142,7 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
                 }
             }
         }
-        if (isSortOpen) {
+        if (isSortOpen && !isWide) {
             HistorySortSheet(
                 sort = uiState.sort,
                 direction = uiState.sortDirection,

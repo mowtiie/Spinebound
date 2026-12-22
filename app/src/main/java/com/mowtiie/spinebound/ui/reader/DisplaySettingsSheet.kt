@@ -56,7 +56,7 @@ import com.mowtiie.spinebound.ui.components.TooltipIconButton
 internal const val LARGE_FONT_SCALE = 1.3f
 
 // Short of the whole screen, so the sheet never reaches under the status bar.
-private const val SHEET_HEIGHT = 0.92f
+internal const val SHEET_HEIGHT = 0.92f
 
 private enum class DisplayTab(@param:StringRes val label: Int) {
     THEME(R.string.display_theme),
@@ -71,11 +71,12 @@ internal fun DisplaySettings(
     pageColor: Int,
     status: StatusReading,
     actions: DisplayActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    heightFraction: Float = SHEET_HEIGHT
 ) {
     var tab by rememberSaveable { mutableStateOf(DisplayTab.THEME) }
     // As tall for every tab, so changing tabs never moves the sheet.
-    Column(modifier.fillMaxWidth().fillMaxHeight(SHEET_HEIGHT)) {
+    Column(modifier.fillMaxWidth().fillMaxHeight(heightFraction)) {
         PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
             DisplayTab.entries.forEach {
                 Tab(selected = it == tab, onClick = { tab = it }, text = { Text(stringResource(it.label)) })

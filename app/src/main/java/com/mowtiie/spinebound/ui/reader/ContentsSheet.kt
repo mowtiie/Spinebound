@@ -1,29 +1,16 @@
 package com.mowtiie.spinebound.ui.reader
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -36,7 +23,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -70,6 +56,7 @@ import com.mowtiie.spinebound.domain.model.chaptersMatching
 import com.mowtiie.spinebound.domain.model.highlightsMatching
 import com.mowtiie.spinebound.domain.model.reversedByLevel
 import com.mowtiie.spinebound.ui.components.FilterField
+import com.mowtiie.spinebound.ui.components.SidePanel
 import com.mowtiie.spinebound.ui.components.Tooltip
 import kotlin.math.roundToInt
 
@@ -79,11 +66,13 @@ import kotlin.math.roundToInt
 @Composable
 internal fun ContentsSheet(uiState: ReaderUiState, actions: ReaderActions, useSidePanel: Boolean) {
     if (useSidePanel) {
-        SidePanel(uiState.isContentsOpen, actions.onContentsDismiss) {
-            Tabs(uiState, actions, bottomSpace = 0.dp)
-            if (uiState.isContentsOpen) {
-                RemovalSnackbar(uiState.removedBookmarks, actions, Modifier.align(Alignment.BottomCenter))
-                HighlightNoticeSnackbar(uiState.highlightNotice, actions, Modifier.align(Alignment.BottomCenter))
+        SidePanel(uiState.isContentsOpen, actions.onContentsDismiss, stringResource(R.string.reader_chapters_close)) {
+            Box(Modifier.fillMaxSize()) {
+                Tabs(uiState, actions, bottomSpace = 0.dp)
+                if (uiState.isContentsOpen) {
+                    RemovalSnackbar(uiState.removedBookmarks, actions, Modifier.align(Alignment.BottomCenter))
+                    HighlightNoticeSnackbar(uiState.highlightNotice, actions, Modifier.align(Alignment.BottomCenter))
+                }
             }
         }
     } else if (uiState.isContentsOpen) {
@@ -240,43 +229,6 @@ internal val LIST_TOP = 8.dp
 internal fun listPadding(bottomSpace: Dp) = PaddingValues(top = LIST_TOP, bottom = LIST_TOP + bottomSpace)
 
 // Material 3 for Compose has no side sheet, so this builds one.
-@Composable
-private fun SidePanel(isOpen: Boolean, onDismiss: () -> Unit, content: @Composable BoxScope.() -> Unit) {
-    BackHandler(enabled = isOpen, onBack = onDismiss)
-    Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible = isOpen, enter = fadeIn(), exit = fadeOut()) {
-            val close = stringResource(R.string.reader_chapters_close)
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss
-                    )
-                    .semantics { contentDescription = close }
-            )
-        }
-        AnimatedVisibility(
-            visible = isOpen,
-            modifier = Modifier.align(Alignment.CenterEnd),
-            enter = slideInHorizontally { it },
-            exit = slideOutHorizontally { it }
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .widthIn(max = 400.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = MaterialTheme.shapes.large
-            ) {
-                Box(Modifier.safeDrawingPadding(), content = content)
-            }
-        }
-    }
-}
-
 @Composable
 private fun ChapterList(
     contents: List<TocEntry>,

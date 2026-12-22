@@ -61,10 +61,12 @@ import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.SortDirection
+import com.mowtiie.spinebound.ui.components.ModalSidePanel
 import com.mowtiie.spinebound.ui.components.OptionChip
 import com.mowtiie.spinebound.ui.components.SectionTitle
 import com.mowtiie.spinebound.ui.components.SortDirectionButtons
 import com.mowtiie.spinebound.ui.components.Tooltip
+import com.mowtiie.spinebound.ui.components.isAtLeastExpanded
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
 // Which books the shelf shows and in what order. Opens as tall as its content, up to the full screen height.
@@ -90,15 +92,20 @@ internal fun LibraryFilterSheet(
     onLayoutSelect: (LibraryLayout) -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
+    val content: @Composable () -> Unit = {
         FilterSheetContent(
             available, filters, isFavoritesOnly, sort, sortDirection, layout, groupLevel, groupValues,
             horizontalMargin, onGroupFieldSelect, onGroupValueSelect, onFilterToggle, onFavoritesToggle,
             onFiltersClear, onSortSelect, onSortDirectionSelect, onLayoutSelect
         )
+    }
+    if (isAtLeastExpanded()) {
+        ModalSidePanel(onDismiss, title = stringResource(R.string.library_filter_sort)) { content() }
+    } else {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) { content() }
     }
 }
 

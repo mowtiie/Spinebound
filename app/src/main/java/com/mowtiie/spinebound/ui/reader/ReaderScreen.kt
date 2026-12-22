@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -94,8 +95,12 @@ import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.ui.components.AppBarTitle
+import com.mowtiie.spinebound.ui.components.SidePanel
+import com.mowtiie.spinebound.ui.components.SidePanelHeader
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.isAtLeastExpanded
+import com.mowtiie.spinebound.ui.components.isAtLeastMedium
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlin.math.roundToInt
@@ -128,8 +133,7 @@ fun ReaderScreen(
     pageColor: Color = Color(pageTheme.pageColor),
     textColor: Color = Color(pageTheme.textColor)
 ) {
-    val useSidePanel = currentWindowAdaptiveInfoV2().windowSizeClass
-        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val useSidePanel = isAtLeastMedium()
     val snackbarHostState = remember { SnackbarHostState() }
     LocateResultSnackbar(uiState.locateResult, snackbarHostState, actions.onLocateResultShown)
 
@@ -189,19 +193,23 @@ private fun Reading(
         )
     )
     val sheetState = scaffoldState.bottomSheetState
+    // A wide window has room for them beside the pages; a sheet would cover both.
+    val isSettingsAtSide = isAtLeastExpanded()
+    val currentIsAtSide by rememberUpdatedState(isSettingsAtSide)
     val halfScreen = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() }
     val currentOnDismiss by rememberUpdatedState(actions.onSettingsDismiss)
     val focusManager = LocalFocusManager.current
-    LaunchedEffect(uiState.isSettingsOpen) {
+    LaunchedEffect(uiState.isSettingsOpen, isSettingsAtSide) {
         // The sheet stays composed while hidden: leaving its fields is what applies a typed value.
         if (!uiState.isSettingsOpen) focusManager.clearFocus()
-        if (uiState.isSettingsOpen) sheetState.partialExpand() else sheetState.hide()
+        if (uiState.isSettingsOpen && !isSettingsAtSide) sheetState.partialExpand() else sheetState.hide()
     }
     // Dragging the sheet away closes it.
     LaunchedEffect(sheetState) {
         snapshotFlow { sheetState.currentValue }
             .drop(1)
-            .filter { it == SheetValue.Hidden }
+            // Put away because the window grew is not closed.
+            .filter { it == SheetValue.Hidden && !currentIsAtSide }
             .collect { currentOnDismiss() }
     }
     BackHandler(enabled = uiState.isSettingsOpen, onBack = actions.onSettingsDismiss)
@@ -221,28 +229,30 @@ private fun Reading(
     var isWheelTouched by remember { mutableStateOf(false) }
     val onWheelTouched = remember { { touched: Boolean -> isWheelTouched = touched } }
     val scope = rememberCoroutineScope()
-    val expandSheet = remember { { scope.launch { sheetState.expand() }.let { } } }
+    val expandSheet = remember { { scope.launch { if (!currentIsAtSide) sheetState.expand() }.let { } } }
+    val displaySettings: @Composable (Float) -> Unit = { heightFraction ->
+        CompositionLocalProvider(
+            LocalWheelTouch provides onWheelTouched,
+            LocalExpandSheet provides expandSheet
+        ) {
+            DisplaySettings(
+                settings = uiState.settings,
+                textColor = textColor.toArgb(),
+                pageColor = pageColor.toArgb(),
+                status = StatusReading(
+                    uiState.chapterTitle ?: uiState.bookTitle,
+                    uiState.chapterPage,
+                    uiState.progression
+                ),
+                actions = actions.display,
+                heightFraction = heightFraction
+            )
+        }
+    }
     BottomSheetScaffold(
         scaffoldState = scaffoldState,
         sheetPeekHeight = halfScreen,
-        sheetContent = {
-            CompositionLocalProvider(
-                LocalWheelTouch provides onWheelTouched,
-                LocalExpandSheet provides expandSheet
-            ) {
-                DisplaySettings(
-                    settings = uiState.settings,
-                    textColor = textColor.toArgb(),
-                    pageColor = pageColor.toArgb(),
-                    status = StatusReading(
-                        uiState.chapterTitle ?: uiState.bookTitle,
-                        uiState.chapterPage,
-                        uiState.progression
-                    ),
-                    actions = actions.display
-                )
-            }
-        },
+        sheetContent = { if (!isSettingsAtSide) displaySettings(SHEET_HEIGHT) },
         sheetSwipeEnabled = !isWheelTouched,
         // The app's own surface, not the page's color, so the sheet stands apart from the page in every theme.
         sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -304,6 +314,19 @@ private fun Reading(
                 onTopBarHeight = { topBarHeight = it },
                 onBottomBarHeight = { bottomBarHeight = it }
             )
+            SidePanel(
+                isOpen = uiState.isSettingsOpen && isSettingsAtSide,
+                onDismiss = actions.onSettingsDismiss,
+                closeLabel = stringResource(R.string.close),
+                hasScrim = false,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                elevation = 8.dp
+            ) {
+                Column {
+                    SidePanelHeader(stringResource(R.string.reader_display_settings), actions.onSettingsDismiss)
+                    displaySettings(1f)
+                }
+            }
             ContentsSheet(uiState, actions, useSidePanel)
             uiState.openHighlightId
                 ?.let { id -> uiState.highlights.firstOrNull { it.id == id } }
@@ -504,6 +527,14 @@ private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions, pageT
                     PageButton(uiState, forward = false, actions.onPageButtonClick)
                     ReaderToolbar(uiState, actions, pageTheme)
                     PageButton(uiState, forward = true, actions.onPageButtonClick)
+                }
+            } else if (!uiState.isScreenReaderOn && isAtLeastExpanded()) {
+                // One row leaves the page more of a wide window's height.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        PositionSlider(uiState, actions)
+                    }
+                    ReaderToolbar(uiState, actions, pageTheme)
                 }
             } else {
                 PositionSlider(uiState, actions)

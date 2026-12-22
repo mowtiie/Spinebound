@@ -83,9 +83,11 @@ import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
+import com.mowtiie.spinebound.ui.components.ModalSidePanel
 import com.mowtiie.spinebound.ui.components.SectionTitle
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.isAtLeastExpanded
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.text.DateFormat
 import java.util.Date
@@ -113,6 +115,7 @@ internal fun HighlightSheet(highlight: Highlight, uiState: ReaderUiState, action
         val written = highlight.note.orEmpty()
         mutableStateOf(TextFieldValue(written, TextRange(written.length)))
     }
+    val isAtSide = isAtLeastExpanded()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val noteFocus = remember { FocusRequester() }
@@ -120,18 +123,16 @@ internal fun HighlightSheet(highlight: Highlight, uiState: ReaderUiState, action
         actions.onHighlightNoteChange(highlight.id, note.text)
         actions.onHighlightSheetDismiss()
     }
-    // Slides the sheet away before it is removed.
-    val close: () -> Unit = {
-        scope.launch { sheetState.hide() }.invokeOnCompletion { dismiss() }
-    }
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = sheetState) {
-        // Asked for before the sheet has arrived, the keyboard would not come up.
+    // Asked for before the sheet has arrived, the keyboard would not come up.
+    val focusNoteOnce: @Composable (() -> Boolean) -> Unit = { isShown ->
         LaunchedEffect(focusesNote) {
             if (!focusesNote) return@LaunchedEffect
-            snapshotFlow { sheetState.currentValue }.first { it == SheetValue.Expanded }
+            snapshotFlow(isShown).first { it }
             noteFocus.requestFocus()
             actions.onHighlightNoteFocus()
         }
+    }
+    val content: @Composable (() -> Unit) -> Unit = { close ->
         val context = LocalContext.current
         HighlightSheetContent(
             highlight = highlight,
@@ -148,6 +149,18 @@ internal fun HighlightSheet(highlight: Highlight, uiState: ReaderUiState, action
             onDelete = { actions.onHighlightDelete(highlight.copy(note = note.text.trim().ifEmpty { null })) },
             onDone = close
         )
+    }
+    if (isAtSide) {
+        ModalSidePanel(dismiss, paneName = stringResource(R.string.reader_highlight_sheet_title)) { panel ->
+            focusNoteOnce { panel.isShown }
+            content(panel::close)
+        }
+    } else {
+        ModalBottomSheet(onDismissRequest = dismiss, sheetState = sheetState) {
+            focusNoteOnce { sheetState.currentValue == SheetValue.Expanded }
+            // Slides the sheet away before it is removed.
+            content { scope.launch { sheetState.hide() }.invokeOnCompletion { dismiss() } }
+        }
     }
 }
 

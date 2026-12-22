@@ -22,6 +22,7 @@ import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.ui.MainViewModel
 import com.mowtiie.spinebound.ui.crash.CrashReportRoute
 import com.mowtiie.spinebound.ui.navigation.SpineboundNavHost
+import com.mowtiie.spinebound.ui.reader.VolumeKeyHandler
 import com.mowtiie.spinebound.ui.reader.VolumeKeyHost
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -35,14 +36,15 @@ class MainActivity :
     VolumeKeyHost {
     private val viewModel: MainViewModel by viewModels()
 
-    override var volumeKeyHandler: ((forward: Boolean) -> Unit)? = null
+    override var volumeKeyHandler: VolumeKeyHandler? = null
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val handler = volumeKeyHandler
         val isVolumeKey = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
-        if (handler == null || !isVolumeKey) return super.dispatchKeyEvent(event)
+        val isDown = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+        if (handler == null || !isVolumeKey || !handler.takes(isDown)) return super.dispatchKeyEvent(event)
         // The release is swallowed too, so the volume panel never appears.
-        if (event.action == KeyEvent.ACTION_DOWN) handler(event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        if (event.action == KeyEvent.ACTION_DOWN) handler.onPress(isDown, event.repeatCount > 0)
         return true
     }
 

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.text.format.DateFormat
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,12 +19,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,8 +53,12 @@ internal fun StatusBar(
     chapterPage: ChapterPage?,
     progression: Float,
     color: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Which third was long-pressed: 0, 1 or 2 from the left.
+    onHeld: (Int) -> Unit = {}
 ) {
+    val haptics = LocalHapticFeedback.current
+    val currentOnHeld by rememberUpdatedState(onHeld)
     val page = chapterPage?.takeIf { StatusItem.PAGE in items }
         ?.let { stringResource(R.string.status_page, it.page, it.pageCount) }
     val percent = if (StatusItem.PERCENT in items) {
@@ -62,7 +71,18 @@ internal fun StatusBar(
     val batteryText = battery?.let { stringResource(R.string.status_battery, it) }
 
     Row(
-        modifier = modifier.fillMaxWidth().height(statusBarHeight()).padding(horizontal = 20.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(statusBarHeight())
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onLongPress = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        currentOnHeld((it.x * 3 / size.width).toInt().coerceIn(0, 2))
+                    }
+                )
+            }
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

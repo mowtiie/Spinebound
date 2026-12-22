@@ -28,6 +28,9 @@ data object Notebook
 data object History
 
 @Serializable
+data object ReaderControls
+
+@Serializable
 data object Settings
 
 @Serializable

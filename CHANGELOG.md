@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Reader controls: choose what each of nine tap zones does, or pick a ready-made layout.
+- Give swipe up, swipe down, each volume key and a long press on the status bar an action, such as bookmarking, contents or day and night.
 - A status bar under the page, off by default: chapter, page in the chapter, percent, clock and battery, each optional.
 - Brightness for the reader alone, with an optional swipe up or down the left edge, and a warmth filter.
 - Choose your own text and page colors, with sliders or a hex value, and a warning when they are hard to read.
@@ -18,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The tap zone and volume key switches in Settings are now on the Reader controls screen; what you had set is kept.
 - Display settings are in three tabs: Theme, Text and Layout.
 - The Compact, Normal and Relaxed choices for line spacing and margins are now numbers. What you had picked is kept, including from older backups.
 

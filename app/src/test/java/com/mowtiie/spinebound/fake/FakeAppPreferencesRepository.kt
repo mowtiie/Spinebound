@@ -9,6 +9,7 @@ import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -84,9 +85,19 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
 
     override suspend fun setKeepScreenOn(enabled: Boolean) = emit(current.copy(keepScreenOn = enabled))
 
-    override suspend fun setVolumeKeysTurnPages(enabled: Boolean) = emit(current.copy(volumeKeysTurnPages = enabled))
+    override suspend fun setTapZones(zones: List<ReaderAction>) = emit(current.copy(tapZones = zones))
 
-    override suspend fun setTapZonesEnabled(enabled: Boolean) = emit(current.copy(tapZonesEnabled = enabled))
+    override suspend fun setTapZone(index: Int, action: ReaderAction) =
+        emit(current.copy(tapZones = current.tapZones.toMutableList().also { it[index] = action }))
+
+    override suspend fun setSwipeAction(up: Boolean, action: ReaderAction) =
+        emit(if (up) current.copy(swipeUpAction = action) else current.copy(swipeDownAction = action))
+
+    override suspend fun setVolumeAction(down: Boolean, action: ReaderAction) =
+        emit(if (down) current.copy(volumeDownAction = action) else current.copy(volumeUpAction = action))
+
+    override suspend fun setStatusHoldAction(index: Int, action: ReaderAction) =
+        emit(current.copy(statusHoldActions = current.statusHoldActions.toMutableList().also { it[index] = action }))
 
     override suspend fun setMissingBooksBehavior(behavior: MissingBooksBehavior) =
         emit(current.copy(missingBooksBehavior = behavior))

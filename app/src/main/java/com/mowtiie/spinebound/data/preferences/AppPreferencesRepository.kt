@@ -9,14 +9,22 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.CENTER_TAP_ZONE
 import com.mowtiie.spinebound.domain.model.ContrastLevel
+import com.mowtiie.spinebound.domain.model.DEFAULT_STATUS_HOLD
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ReaderAction
+import com.mowtiie.spinebound.domain.model.STATUS_HOLD_COUNT
 import com.mowtiie.spinebound.domain.model.SortDirection
+import com.mowtiie.spinebound.domain.model.TAP_ZONE_COUNT
+import com.mowtiie.spinebound.domain.model.TapZonePreset
 import com.mowtiie.spinebound.domain.model.ThemeMode
+import com.mowtiie.spinebound.domain.model.statusHoldOf
+import com.mowtiie.spinebound.domain.model.tapZonesOf
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -56,9 +64,16 @@ interface AppPreferencesRepository {
 
     suspend fun setKeepScreenOn(enabled: Boolean)
 
-    suspend fun setVolumeKeysTurnPages(enabled: Boolean)
+    suspend fun setTapZones(zones: List<ReaderAction>)
 
-    suspend fun setTapZonesEnabled(enabled: Boolean)
+    // The middle zone is fixed and is not changed.
+    suspend fun setTapZone(index: Int, action: ReaderAction)
+
+    suspend fun setSwipeAction(up: Boolean, action: ReaderAction)
+
+    suspend fun setVolumeAction(down: Boolean, action: ReaderAction)
+
+    suspend fun setStatusHoldAction(index: Int, action: ReaderAction)
 
     suspend fun setMissingBooksBehavior(behavior: MissingBooksBehavior)
 }
@@ -128,9 +143,27 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     override suspend fun setKeepScreenOn(enabled: Boolean) = set(KEEP_SCREEN_ON, enabled)
 
-    override suspend fun setVolumeKeysTurnPages(enabled: Boolean) = set(VOLUME_KEYS_TURN_PAGES, enabled)
+    override suspend fun setTapZones(zones: List<ReaderAction>) = set(TAP_ZONES, zones.stored())
 
-    override suspend fun setTapZonesEnabled(enabled: Boolean) = set(TAP_ZONES_ENABLED, enabled)
+    override suspend fun setTapZone(index: Int, action: ReaderAction) {
+        if (index == CENTER_TAP_ZONE || index !in 0 until TAP_ZONE_COUNT) return
+        dataStore.edit {
+            it[TAP_ZONES] = it.tapZones().toMutableList().also { zones -> zones[index] = action }.stored()
+        }
+    }
+
+    override suspend fun setSwipeAction(up: Boolean, action: ReaderAction) =
+        set(if (up) SWIPE_UP else SWIPE_DOWN, action.name)
+
+    override suspend fun setVolumeAction(down: Boolean, action: ReaderAction) =
+        set(if (down) VOLUME_DOWN else VOLUME_UP, action.name)
+
+    override suspend fun setStatusHoldAction(index: Int, action: ReaderAction) {
+        if (index !in 0 until STATUS_HOLD_COUNT) return
+        dataStore.edit {
+            it[STATUS_HOLD] = it.statusHold().toMutableList().also { held -> held[index] = action }.stored()
+        }
+    }
 
     override suspend fun setMissingBooksBehavior(behavior: MissingBooksBehavior) =
         set(MISSING_BOOKS_BEHAVIOR, behavior.name)
@@ -161,11 +194,28 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             libraryGroup = groupLevel(),
             continueReadingCarousel = this[CONTINUE_READING_CAROUSEL] ?: defaults.continueReadingCarousel,
             keepScreenOn = this[KEEP_SCREEN_ON] ?: defaults.keepScreenOn,
-            volumeKeysTurnPages = this[VOLUME_KEYS_TURN_PAGES] ?: defaults.volumeKeysTurnPages,
-            tapZonesEnabled = this[TAP_ZONES_ENABLED] ?: defaults.tapZonesEnabled,
+            tapZones = tapZones(),
+            swipeUpAction = enum(SWIPE_UP, defaults.swipeUpAction),
+            swipeDownAction = enum(SWIPE_DOWN, defaults.swipeDownAction),
+            // Before 1.3 there was one switch for both keys.
+            volumeUpAction = enum(VOLUME_UP, legacyVolumeAction(ReaderAction.PREVIOUS_PAGE)),
+            volumeDownAction = enum(VOLUME_DOWN, legacyVolumeAction(ReaderAction.NEXT_PAGE)),
+            statusHoldActions = statusHold(),
             missingBooksBehavior = enum(MISSING_BOOKS_BEHAVIOR, defaults.missingBooksBehavior)
         )
     }
+
+    // Before 1.3 the zones could only be switched off.
+    private fun Preferences.tapZones(): List<ReaderAction> = this[TAP_ZONES]?.let { tapZonesOf(it.split(SEPARATOR)) }
+        ?: if (this[TAP_ZONES_ENABLED] == false) TapZonePreset.OFF.zones else TapZonePreset.THIRDS.zones
+
+    private fun Preferences.statusHold(): List<ReaderAction> =
+        this[STATUS_HOLD]?.let { statusHoldOf(it.split(SEPARATOR)) } ?: DEFAULT_STATUS_HOLD
+
+    private fun Preferences.legacyVolumeAction(whenOn: ReaderAction): ReaderAction =
+        if (this[VOLUME_KEYS_TURN_PAGES] == true) whenOn else ReaderAction.NOTHING
+
+    private fun List<ReaderAction>.stored() = joinToString(SEPARATOR) { it.name }
 
     // A value alone, without a field, is nothing.
     private fun Preferences.groupLevel(): GroupLevel? {
@@ -191,6 +241,20 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_VOLUME_KEYS_TURN_PAGES = "volume_keys_turn_pages"
         const val KEY_TAP_ZONES_ENABLED = "tap_zones_enabled"
         const val KEY_MISSING_BOOKS_BEHAVIOR = "missing_books_behavior"
+        const val KEY_TAP_ZONES = "tap_zones"
+        const val KEY_SWIPE_UP = "swipe_up"
+        const val KEY_SWIPE_DOWN = "swipe_down"
+        const val KEY_VOLUME_UP = "volume_up"
+        const val KEY_VOLUME_DOWN = "volume_down"
+        const val KEY_STATUS_HOLD = "status_hold"
+        private const val SEPARATOR = ","
+
+        private val TAP_ZONES = stringPreferencesKey(KEY_TAP_ZONES)
+        private val SWIPE_UP = stringPreferencesKey(KEY_SWIPE_UP)
+        private val SWIPE_DOWN = stringPreferencesKey(KEY_SWIPE_DOWN)
+        private val VOLUME_UP = stringPreferencesKey(KEY_VOLUME_UP)
+        private val VOLUME_DOWN = stringPreferencesKey(KEY_VOLUME_DOWN)
+        private val STATUS_HOLD = stringPreferencesKey(KEY_STATUS_HOLD)
 
         private val THEME_MODE = stringPreferencesKey(KEY_THEME_MODE)
         private val DYNAMIC_COLOR = booleanPreferencesKey(KEY_DYNAMIC_COLOR)

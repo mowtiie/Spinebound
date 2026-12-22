@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import androidx.window.core.layout.WindowSizeClass
+import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.ui.components.rememberTouchExploration
 import kotlinx.coroutines.delay
 import org.readium.r2.shared.publication.Locator
@@ -53,6 +54,7 @@ private const val SETTLE_MILLIS = 300L
 fun ReaderRoute(
     onBackClick: () -> Unit,
     onInfoClick: () -> Unit,
+    onReaderControlsClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ReaderViewModel = hiltViewModel()
 ) {
@@ -66,13 +68,17 @@ fun ReaderRoute(
     val appearance =
         readerAppearance(uiState.settings, isAppDark, isWideLandscape, uiState.isFixedLayout, isScreenReaderOn)
     var host by remember { mutableStateOf<ReaderHostFragment?>(null) }
+    val isPageDark by rememberUpdatedState(appearance.theme == PageTheme.NIGHT)
     val context = LocalContext.current
     val callbacks = remember(viewModel, context) {
         object : ReaderHostFragment.Callbacks {
             override fun onPositionChanged(locator: Locator, byUser: Boolean) =
                 viewModel.onPositionChanged(locator, byUser)
 
-            override fun onPageTapped(x: Float, isRightToLeft: Boolean) = viewModel.onPageTapped(x, isRightToLeft)
+            override fun onPageTapped(x: Float, y: Float, isRightToLeft: Boolean) =
+                viewModel.onPageTapped(x, y, isRightToLeft, isPageDark)
+
+            override fun onPageSwiped(up: Boolean) = viewModel.onPageSwiped(up, isPageDark)
 
             override fun onEndChanged(atEnd: Boolean) = viewModel.onEndChanged(atEnd)
 
@@ -133,11 +139,20 @@ fun ReaderRoute(
             .takeIf { uiState.status == ReaderStatus.READING }
     )
     val onRotateClick = rotateAction()
-    // In scroll mode a "page turn" would skip a whole chapter, so the keys keep changing the volume.
+    val hasSwipeAction = uiState.swipeUpAction != ReaderAction.NOTHING ||
+        uiState.swipeDownAction != ReaderAction.NOTHING
+    // Not on fixed-layout pages, where a finger moving down a zoomed page is looking around.
+    val isPageSwipeEnabled = hasSwipeAction && !appearance.isScrolling && !uiState.isFixedLayout &&
+        !uiState.isSettingsOpen && !isScreenReaderOn
+    LaunchedEffect(host, isPageSwipeEnabled) { host?.isPageSwipeEnabled = isPageSwipeEnabled }
+    // In scroll mode a "page turn" would skip a whole chapter, so those keys keep changing the volume.
     VolumeKeys(
-        isEnabled = uiState.status == ReaderStatus.READING && uiState.volumeKeysTurnPages && !appearance.isScrolling &&
-            !uiState.search.isOpen,
-        onVolumeKey = viewModel::onVolumeKey
+        isEnabled = uiState.status == ReaderStatus.READING && !uiState.search.isOpen,
+        takes = { isVolumeDown ->
+            val action = if (isVolumeDown) uiState.volumeDownAction else uiState.volumeUpAction
+            action != ReaderAction.NOTHING && !(appearance.isScrolling && action.isPageTurn)
+        },
+        onPress = { isVolumeDown, isRepeat -> viewModel.onVolumeKey(isVolumeDown, isRepeat, isPageDark) }
     )
 
     ReaderScreen(
@@ -145,6 +160,7 @@ fun ReaderRoute(
         actions = ReaderActions(
             onBackClick = onBackClick,
             onInfoClick = onInfoClick,
+            onStatusBarHeld = { viewModel.onStatusBarHeld(it, isPageDark) },
             onRotateClick = onRotateClick,
             onPageButtonClick = viewModel::onPageButtonClick,
             onContentsClick = viewModel::onContentsClick,
@@ -188,6 +204,7 @@ fun ReaderRoute(
             onRemovalNoticeDismiss = viewModel::onRemovalNoticeDismissed,
             display = DisplayActions(
                 onThemeSelected = viewModel::onThemeSelected,
+                onReaderControlsClick = onReaderControlsClick,
                 onBrightnessChanged = viewModel::onBrightnessChanged,
                 onBrightnessSwipeChanged = viewModel::onBrightnessSwipeChanged,
                 onWarmthChanged = viewModel::onWarmthChanged,
@@ -294,11 +311,18 @@ private fun rotateAction(): (() -> Unit)? {
 }
 
 @Composable
-private fun VolumeKeys(isEnabled: Boolean, onVolumeKey: (Boolean) -> Unit) {
+private fun VolumeKeys(isEnabled: Boolean, takes: (Boolean) -> Boolean, onPress: (Boolean, Boolean) -> Unit) {
     val host = LocalActivity.current as? VolumeKeyHost ?: return
-    val currentOnVolumeKey by rememberUpdatedState(onVolumeKey)
+    val currentTakes by rememberUpdatedState(takes)
+    val currentOnPress by rememberUpdatedState(onPress)
     DisposableEffect(host, isEnabled) {
-        if (isEnabled) host.volumeKeyHandler = { currentOnVolumeKey(it) }
+        if (isEnabled) {
+            host.volumeKeyHandler = object : VolumeKeyHandler {
+                override fun takes(isVolumeDown: Boolean) = currentTakes(isVolumeDown)
+
+                override fun onPress(isVolumeDown: Boolean, isRepeat: Boolean) = currentOnPress(isVolumeDown, isRepeat)
+            }
+        }
         onDispose { host.volumeKeyHandler = null }
     }
 }

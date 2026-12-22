@@ -1,18 +1,25 @@
 package com.mowtiie.spinebound.ui.reader
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +53,31 @@ internal fun LayoutTab(settings: ReaderSettings, actions: DisplayActions) {
         SectionTitle(R.string.display_status_bar)
         SwitchRow(R.string.display_status_bar_show, settings.statusBar, actions.onStatusBarChanged)
         if (settings.statusBar) StatusItemChips(settings.statusItems, actions.onStatusItemToggled)
+
+        SectionDivider()
+        ReaderControlsLink(actions.onReaderControlsClick)
+    }
+}
+
+@Composable
+private fun ReaderControlsLink(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.reader_controls))
+            Text(
+                stringResource(R.string.reader_controls_summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
     }
 }
 

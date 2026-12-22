@@ -35,6 +35,12 @@ data class AppSettingsBackup(
     val keepScreenOn: Boolean? = null,
     val volumeKeysTurnPages: Boolean? = null,
     val tapZonesEnabled: Boolean? = null,
+    val tapZones: List<String>? = null,
+    val swipeUp: String? = null,
+    val swipeDown: String? = null,
+    val volumeUp: String? = null,
+    val volumeDown: String? = null,
+    val statusHold: List<String>? = null,
     val missingBooksBehavior: String? = null
 )
 

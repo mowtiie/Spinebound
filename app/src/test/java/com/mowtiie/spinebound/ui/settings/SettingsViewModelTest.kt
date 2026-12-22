@@ -69,8 +69,6 @@ class SettingsViewModelTest {
         viewModel.onThemeModeSelected(ThemeMode.DARK)
         viewModel.onDynamicColorChanged(false)
         viewModel.onContrastSelected(ContrastLevel.HIGH)
-        viewModel.onTapZonesChanged(false)
-        viewModel.onVolumeKeysChanged(true)
         viewModel.onKeepScreenOnChanged(false)
         viewModel.onContinueReadingCarouselChanged(true)
         viewModel.onMissingBooksSelected(MissingBooksBehavior.REMOVE)
@@ -84,8 +82,6 @@ class SettingsViewModelTest {
                 themeMode = ThemeMode.DARK,
                 dynamicColor = false,
                 contrastLevel = ContrastLevel.HIGH,
-                tapZonesEnabled = false,
-                volumeKeysTurnPages = true,
                 keepScreenOn = false,
                 continueReadingCarousel = true,
                 missingBooksBehavior = MissingBooksBehavior.REMOVE

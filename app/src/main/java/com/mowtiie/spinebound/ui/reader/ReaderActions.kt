@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.domain.model.TocEntry
 data class ReaderActions(
     val onBackClick: () -> Unit = {},
     val onInfoClick: () -> Unit = {},
+    val onStatusBarHeld: (Int) -> Unit = {},
     // Null where the system ignores such a request, which hides the button.
     val onRotateClick: (() -> Unit)? = null,
     val onPageButtonClick: (Boolean) -> Unit = {},

@@ -17,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.mowtiie.spinebound.ui.components.LocalAnimatedVisibilityScope
 import com.mowtiie.spinebound.ui.components.LocalSharedTransitionScope
+import com.mowtiie.spinebound.ui.controls.ReaderControlsRoute
 import com.mowtiie.spinebound.ui.details.BookDetailsRoute
 import com.mowtiie.spinebound.ui.edit.EditBookRoute
 import com.mowtiie.spinebound.ui.folders.WatchedFoldersRoute
@@ -103,7 +104,8 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                         val bookId = entry.toRoute<Reader>().bookId
                         ReaderRoute(
                             onBackClick = dropUnlessResumed { navController.popBackStack() },
-                            onInfoClick = { navController.navigateFrom(entry, BookDetails(bookId, fromReader = true)) }
+                            onInfoClick = { navController.navigateFrom(entry, BookDetails(bookId, fromReader = true)) },
+                            onReaderControlsClick = { navController.navigateFrom(entry, ReaderControls) }
                         )
                     }
                     composable<Notebook> { entry ->
@@ -129,8 +131,12 @@ fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostContr
                         SettingsRoute(
                             onMenuClick = onMenuClick,
                             onWatchedFoldersClick = { navController.navigateFrom(entry, WatchedFolders) },
-                            onLicenseClick = { navController.navigateFrom(entry, License) }
+                            onLicenseClick = { navController.navigateFrom(entry, License) },
+                            onReaderControlsClick = { navController.navigateFrom(entry, ReaderControls) }
                         )
+                    }
+                    composable<ReaderControls> {
+                        ReaderControlsRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })
                     }
                     composable<License> {
                         LicenseRoute(onBackClick = dropUnlessResumed { navController.popBackStack() })

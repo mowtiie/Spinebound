@@ -16,12 +16,15 @@ import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReaderValue
+import com.mowtiie.spinebound.domain.model.STATUS_HOLD_COUNT
 import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.StatusItem
+import com.mowtiie.spinebound.domain.model.TapZonePreset
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import kotlinx.coroutines.Dispatchers
@@ -593,5 +596,29 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(setOf(StatusItem.CLOCK), settings.statusItems)
         assertEquals(0.4f, settings.warmth)
         assertEquals(0.7f, settings.brightness)
+    }
+
+    @Test
+    fun `reader controls come back`() = runTest {
+        val zones = TapZonePreset.ONE_HAND.zones
+        appPreferences.emit(
+            AppSettings(
+                tapZones = zones,
+                swipeUpAction = ReaderAction.BOOKMARK,
+                volumeDownAction = ReaderAction.NEXT_PAGE,
+                statusHoldActions = List(STATUS_HOLD_COUNT) { ReaderAction.SEARCH }
+            )
+        )
+        repository.export("file:backup")
+        appPreferences.emit(AppSettings())
+
+        repository.import("file:backup")
+
+        val settings = appPreferences.settings.first()
+        assertEquals(zones, settings.tapZones)
+        assertEquals(ReaderAction.BOOKMARK, settings.swipeUpAction)
+        assertEquals(ReaderAction.NEXT_PAGE, settings.volumeDownAction)
+        assertEquals(ReaderAction.NOTHING, settings.volumeUpAction)
+        assertEquals(List(STATUS_HOLD_COUNT) { ReaderAction.SEARCH }, settings.statusHoldActions)
     }
 }

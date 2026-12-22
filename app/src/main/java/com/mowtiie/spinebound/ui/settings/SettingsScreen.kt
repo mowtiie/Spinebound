@@ -262,15 +262,10 @@ private fun readingRows(uiState: SettingsUiState, actions: SettingsActions, open
         stringResource(uiState.reader.readingMode.label()),
         onClick = { open(Choice.LAYOUT) }
     ),
-    SettingRow.Toggle(
-        stringResource(R.string.settings_tap_zones),
-        uiState.app.tapZonesEnabled,
-        actions.onTapZonesChanged
-    ),
-    SettingRow.Toggle(
-        stringResource(R.string.settings_volume_keys),
-        uiState.app.volumeKeysTurnPages,
-        actions.onVolumeKeysChanged
+    SettingRow.Entry(
+        stringResource(R.string.reader_controls),
+        stringResource(R.string.reader_controls_summary),
+        onClick = actions.onReaderControlsClick
     ),
     SettingRow.Toggle(
         stringResource(R.string.settings_keep_screen_on),

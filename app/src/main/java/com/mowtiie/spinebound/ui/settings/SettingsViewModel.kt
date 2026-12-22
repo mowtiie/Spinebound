@@ -81,10 +81,6 @@ class SettingsViewModel @Inject constructor(
 
     fun onReadingModeSelected(mode: ReadingMode) = reader { setReadingMode(mode) }
 
-    fun onTapZonesChanged(enabled: Boolean) = app { setTapZonesEnabled(enabled) }
-
-    fun onVolumeKeysChanged(enabled: Boolean) = app { setVolumeKeysTurnPages(enabled) }
-
     fun onKeepScreenOnChanged(enabled: Boolean) = app { setKeepScreenOn(enabled) }
 
     fun onContinueReadingCarouselChanged(enabled: Boolean) = app { setContinueReadingCarousel(enabled) }

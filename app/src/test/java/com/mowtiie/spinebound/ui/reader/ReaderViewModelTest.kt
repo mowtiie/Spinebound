@@ -9,6 +9,7 @@ import com.mowtiie.spinebound.domain.model.BuiltInLook
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.MIN_BRIGHTNESS
+import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -17,6 +18,7 @@ import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.StatusItem
+import com.mowtiie.spinebound.domain.model.TapZonePreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
 import com.mowtiie.spinebound.domain.model.isShowing
@@ -380,7 +382,7 @@ class ReaderViewModelTest {
         val viewModel = viewModel()
         runCurrent()
 
-        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+        viewModel.onPageTapped(0.9f, 0.5f, isRightToLeft = false)
 
         assertTrue(state(viewModel).command is ReaderCommand.NextPage)
     }
@@ -398,14 +400,14 @@ class ReaderViewModelTest {
     @Test
     fun `opening the settings hides the controls, and a tap on the page closes them`() = runTest(dispatcher) {
         val viewModel = openViewModel()
-        viewModel.onPageTapped(0.5f, isRightToLeft = false)
+        viewModel.onPageTapped(0.5f, 0.5f, isRightToLeft = false)
 
         viewModel.onSettingsClick()
         var state = state(viewModel)
         assertTrue(state.isSettingsOpen)
         assertFalse(state.areControlsVisible)
 
-        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+        viewModel.onPageTapped(0.9f, 0.5f, isRightToLeft = false)
         state = state(viewModel)
         assertFalse(state.isSettingsOpen)
         assertNull(state.command)
@@ -417,7 +419,7 @@ class ReaderViewModelTest {
         val viewModel = openViewModel()
         runCurrent()
 
-        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+        viewModel.onPageTapped(0.9f, 0.5f, isRightToLeft = false)
 
         assertNull(state(viewModel).command)
         assertTrue(state(viewModel).areControlsVisible)
@@ -427,27 +429,57 @@ class ReaderViewModelTest {
     fun `side taps turn pages and the middle toggles controls`() = runTest(dispatcher) {
         val viewModel = openViewModel()
 
-        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+        viewModel.onPageTapped(0.9f, 0.5f, isRightToLeft = false)
         val command = state(viewModel).command
         assertTrue(command is ReaderCommand.NextPage)
         viewModel.onCommandHandled(checkNotNull(command).id)
         assertNull(state(viewModel).command)
 
-        viewModel.onPageTapped(0.5f, isRightToLeft = false)
+        viewModel.onPageTapped(0.5f, 0.5f, isRightToLeft = false)
         assertTrue(state(viewModel).areControlsVisible)
     }
 
     @Test
     fun `tap zones can be turned off, and volume keys still turn`() = runTest(dispatcher) {
-        val viewModel = openViewModel(AppSettings(tapZonesEnabled = false, volumeKeysTurnPages = true))
+        val viewModel = openViewModel(
+            AppSettings(tapZones = TapZonePreset.OFF.zones, volumeUpAction = ReaderAction.PREVIOUS_PAGE)
+        )
 
-        viewModel.onPageTapped(0.9f, isRightToLeft = false)
+        viewModel.onPageTapped(0.9f, 0.5f, isRightToLeft = false)
         assertNull(state(viewModel).command)
         assertTrue(state(viewModel).areControlsVisible)
 
-        viewModel.onVolumeKey(forward = false)
+        viewModel.onVolumeKey(isVolumeDown = false)
         assertTrue(state(viewModel).command is ReaderCommand.PreviousPage)
-        assertTrue(state(viewModel).volumeKeysTurnPages)
+        assertEquals(ReaderAction.PREVIOUS_PAGE, state(viewModel).volumeUpAction)
+    }
+
+    @Test
+    fun `a swipe and a status bar long press run their actions`() = runTest(dispatcher) {
+        val viewModel = openViewModel(AppSettings(swipeUpAction = ReaderAction.CONTENTS))
+
+        viewModel.onPageSwiped(up = false)
+        assertFalse(state(viewModel).isContentsOpen)
+        viewModel.onPageSwiped(up = true)
+        assertTrue(state(viewModel).isContentsOpen)
+
+        // The middle of the status bar opens the display settings unless changed.
+        viewModel.onStatusBarHeld(1)
+        assertTrue(state(viewModel).isSettingsOpen)
+    }
+
+    @Test
+    fun `holding a volume key repeats only page turns`() = runTest(dispatcher) {
+        val viewModel = openViewModel(
+            AppSettings(volumeUpAction = ReaderAction.CONTROLS, volumeDownAction = ReaderAction.NEXT_PAGE)
+        )
+
+        viewModel.onVolumeKey(isVolumeDown = false)
+        viewModel.onVolumeKey(isVolumeDown = false, isRepeat = true)
+        assertTrue(state(viewModel).areControlsVisible)
+
+        viewModel.onVolumeKey(isVolumeDown = true, isRepeat = true)
+        assertTrue(state(viewModel).command is ReaderCommand.NextPage)
     }
 
     @Test
@@ -1014,8 +1046,8 @@ class ReaderViewModelTest {
         runCurrent()
         viewModel.onScreenReaderChanged(true)
 
-        viewModel.onPageTapped(0.9f, isRightToLeft = false)
-        viewModel.onPageTapped(0.5f, isRightToLeft = false)
+        viewModel.onPageTapped(0.9f, 0.5f, isRightToLeft = false)
+        viewModel.onPageTapped(0.5f, 0.5f, isRightToLeft = false)
         runCurrent()
 
         assertNull(state(viewModel).command)

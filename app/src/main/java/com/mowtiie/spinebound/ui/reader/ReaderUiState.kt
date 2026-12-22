@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.ui.reader
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.Highlight
+import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SavedLook
@@ -91,7 +92,10 @@ data class ReaderUiState(
     val jumpCount: Int = 0,
     val command: ReaderCommand? = null,
     val keepScreenOn: Boolean = false,
-    val volumeKeysTurnPages: Boolean = false,
+    val volumeUpAction: ReaderAction = ReaderAction.NOTHING,
+    val volumeDownAction: ReaderAction = ReaderAction.NOTHING,
+    val swipeUpAction: ReaderAction = ReaderAction.NOTHING,
+    val swipeDownAction: ReaderAction = ReaderAction.NOTHING,
     val settings: ReaderSettings = ReaderSettings(),
     val isSettingsOpen: Boolean = false,
     // Tells the reader that publisher styles were switched off for them.

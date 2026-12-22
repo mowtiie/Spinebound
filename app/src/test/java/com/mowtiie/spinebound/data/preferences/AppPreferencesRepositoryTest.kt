@@ -1,17 +1,21 @@
 package com.mowtiie.spinebound.data.preferences
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.cash.turbine.test
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
+import com.mowtiie.spinebound.domain.model.CENTER_TAP_ZONE
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.SortDirection
+import com.mowtiie.spinebound.domain.model.TapZonePreset
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -37,8 +41,8 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
         repository.setLibraryLayout(LibraryLayout.LIST)
         repository.setContinueReadingCarousel(true)
         repository.setKeepScreenOn(false)
-        repository.setVolumeKeysTurnPages(true)
-        repository.setTapZonesEnabled(false)
+        repository.setVolumeAction(down = true, ReaderAction.NEXT_PAGE)
+        repository.setTapZones(TapZonePreset.OFF.zones)
         repository.setMissingBooksBehavior(MissingBooksBehavior.REMOVE)
 
         assertEquals(
@@ -50,8 +54,8 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
                 libraryLayout = LibraryLayout.LIST,
                 continueReadingCarousel = true,
                 keepScreenOn = false,
-                volumeKeysTurnPages = true,
-                tapZonesEnabled = false,
+                volumeDownAction = ReaderAction.NEXT_PAGE,
+                tapZones = TapZonePreset.OFF.zones,
                 missingBooksBehavior = MissingBooksBehavior.REMOVE
             ),
             repository.settings.first()
@@ -67,6 +71,33 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
             repository.setThemeMode(ThemeMode.LIGHT)
             assertEquals(ThemeMode.LIGHT, awaitItem().themeMode)
         }
+    }
+
+    @Test
+    fun `the switches from before 1_3 become zones and key actions`() = runTest {
+        val dataStore = createDataStore()
+        dataStore.edit {
+            it[booleanPreferencesKey(DefaultAppPreferencesRepository.KEY_TAP_ZONES_ENABLED)] = false
+            it[booleanPreferencesKey(DefaultAppPreferencesRepository.KEY_VOLUME_KEYS_TURN_PAGES)] = true
+        }
+
+        val settings = DefaultAppPreferencesRepository(dataStore).settings.first()
+
+        assertEquals(TapZonePreset.OFF.zones, settings.tapZones)
+        assertEquals(ReaderAction.PREVIOUS_PAGE, settings.volumeUpAction)
+        assertEquals(ReaderAction.NEXT_PAGE, settings.volumeDownAction)
+    }
+
+    @Test
+    fun `one zone changes at a time, and the middle never does`() = runTest {
+        val repository = DefaultAppPreferencesRepository(createDataStore())
+
+        repository.setTapZone(0, ReaderAction.BOOKMARK)
+        repository.setTapZone(CENTER_TAP_ZONE, ReaderAction.NOTHING)
+
+        val zones = repository.settings.first().tapZones
+        assertEquals(ReaderAction.BOOKMARK, zones[0])
+        assertEquals(ReaderAction.CONTROLS, zones[CENTER_TAP_ZONE])
     }
 
     @Test

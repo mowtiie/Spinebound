@@ -1,14 +1,23 @@
 package com.mowtiie.spinebound.ui.reader
 
-enum class TapAction { PREVIOUS_PAGE, NEXT_PAGE, TOGGLE_CONTROLS }
+import com.mowtiie.spinebound.domain.model.ReaderAction
 
-private const val LEFT_THIRD = 1f / 3f
-private const val RIGHT_THIRD = 2f / 3f
+private const val FIRST_THIRD = 1f / 3f
+private const val LAST_THIRD = 2f / 3f
 
-// x is the tap's horizontal position as a fraction of the page width.
-fun tapAction(x: Float, isRightToLeft: Boolean, zonesEnabled: Boolean): TapAction = when {
-    !zonesEnabled -> TapAction.TOGGLE_CONTROLS
-    x < LEFT_THIRD -> if (isRightToLeft) TapAction.NEXT_PAGE else TapAction.PREVIOUS_PAGE
-    x > RIGHT_THIRD -> if (isRightToLeft) TapAction.PREVIOUS_PAGE else TapAction.NEXT_PAGE
-    else -> TapAction.TOGGLE_CONTROLS
+// x and y are the tap's position as fractions of the page. Right-to-left books turn the other way.
+fun tapAction(x: Float, y: Float, isRightToLeft: Boolean, zones: List<ReaderAction>): ReaderAction {
+    val action = zones[third(y) * 3 + third(x)]
+    return when {
+        !isRightToLeft -> action
+        action == ReaderAction.NEXT_PAGE -> ReaderAction.PREVIOUS_PAGE
+        action == ReaderAction.PREVIOUS_PAGE -> ReaderAction.NEXT_PAGE
+        else -> action
+    }
+}
+
+private fun third(fraction: Float): Int = when {
+    fraction < FIRST_THIRD -> 0
+    fraction > LAST_THIRD -> 2
+    else -> 1
 }

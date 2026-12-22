@@ -74,7 +74,9 @@ class ReaderHostFragment : Fragment() {
         // byUser is false for what the navigator reports on its own while laying out.
         fun onPositionChanged(locator: Locator, byUser: Boolean)
 
-        fun onPageTapped(x: Float, isRightToLeft: Boolean)
+        fun onPageTapped(x: Float, y: Float, isRightToLeft: Boolean)
+
+        fun onPageSwiped(up: Boolean)
 
         // atEnd is true while the last page of the book is showing.
         fun onEndChanged(atEnd: Boolean)
@@ -106,6 +108,8 @@ class ReaderHostFragment : Fragment() {
             value?.onPageDrawnChanged(isPageDrawn)
         }
     var isBrightnessSwipeEnabled = false
+    var isPageSwipeEnabled = false
+    private var isSelecting = false
     private var isPageDrawn = false
     private var drawnJob: Job? = null
     private var navigatorTrace: Int? = null
@@ -162,7 +166,9 @@ class ReaderHostFragment : Fragment() {
             },
             isEdgeSwipeEnabled = { isBrightnessSwipeEnabled },
             onEdgeSwipe = { callbacks?.onBrightnessDragged(it) },
-            onEdgeSwipeEnded = { callbacks?.onBrightnessDragEnded() }
+            onEdgeSwipeEnded = { callbacks?.onBrightnessDragEnded() },
+            isPageSwipeEnabled = { isPageSwipeEnabled && !isSelecting },
+            onPageSwipe = { callbacks?.onPageSwiped(it) }
         ).apply {
             addView(FragmentContainerView(inflater.context).apply { id = R.id.reader_navigator_container })
         }
@@ -357,9 +363,10 @@ class ReaderHostFragment : Fragment() {
             current.addInputListener(object : InputListener {
                 override fun onTap(event: TapEvent): Boolean {
                     val width = current.publicationView.width
-                    if (width <= 0) return false
+                    val height = current.publicationView.height
+                    if (width <= 0 || height <= 0) return false
                     val isRightToLeft = current.overflow.value.readingProgression == ReadingProgression.RTL
-                    callbacks?.onPageTapped(event.point.x / width, isRightToLeft)
+                    callbacks?.onPageTapped(event.point.x / width, event.point.y / height, isRightToLeft)
                     return true
                 }
             })
@@ -590,6 +597,7 @@ class ReaderHostFragment : Fragment() {
     // What the menu over selected text offers: marking the words, marking them with a note, and copying them.
     private inner class SelectionMenu : ActionMode.Callback {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+            isSelecting = true
             menu.add(Menu.NONE, ITEM_HIGHLIGHT, 0, R.string.reader_highlight)
             menu.add(Menu.NONE, ITEM_NOTE, 1, R.string.reader_highlight_note)
             menu.add(Menu.NONE, ITEM_COPY, 2, R.string.reader_highlight_copy)
@@ -617,7 +625,9 @@ class ReaderHostFragment : Fragment() {
             return true
         }
 
-        override fun onDestroyActionMode(mode: ActionMode) = Unit
+        override fun onDestroyActionMode(mode: ActionMode) {
+            isSelecting = false
+        }
     }
 
     private fun copyToClipboard(text: String) {
@@ -666,7 +676,9 @@ private class DragWatchingLayout(
     private val onDrag: () -> Unit,
     private val isEdgeSwipeEnabled: () -> Boolean,
     private val onEdgeSwipe: (Float) -> Unit,
-    private val onEdgeSwipeEnded: () -> Unit
+    private val onEdgeSwipeEnded: () -> Unit,
+    private val isPageSwipeEnabled: () -> Boolean,
+    private val onPageSwipe: (up: Boolean) -> Unit
 ) : FrameLayout(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val edge = EDGE_DP * resources.displayMetrics.density
@@ -675,6 +687,8 @@ private class DragWatchingLayout(
     private var lastY = 0f
     private var mayBeEdgeSwipe = false
     private var isEdgeSwipe = false
+    private var mayBePageSwipe = false
+    private val swipeDistance = SWIPE_DP * resources.displayMetrics.density
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -682,7 +696,11 @@ private class DragWatchingLayout(
                 downX = event.x
                 downY = event.y
                 mayBeEdgeSwipe = isEdgeSwipeEnabled() && event.x < edge
+                // Not from the very top or bottom, where the system's own swipes start.
+                mayBePageSwipe = isPageSwipeEnabled() && event.y > edge && event.y < height - edge
             }
+
+            MotionEvent.ACTION_POINTER_DOWN -> mayBePageSwipe = false
 
             MotionEvent.ACTION_MOVE -> {
                 if (isEdgeSwipe) {
@@ -704,13 +722,24 @@ private class DragWatchingLayout(
                 }
             }
 
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (isEdgeSwipe) {
-                isEdgeSwipe = false
-                onEdgeSwipeEnded()
-                return true
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (isEdgeSwipe) {
+                    isEdgeSwipe = false
+                    onEdgeSwipeEnded()
+                    return true
+                }
+                if (event.actionMasked == MotionEvent.ACTION_UP) detectPageSwipe(event)
             }
         }
         return if (isEdgeSwipe) true else super.dispatchTouchEvent(event)
+    }
+
+    // A quick, mostly vertical stroke. A slower one may be a long press that went on to drag a selection.
+    private fun detectPageSwipe(event: MotionEvent) {
+        if (!mayBePageSwipe || !isPageSwipeEnabled()) return
+        if (event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout()) return
+        val along = event.y - downY
+        if (abs(along) > swipeDistance && abs(along) > 2 * abs(event.x - downX)) onPageSwipe(along < 0)
     }
 
     // The navigator saw the finger go down, and must not take it for a tap or a long press.
@@ -723,5 +752,6 @@ private class DragWatchingLayout(
 
     private companion object {
         const val EDGE_DP = 32
+        const val SWIPE_DP = 64
     }
 }

@@ -27,6 +27,7 @@ fun SettingsRoute(
     onMenuClick: (() -> Unit)?,
     onWatchedFoldersClick: () -> Unit,
     onLicenseClick: () -> Unit,
+    onReaderControlsClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -60,8 +61,7 @@ fun SettingsRoute(
             onReaderThemeSelected = viewModel::onReaderThemeSelected,
             onFontSelected = viewModel::onFontSelected,
             onReadingModeSelected = viewModel::onReadingModeSelected,
-            onTapZonesChanged = viewModel::onTapZonesChanged,
-            onVolumeKeysChanged = viewModel::onVolumeKeysChanged,
+            onReaderControlsClick = onReaderControlsClick,
             onKeepScreenOnChanged = viewModel::onKeepScreenOnChanged,
             onContinueReadingCarouselChanged = viewModel::onContinueReadingCarouselChanged,
             onWatchedFoldersClick = onWatchedFoldersClick,

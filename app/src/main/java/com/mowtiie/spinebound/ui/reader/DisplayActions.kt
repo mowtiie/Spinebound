@@ -12,6 +12,7 @@ import com.mowtiie.spinebound.domain.model.TextAlignment
 // The display settings sheet's events.
 data class DisplayActions(
     val onThemeSelected: (ReaderTheme) -> Unit = {},
+    val onReaderControlsClick: () -> Unit = {},
     val onColorsChanged: (textColor: Int, pageColor: Int) -> Unit = { _, _ -> },
     val onLookApplied: (LookStyle) -> Unit = {},
     val onLookSaved: (name: String, textColor: Int, pageColor: Int) -> Unit = { _, _, _ -> },

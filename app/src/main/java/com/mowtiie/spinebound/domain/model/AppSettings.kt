@@ -18,7 +18,12 @@ data class AppSettings(
     // The books being read, as a row above the library. Off until the reader asks for it.
     val continueReadingCarousel: Boolean = false,
     val keepScreenOn: Boolean = true,
-    val volumeKeysTurnPages: Boolean = false,
-    val tapZonesEnabled: Boolean = true,
+    val tapZones: List<ReaderAction> = TapZonePreset.THIRDS.zones,
+    val swipeUpAction: ReaderAction = ReaderAction.NOTHING,
+    val swipeDownAction: ReaderAction = ReaderAction.NOTHING,
+    // NOTHING leaves a volume key changing the volume.
+    val volumeUpAction: ReaderAction = ReaderAction.NOTHING,
+    val volumeDownAction: ReaderAction = ReaderAction.NOTHING,
+    val statusHoldActions: List<ReaderAction> = DEFAULT_STATUS_HOLD,
     val missingBooksBehavior: MissingBooksBehavior = MissingBooksBehavior.KEEP
 )

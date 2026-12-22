@@ -198,20 +198,20 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 - Results are headed by the first contents entry of their file, so a file holding several chapters shows them all under the first.
 - Opening a result goes to the matched text, marks it for a few seconds and offers "Jump back". Fixed-layout books have no search.
 - "Jump back" is offered after a jump for about 10 seconds, longer if Android's accessibility timeout says so.
-- In scroll mode any tap shows or hides the controls, sideways swipes change chapter, and volume keys are left to the system. Fixed-layout books are never scrolled.
+- In scroll mode a tap that would turn the page shows or hides the controls, sideways swipes change chapter, swipe up and down scroll, and volume keys that would turn pages are left to the system. Fixed-layout books are never scrolled.
 - A reflowable book with a single HTML file over 1 MB (uncompressed) opens in scroll mode even when Paginated is chosen, because laying out one huge file in pages takes minutes. A snackbar says so once. The reading mode buttons show the mode in use, and choosing Paginated there applies until the reader is closed; it is not saved per book and the saved setting is never changed by this.
 - After rotation the navigator is reopened at the saved position rather than restored, and the shown page is checked against it. Only positions the reader moved to are saved, so rotating cannot creep the position.
 - The page is padded for the display cutout only; system bars and controls lie over it, so showing them never reflows the text.
 
 ## 4. DataStore preferences
 
-- App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `library_filters` (string set), `keep_screen_on`, `volume_keys_turn_pages`, `tap_zones_enabled`, `missing_books_behavior`.
+- App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `library_filters` (string set), `keep_screen_on`, `tap_zones`, `swipe_up`, `swipe_down`, `volume_up`, `volume_down`, `status_hold`, `missing_books_behavior`. The `volume_keys_turn_pages` and `tap_zones_enabled` switches written up to 1.2 are read where the actions are absent, in settings and in backups.
 - Automatic backup, never exported: `auto_backup_enabled`, `auto_backup_folder`, `auto_backup_frequency`, `auto_backup_kept`, `auto_backup_last_backup_at`, `auto_backup_last_hash`, `auto_backup_last_run_at`, `auto_backup_last_result`.
 - Reader defaults: `reader_theme`, `font_size`, `font_family`, `line_height`, `letter_spacing`, `paragraph_spacing`, `paragraph_indent`, `font_weight`, `side_margin`, `vertical_margin`, `hyphenation`, `custom_text_color`, `custom_page_color`, `saved_looks` (JSON), `status_bar`, `status_items`, `brightness`, `brightness_swipe`, `warmth`, `text_alignment`, `reading_mode`, `publisher_styles`. The `line_spacing` and `page_margins` names written up to 1.2 (Compact, Normal, Relaxed) are read as 1.2/1.4/1.8 and 0.5/1.0/2.0 where the numbers are absent, in settings and in backups.
 
 Defaults:
 
-- App: theme System, dynamic color off, contrast Standard, sort Recently read, layout Grid, keep screen on, volume keys off, tap zones on, missing books Keep (shown as missing).
+- App: theme System, dynamic color off, contrast Standard, sort Recently read, layout Grid, keep screen on, volume keys changing the volume, tap zones in thirds, swipes doing nothing, status bar long press left Day or night, middle Display settings, right Contents, missing books Keep (shown as missing).
 - Reader: theme Auto, font size 1.0×, font Publisher default, line spacing 1.4, letter and paragraph spacing and indent the book's own, weight 400, side margin 1.0, top and bottom 16 dp, alignment Start, Paginated, publisher styles on.
 
 Key names are `const val`s in the repository companion objects.
@@ -242,13 +242,17 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - A look is a name with colors, font, size, weight, spacing, margins, hyphenation, alignment and publisher styles. Four are built in and cannot be changed. Saved ones can be updated, renamed and deleted, with names unique among all looks. They are kept by "Reset to defaults"; an import adds them, replacing any of the same name.
 - The status bar (off by default) is a strip of its own under the page, so it never covers text, and replaces the faint percent. Chapter at the left, page in chapter and percent in the middle, clock and battery at the right; each can be left out. Page in chapter is shown only where pages can be counted (not scrolling, vertical, right-to-left or fixed layout). It is not shown with a screen reader.
 - Brightness follows the system unless set, applies to the reader's window only and ends on leaving. It is not backed up. The left-edge swipe is off by default and with a screen reader; taps there still turn pages.
+- Actions: previous page, next page, show controls, bookmark, contents, search, display settings, day or night, nothing. Each of nine tap zones takes one; the middle always shows the controls. Presets: Thirds, One hand, Forward, Off. Previous and next swap for taps in right-to-left books.
+- Swipe up and down take an action on paginated reflowable books, except while text is selected: a quick, mostly vertical stroke, not starting at the very top or bottom.
+- Each volume key takes an action or goes on changing the volume. Holding it repeats page turns only.
+- A long press on the left, middle or right of the status bar takes an action.
 - Warmth lays translucent amber over the reader and takes no touches. Sheets and dialogs that open in their own window are not tinted.
 - The Display settings sheet opens at half the screen and can be dragged up to show every setting. It has three tabs: Theme, Text and Layout.
 - On Book details the cover opens full screen (pinch, drag, double tap). Covers are stored at up to 400×600; the viewer reads a copy of up to 1600×2400 from the book file for it, in memory only, and keeps the stored one if the file is missing or has no cover.
 - The reader's toolbar has a Book details button. Details opened from there has no Bookmarks, and its reading button, like Back, returns to the page. Removing the book from there closes the reader too and returns to where the book was opened from.
 
 ### Accessibility
-- While a screen reader explores by touch, the reader keeps its controls and system bars shown, lays the page out between them, adds Previous/Next page buttons (Previous/Next chapter when scrolling), ignores tap zones, and saves the places the screen reader scrolls to.
+- While a screen reader explores by touch, the reader keeps its controls and system bars shown, lays the page out between them, adds Previous/Next page buttons (Previous/Next chapter when scrolling), ignores tap zones and swipes, and saves the places the screen reader scrolls to.
 - Every control has a name and a 48dp target, titles are headings, text reaches 4.5:1, and layouts work at 200% font size.
 
 ## 6. Milestones

@@ -32,6 +32,7 @@ import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MAX_RATING
 import com.mowtiie.spinebound.domain.model.MIN_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MIN_RATING
+import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -39,10 +40,14 @@ import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.StatusItem
+import com.mowtiie.spinebound.domain.model.TapZonePreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.domain.model.lineSpacingNamed
+import com.mowtiie.spinebound.domain.model.readerActionOf
 import com.mowtiie.spinebound.domain.model.sideMarginNamed
+import com.mowtiie.spinebound.domain.model.statusHoldOf
+import com.mowtiie.spinebound.domain.model.tapZonesOf
 import com.mowtiie.spinebound.domain.model.withLook
 import java.security.MessageDigest
 import javax.inject.Inject
@@ -336,8 +341,15 @@ private fun AppSettings.toBackup() = AppSettingsBackup(
     libraryFilters = libraryFilters.map { it.name },
     continueReadingCarousel = continueReadingCarousel,
     keepScreenOn = keepScreenOn,
-    volumeKeysTurnPages = volumeKeysTurnPages,
-    tapZonesEnabled = tapZonesEnabled,
+    // The two switches are still written, for a version from before there were actions.
+    volumeKeysTurnPages = volumeUpAction == ReaderAction.PREVIOUS_PAGE && volumeDownAction == ReaderAction.NEXT_PAGE,
+    tapZonesEnabled = tapZones != TapZonePreset.OFF.zones,
+    tapZones = tapZones.map { it.name },
+    swipeUp = swipeUpAction.name,
+    swipeDown = swipeDownAction.name,
+    volumeUp = volumeUpAction.name,
+    volumeDown = volumeDownAction.name,
+    statusHold = statusHoldActions.map { it.name },
     missingBooksBehavior = missingBooksBehavior.name
 )
 
@@ -386,8 +398,20 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
     enumOrNull<LibraryLayout>(libraryLayout)?.let { preferences.setLibraryLayout(it) }
     continueReadingCarousel?.let { preferences.setContinueReadingCarousel(it) }
     keepScreenOn?.let { preferences.setKeepScreenOn(it) }
-    volumeKeysTurnPages?.let { preferences.setVolumeKeysTurnPages(it) }
-    tapZonesEnabled?.let { preferences.setTapZonesEnabled(it) }
+    // A file from before 1.3 has only the switches.
+    val zones = tapZones?.let(::tapZonesOf)
+        ?: tapZonesEnabled?.let { if (it) TapZonePreset.THIRDS.zones else TapZonePreset.OFF.zones }
+    zones?.let { preferences.setTapZones(it) }
+    readerActionOf(swipeUp)?.let { preferences.setSwipeAction(up = true, it) }
+    readerActionOf(swipeDown)?.let { preferences.setSwipeAction(up = false, it) }
+    val isTurning = volumeKeysTurnPages
+    val up = readerActionOf(volumeUp)
+        ?: isTurning?.let { if (it) ReaderAction.PREVIOUS_PAGE else ReaderAction.NOTHING }
+    val down = readerActionOf(volumeDown)
+        ?: isTurning?.let { if (it) ReaderAction.NEXT_PAGE else ReaderAction.NOTHING }
+    up?.let { preferences.setVolumeAction(down = false, it) }
+    down?.let { preferences.setVolumeAction(down = true, it) }
+    statusHold?.let(::statusHoldOf)?.forEachIndexed { index, action -> preferences.setStatusHoldAction(index, action) }
 }
 
 private suspend fun ReaderSettingsBackup.applyTo(preferences: ReaderPreferencesRepository) {

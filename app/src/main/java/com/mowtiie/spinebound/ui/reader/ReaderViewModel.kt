@@ -21,6 +21,7 @@ import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.LookStyle
 import com.mowtiie.spinebound.domain.model.MIN_BRIGHTNESS
+import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -109,7 +110,10 @@ class ReaderViewModel @Inject constructor(
         readerSettings = reader
         current.copy(
             keepScreenOn = app.keepScreenOn,
-            volumeKeysTurnPages = app.volumeKeysTurnPages,
+            volumeUpAction = app.volumeUpAction,
+            volumeDownAction = app.volumeDownAction,
+            swipeUpAction = app.swipeUpAction,
+            swipeDownAction = app.swipeDownAction,
             // Said once, and only when the saved setting would have paged the book.
             showLongChaptersNotice = current.hasVeryLongChapter && !current.isLongChaptersNoticeGiven &&
                 current.readingModeOverride == null && reader.readingMode == ReadingMode.PAGINATED,
@@ -242,24 +246,50 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    fun onPageTapped(x: Float, isRightToLeft: Boolean) {
+    fun onPageTapped(x: Float, y: Float, isRightToLeft: Boolean, isPageDark: Boolean = false) {
         if (state.value.isSettingsOpen) {
             onSettingsDismissed()
             return
         }
-        // Scrolled pages have nothing to turn, so any tap is for the controls.
-        val isScrolling = readingMode == ReadingMode.SCROLL && !state.value.isFixedLayout
-        val zones = settings.tapZonesEnabled && !isScrolling
         // A screen reader taps wherever the text it is reading happens to be, which must not turn the page.
         if (state.value.isScreenReaderOn) return
-        when (tapAction(x, isRightToLeft, zones)) {
-            TapAction.NEXT_PAGE -> turnPage(forward = true)
-            TapAction.PREVIOUS_PAGE -> turnPage(forward = false)
-            TapAction.TOGGLE_CONTROLS -> state.update { it.copy(areControlsVisible = !it.areControlsVisible) }
-        }
+        val action = tapAction(x, y, isRightToLeft, settings.tapZones)
+        // Scrolled pages have nothing to turn, so a tap there brings up the controls instead.
+        perform(if (isScrolling && action.isPageTurn) ReaderAction.CONTROLS else action, isPageDark)
     }
 
-    fun onVolumeKey(forward: Boolean) = turnPage(forward)
+    fun onPageSwiped(up: Boolean, isPageDark: Boolean = false) {
+        if (isScrolling || state.value.isScreenReaderOn || state.value.isSettingsOpen) return
+        perform(if (up) settings.swipeUpAction else settings.swipeDownAction, isPageDark)
+    }
+
+    fun onStatusBarHeld(index: Int, isPageDark: Boolean = false) {
+        settings.statusHoldActions.getOrNull(index)?.let { perform(it, isPageDark) }
+    }
+
+    fun onVolumeKey(isVolumeDown: Boolean, isRepeat: Boolean = false, isPageDark: Boolean = false) {
+        val action = if (isVolumeDown) settings.volumeDownAction else settings.volumeUpAction
+        // Holding a key keeps turning pages, but does anything else once.
+        if (isRepeat && !action.isPageTurn) return
+        perform(action, isPageDark)
+    }
+
+    private val isScrolling: Boolean
+        get() = readingMode == ReadingMode.SCROLL && !state.value.isFixedLayout
+
+    private fun perform(action: ReaderAction, isPageDark: Boolean) {
+        when (action) {
+            ReaderAction.PREVIOUS_PAGE -> turnPage(forward = false)
+            ReaderAction.NEXT_PAGE -> turnPage(forward = true)
+            ReaderAction.CONTROLS -> state.update { it.copy(areControlsVisible = !it.areControlsVisible) }
+            ReaderAction.BOOKMARK -> onBookmarkToggled()
+            ReaderAction.CONTENTS -> onContentsClick()
+            ReaderAction.SEARCH -> onSearchClick()
+            ReaderAction.DISPLAY_SETTINGS -> onSettingsClick()
+            ReaderAction.DAY_NIGHT -> onDayNightToggled(isPageDark)
+            ReaderAction.NOTHING -> Unit
+        }
+    }
 
     fun onPageButtonClick(forward: Boolean) = turnPage(forward)
 

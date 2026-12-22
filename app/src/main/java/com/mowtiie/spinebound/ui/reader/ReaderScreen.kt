@@ -272,7 +272,8 @@ private fun Reading(
                     chapterPage = uiState.chapterPage,
                     progression = uiState.progression,
                     color = faintInk(pageColor, textColor),
-                    modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.displayCutout)
+                    modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.displayCutout),
+                    onHeld = actions.onStatusBarHeld
                 )
             } else if (!uiState.showsControls) {
                 FaintProgress(uiState.progression, pageColor, textColor)

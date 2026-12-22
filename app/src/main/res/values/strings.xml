@@ -624,4 +624,15 @@
     <string name="zone_bottom_left">Bottom left</string>
     <string name="zone_bottom_middle">Bottom middle</string>
     <string name="zone_bottom_right">Bottom right</string>
+    <string name="action_auto_scroll">Auto-scroll</string>
+    <string name="controls_auto_scroll_speed">Auto-scroll speed</string>
+    <string name="auto_scroll_start">Auto-scroll</string>
+    <string name="auto_scroll_play">Resume scrolling</string>
+    <string name="auto_scroll_pause">Pause scrolling</string>
+    <string name="auto_scroll_stop">Stop auto-scroll</string>
+    <string name="auto_scroll_slower">Slower</string>
+    <string name="auto_scroll_faster">Faster</string>
+    <string name="auto_scroll_speed_value">Speed %1$d</string>
+    <string name="auto_scroll_needs_scroll">Auto-scroll needs scroll mode</string>
+    <string name="auto_scroll_switch">Switch</string>
 </resources>

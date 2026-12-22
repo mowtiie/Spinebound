@@ -10,6 +10,7 @@ enum class ReaderAction {
     SEARCH,
     DISPLAY_SETTINGS,
     DAY_NIGHT,
+    AUTO_SCROLL,
     NOTHING;
 
     val isPageTurn: Boolean get() = this == PREVIOUS_PAGE || this == NEXT_PAGE
@@ -22,7 +23,12 @@ const val CENTER_TAP_ZONE = 4
 // The status bar's left, middle and right.
 const val STATUS_HOLD_COUNT = 3
 
-val DEFAULT_STATUS_HOLD = listOf(ReaderAction.DAY_NIGHT, ReaderAction.DISPLAY_SETTINGS, ReaderAction.CONTENTS)
+val DEFAULT_STATUS_HOLD = listOf(ReaderAction.DAY_NIGHT, ReaderAction.DISPLAY_SETTINGS, ReaderAction.AUTO_SCROLL)
+
+// Auto-scroll speeds, in steps; each is this many dp a second faster.
+val AUTO_SCROLL_SPEEDS = 1..10
+const val DEFAULT_AUTO_SCROLL_SPEED = 3
+const val AUTO_SCROLL_DP_PER_STEP = 5
 
 enum class TapZonePreset(val zones: List<ReaderAction>) {
     THIRDS(zonesOf("PCNPCNPCN")),

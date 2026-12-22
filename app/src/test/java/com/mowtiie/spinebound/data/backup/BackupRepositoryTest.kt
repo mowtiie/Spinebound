@@ -606,7 +606,8 @@ class BackupRepositoryTest : ImporterTest() {
                 tapZones = zones,
                 swipeUpAction = ReaderAction.BOOKMARK,
                 volumeDownAction = ReaderAction.NEXT_PAGE,
-                statusHoldActions = List(STATUS_HOLD_COUNT) { ReaderAction.SEARCH }
+                statusHoldActions = List(STATUS_HOLD_COUNT) { ReaderAction.SEARCH },
+                autoScrollSpeed = 7
             )
         )
         repository.export("file:backup")
@@ -620,5 +621,6 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(ReaderAction.NEXT_PAGE, settings.volumeDownAction)
         assertEquals(ReaderAction.NOTHING, settings.volumeUpAction)
         assertEquals(List(STATUS_HOLD_COUNT) { ReaderAction.SEARCH }, settings.statusHoldActions)
+        assertEquals(7, settings.autoScrollSpeed)
     }
 }

@@ -469,6 +469,36 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `auto-scroll starts only on scrolled pages, and says so otherwise`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onAutoScrollToggled()
+        assertNull(state(viewModel).autoScroll)
+        assertTrue(state(viewModel).showAutoScrollNotice)
+
+        viewModel.onAutoScrollModeAccepted()
+        assertEquals(AutoScrollState(), state(viewModel).autoScroll)
+        assertEquals(ReadingMode.SCROLL, state(viewModel).settings.readingMode)
+    }
+
+    @Test
+    fun `auto-scroll pauses on leaving and ends when something covers the page`() = runTest(dispatcher) {
+        readerPreferences.settings.value = ReaderSettings(readingMode = ReadingMode.SCROLL)
+        val viewModel = openViewModel()
+        runCurrent()
+
+        viewModel.onAutoScrollToggled()
+        viewModel.onStop()
+        assertEquals(AutoScrollState(isPaused = true), state(viewModel).autoScroll)
+        viewModel.onAutoScrollPlayPause()
+        assertEquals(AutoScrollState(), state(viewModel).autoScroll)
+
+        viewModel.onContentsClick()
+        runCurrent()
+        assertNull(state(viewModel).autoScroll)
+    }
+
+    @Test
     fun `holding a volume key repeats only page turns`() = runTest(dispatcher) {
         val viewModel = openViewModel(
             AppSettings(volumeUpAction = ReaderAction.CONTROLS, volumeDownAction = ReaderAction.NEXT_PAGE)

@@ -15,23 +15,31 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollField
+import androidx.compose.material3.ScrollFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.rememberScrollFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -45,6 +53,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.AUTO_SCROLL_SPEEDS
 import com.mowtiie.spinebound.domain.model.CENTER_TAP_ZONE
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.TapZonePreset
@@ -54,6 +63,9 @@ import com.mowtiie.spinebound.ui.components.SettingRow
 import com.mowtiie.spinebound.ui.components.SettingsGroup
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 
 // What an action is being chosen for. An enum and an index, so it survives rotation.
 private enum class Target { ZONE, SWIPE, VOLUME, STATUS_HOLD }
@@ -116,6 +128,7 @@ fun ReaderControlsScreen(
                     ),
                     Modifier.fillMaxWidth()
                 )
+                AutoScrollSpeed(uiState.app.autoScrollSpeed, actions.onAutoScrollSpeedSelected)
             }
         }
     }
@@ -166,6 +179,48 @@ private fun TapZones(zones: List<ReaderAction>, onPreset: (TapZonePreset) -> Uni
             )
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AutoScrollSpeed(speed: Int, onSelected: (Int) -> Unit) {
+    val index = speed - AUTO_SCROLL_SPEEDS.first
+    val state = rememberScrollFieldState(AUTO_SCROLL_SPEEDS.count(), index)
+    val currentIndex by rememberUpdatedState(index)
+    val currentOnSelected by rememberUpdatedState(onSelected)
+    LaunchedEffect(index) {
+        if (state.selectedOption != index) state.selectedOption = index
+    }
+    // Only where it comes to rest.
+    LaunchedEffect(state) {
+        snapshotFlow { state.selectedOption.takeUnless { state.isScrollInProgress } }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { if (it != currentIndex) currentOnSelected(AUTO_SCROLL_SPEEDS.first + it) }
+    }
+    val title = stringResource(R.string.controls_auto_scroll_speed)
+    Text(
+        text = title,
+        modifier = Modifier
+            .padding(top = 16.dp, bottom = 8.dp)
+            .semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary
+    )
+    ScrollField(
+        state = state,
+        contentDescription = title,
+        modifier = Modifier.width(120.dp).height(ScrollFieldDefaults.ScrollFieldHeight),
+        fieldAccessibilityDescription = { (AUTO_SCROLL_SPEEDS.first + it).toString() },
+        field = { option, selected, _ ->
+            Text(
+                text = (AUTO_SCROLL_SPEEDS.first + option).toString(),
+                style = if (selected) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            )
+        }
+    )
 }
 
 @Composable
@@ -275,6 +330,7 @@ private fun ReaderAction.label(isKey: Boolean = false): Int = when (this) {
     ReaderAction.SEARCH -> R.string.action_search
     ReaderAction.DISPLAY_SETTINGS -> R.string.reader_display_settings
     ReaderAction.DAY_NIGHT -> R.string.action_day_night
+    ReaderAction.AUTO_SCROLL -> R.string.action_auto_scroll
     ReaderAction.NOTHING -> if (isKey) R.string.action_volume else R.string.action_nothing
 }
 

@@ -68,7 +68,7 @@ class ReaderViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val readingRepository: ReadingRepository,
     private val bookRepository: BookRepository,
-    appPreferencesRepository: AppPreferencesRepository,
+    private val appPreferencesRepository: AppPreferencesRepository,
     private val readerPreferencesRepository: ReaderPreferencesRepository,
     private val bookmarkRepository: BookmarkRepository,
     private val highlightRepository: HighlightRepository
@@ -114,6 +114,7 @@ class ReaderViewModel @Inject constructor(
             volumeDownAction = app.volumeDownAction,
             swipeUpAction = app.swipeUpAction,
             swipeDownAction = app.swipeDownAction,
+            autoScrollSpeed = app.autoScrollSpeed,
             // Said once, and only when the saved setting would have paged the book.
             showLongChaptersNotice = current.hasVeryLongChapter && !current.isLongChaptersNoticeGiven &&
                 current.readingModeOverride == null && reader.readingMode == ReadingMode.PAGINATED,
@@ -123,6 +124,10 @@ class ReaderViewModel @Inject constructor(
 
     init {
         open()
+        // Anything that comes over the page ends auto-scroll.
+        viewModelScope.launch {
+            state.collect { if (it.autoScroll != null && it.isPageCovered) stopAutoScroll() }
+        }
         viewModelScope.launch { bookRepository.observeBook(bookId).collect { it?.let(::onBookChanged) } }
         viewModelScope.launch {
             bookmarkRepository.observe(bookId).collect { bookmarks ->
@@ -220,7 +225,10 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    fun onStop() = save()
+    fun onStop() {
+        onAutoScrollPaused()
+        save()
+    }
 
     private fun save() {
         val sessionId = state.value.sessionId ?: return
@@ -277,8 +285,50 @@ class ReaderViewModel @Inject constructor(
     private val isScrolling: Boolean
         get() = readingMode == ReadingMode.SCROLL && !state.value.isFixedLayout
 
+    fun onAutoScrollToggled() {
+        val current = state.value
+        when {
+            current.autoScroll != null -> stopAutoScroll()
+            current.isScreenReaderOn || current.isFixedLayout -> Unit
+            !isScrolling -> state.update { it.copy(showAutoScrollNotice = true) }
+            else -> startAutoScroll()
+        }
+    }
+
+    fun onAutoScrollNoticeShown() = state.update { it.copy(showAutoScrollNotice = false) }
+
+    fun onAutoScrollModeAccepted() {
+        onReadingModeSelected(ReadingMode.SCROLL)
+        startAutoScroll()
+    }
+
+    fun onAutoScrollPlayPause() = state.update { current ->
+        current.copy(autoScroll = current.autoScroll?.let { it.copy(isPaused = !it.isPaused) })
+    }
+
+    fun onAutoScrollPaused() = state.update { current ->
+        current.copy(autoScroll = current.autoScroll?.copy(isPaused = true))
+    }
+
+    fun stopAutoScroll() = state.update { it.copy(autoScroll = null) }
+
+    fun onAutoScrollSpeedChanged(speed: Int) {
+        viewModelScope.launch { appPreferencesRepository.setAutoScrollSpeed(speed) }
+    }
+
+    private fun startAutoScroll() = state.update {
+        it.copy(autoScroll = AutoScrollState(), areControlsVisible = false, isSettingsOpen = false)
+    }
+
+    private val ReaderUiState.isPageCovered: Boolean
+        get() = areControlsVisible || isContentsOpen || search.isOpen || isSettingsOpen ||
+            openHighlightId != null || isBookmarkNoteOpen || isScreenReaderOn
+
     private fun perform(action: ReaderAction, isPageDark: Boolean) {
+        // Doing anything else holds the page where it is.
+        if (action != ReaderAction.AUTO_SCROLL && action != ReaderAction.NOTHING) onAutoScrollPaused()
         when (action) {
+            ReaderAction.AUTO_SCROLL -> onAutoScrollToggled()
             ReaderAction.PREVIOUS_PAGE -> turnPage(forward = false)
             ReaderAction.NEXT_PAGE -> turnPage(forward = true)
             ReaderAction.CONTROLS -> state.update { it.copy(areControlsVisible = !it.areControlsVisible) }

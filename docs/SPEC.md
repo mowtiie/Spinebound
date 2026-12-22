@@ -211,7 +211,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 
 Defaults:
 
-- App: theme System, dynamic color off, contrast Standard, sort Recently read, layout Grid, keep screen on, volume keys changing the volume, tap zones in thirds, swipes doing nothing, status bar long press left Day or night, middle Display settings, right Contents, missing books Keep (shown as missing).
+- App: theme System, dynamic color off, contrast Standard, sort Recently read, layout Grid, keep screen on, volume keys changing the volume, tap zones in thirds, swipes doing nothing, status bar long press left Day or night, middle Display settings, right Auto-scroll, auto-scroll speed 3, missing books Keep (shown as missing).
 - Reader: theme Auto, font size 1.0×, font Publisher default, line spacing 1.4, letter and paragraph spacing and indent the book's own, weight 400, side margin 1.0, top and bottom 16 dp, alignment Start, Paginated, publisher styles on.
 
 Key names are `const val`s in the repository companion objects.
@@ -242,10 +242,11 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - A look is a name with colors, font, size, weight, spacing, margins, hyphenation, alignment and publisher styles. Four are built in and cannot be changed. Saved ones can be updated, renamed and deleted, with names unique among all looks. They are kept by "Reset to defaults"; an import adds them, replacing any of the same name.
 - The status bar (off by default) is a strip of its own under the page, so it never covers text, and replaces the faint percent. Chapter at the left, page in chapter and percent in the middle, clock and battery at the right; each can be left out. Page in chapter is shown only where pages can be counted (not scrolling, vertical, right-to-left or fixed layout). It is not shown with a screen reader.
 - Brightness follows the system unless set, applies to the reader's window only and ends on leaving. It is not backed up. The left-edge swipe is off by default and with a screen reader; taps there still turn pages.
-- Actions: previous page, next page, show controls, bookmark, contents, search, display settings, day or night, nothing. Each of nine tap zones takes one; the middle always shows the controls. Presets: Thirds, One hand, Forward, Off. Previous and next swap for taps in right-to-left books.
+- Actions: previous page, next page, show controls, bookmark, contents, search, display settings, day or night, auto-scroll, nothing. Each of nine tap zones takes one; the middle always shows the controls. Presets: Thirds, One hand, Forward, Off. Previous and next swap for taps in right-to-left books.
 - Swipe up and down take an action on paginated reflowable books, except while text is selected: a quick, mostly vertical stroke, not starting at the very top or bottom.
 - Each volume key takes an action or goes on changing the volume. Holding it repeats page turns only.
 - A long press on the left, middle or right of the status bar takes an action.
+- Auto-scroll is for scrolled, reflowable books without vertical text, and is not offered with a screen reader. It starts from a button in the reader toolbar (shown only when scrolling) or an assigned action; with paginated pages the action says scroll mode is needed and offers to switch. Speed is 1 to 10, each step 5 dp a second. A touch on the page pauses it and does nothing else, as do leaving the app and any other action; showing the controls or opening a sheet, dialog or search ends it, as does the end of the book. The screen stays on while it runs. The page rests for a moment every five seconds, which is when the place is saved. At the end of a file it waits, then goes on to the next.
 - Warmth lays translucent amber over the reader and takes no touches. Sheets and dialogs that open in their own window are not tinted.
 - The Display settings sheet opens at half the screen and can be dragged up to show every setting. It has three tabs: Theme, Text and Layout.
 - On Book details the cover opens full screen (pinch, drag, double tap). Covers are stored at up to 400×600; the viewer reads a copy of up to 1600×2400 from the book file for it, in memory only, and keeps the stored one if the file is missing or has no cover.

@@ -350,6 +350,7 @@ private fun AppSettings.toBackup() = AppSettingsBackup(
     volumeUp = volumeUpAction.name,
     volumeDown = volumeDownAction.name,
     statusHold = statusHoldActions.map { it.name },
+    autoScrollSpeed = autoScrollSpeed,
     missingBooksBehavior = missingBooksBehavior.name
 )
 
@@ -411,6 +412,7 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
         ?: isTurning?.let { if (it) ReaderAction.NEXT_PAGE else ReaderAction.NOTHING }
     up?.let { preferences.setVolumeAction(down = false, it) }
     down?.let { preferences.setVolumeAction(down = true, it) }
+    autoScrollSpeed?.let { preferences.setAutoScrollSpeed(it) }
     statusHold?.let(::statusHoldOf)?.forEachIndexed { index, action -> preferences.setStatusHoldAction(index, action) }
 }
 

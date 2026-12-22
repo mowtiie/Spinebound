@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import androidx.window.core.layout.WindowSizeClass
+import com.mowtiie.spinebound.domain.model.AUTO_SCROLL_DP_PER_STEP
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.ui.components.rememberTouchExploration
 import kotlinx.coroutines.delay
@@ -79,6 +80,10 @@ fun ReaderRoute(
                 viewModel.onPageTapped(x, y, isRightToLeft, isPageDark)
 
             override fun onPageSwiped(up: Boolean) = viewModel.onPageSwiped(up, isPageDark)
+
+            override fun onAutoScrollTouched() = viewModel.onAutoScrollPaused()
+
+            override fun onAutoScrollEnded() = viewModel.stopAutoScroll()
 
             override fun onEndChanged(atEnd: Boolean) = viewModel.onEndChanged(atEnd)
 
@@ -132,9 +137,15 @@ fun ReaderRoute(
             }
         )
     }
+    val isAutoScrolling = uiState.autoScroll?.isPaused == false && appearance.isScrolling
+    // After the appearance, so that a change to scrolled pages is made before the scrolling starts.
+    LaunchedEffect(host, uiState.sessionId, isAutoScrolling, uiState.autoScrollSpeed) {
+        val speed = uiState.autoScrollSpeed * AUTO_SCROLL_DP_PER_STEP
+        host?.setAutoScroll(speed.takeIf { isAutoScrolling })
+    }
     ReaderWindowEffects(
         isImmersive = uiState.status == ReaderStatus.READING && !uiState.showsControls && !uiState.search.isOpen,
-        keepScreenOn = uiState.status == ReaderStatus.READING && uiState.keepScreenOn,
+        keepScreenOn = uiState.status == ReaderStatus.READING && (uiState.keepScreenOn || isAutoScrolling),
         brightness = (uiState.brightnessDrag ?: uiState.settings.brightness)
             .takeIf { uiState.status == ReaderStatus.READING }
     )
@@ -161,6 +172,12 @@ fun ReaderRoute(
             onBackClick = onBackClick,
             onInfoClick = onInfoClick,
             onStatusBarHeld = { viewModel.onStatusBarHeld(it, isPageDark) },
+            onAutoScrollClick = viewModel::onAutoScrollToggled,
+            onAutoScrollPlayPause = viewModel::onAutoScrollPlayPause,
+            onAutoScrollSpeedChanged = viewModel::onAutoScrollSpeedChanged,
+            onAutoScrollStop = viewModel::stopAutoScroll,
+            onAutoScrollNoticeShown = viewModel::onAutoScrollNoticeShown,
+            onAutoScrollModeAccepted = viewModel::onAutoScrollModeAccepted,
             onRotateClick = onRotateClick,
             onPageButtonClick = viewModel::onPageButtonClick,
             onContentsClick = viewModel::onContentsClick,

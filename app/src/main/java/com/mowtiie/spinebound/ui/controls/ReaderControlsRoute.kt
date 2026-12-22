@@ -22,6 +22,7 @@ fun ReaderControlsRoute(
             onSwipeActionSelected = viewModel::onSwipeActionSelected,
             onVolumeActionSelected = viewModel::onVolumeActionSelected,
             onStatusHoldSelected = viewModel::onStatusHoldSelected,
+            onAutoScrollSpeedSelected = viewModel::onAutoScrollSpeedSelected,
             onBrightnessSwipeChanged = viewModel::onBrightnessSwipeChanged
         ),
         modifier = modifier

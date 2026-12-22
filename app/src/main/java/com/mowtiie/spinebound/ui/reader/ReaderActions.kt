@@ -12,6 +12,12 @@ data class ReaderActions(
     val onBackClick: () -> Unit = {},
     val onInfoClick: () -> Unit = {},
     val onStatusBarHeld: (Int) -> Unit = {},
+    val onAutoScrollClick: () -> Unit = {},
+    val onAutoScrollPlayPause: () -> Unit = {},
+    val onAutoScrollSpeedChanged: (Int) -> Unit = {},
+    val onAutoScrollStop: () -> Unit = {},
+    val onAutoScrollNoticeShown: () -> Unit = {},
+    val onAutoScrollModeAccepted: () -> Unit = {},
     // Null where the system ignores such a request, which hides the button.
     val onRotateClick: (() -> Unit)? = null,
     val onPageButtonClick: (Boolean) -> Unit = {},

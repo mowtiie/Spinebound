@@ -11,5 +11,6 @@ data class ReaderControlsActions(
     val onSwipeActionSelected: (up: Boolean, ReaderAction) -> Unit = { _, _ -> },
     val onVolumeActionSelected: (down: Boolean, ReaderAction) -> Unit = { _, _ -> },
     val onStatusHoldSelected: (Int, ReaderAction) -> Unit = { _, _ -> },
+    val onAutoScrollSpeedSelected: (Int) -> Unit = {},
     val onBrightnessSwipeChanged: (Boolean) -> Unit = {}
 )

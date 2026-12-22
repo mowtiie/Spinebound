@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.reader
 
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.DEFAULT_AUTO_SCROLL_SPEED
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.ReaderSettings
@@ -41,6 +42,8 @@ sealed interface ReaderCommand {
 
     data class PreviousPage(override val id: Long) : ReaderCommand
 }
+
+data class AutoScrollState(val isPaused: Boolean = false)
 
 data class ReaderUiState(
     val status: ReaderStatus = ReaderStatus.LOADING,
@@ -96,6 +99,11 @@ data class ReaderUiState(
     val volumeDownAction: ReaderAction = ReaderAction.NOTHING,
     val swipeUpAction: ReaderAction = ReaderAction.NOTHING,
     val swipeDownAction: ReaderAction = ReaderAction.NOTHING,
+    // Null while the page is not scrolling by itself.
+    val autoScroll: AutoScrollState? = null,
+    val autoScrollSpeed: Int = DEFAULT_AUTO_SCROLL_SPEED,
+    // Tells the reader that auto-scroll needs scrolled pages.
+    val showAutoScrollNotice: Boolean = false,
     val settings: ReaderSettings = ReaderSettings(),
     val isSettingsOpen: Boolean = false,
     // Tells the reader that publisher styles were switched off for them.

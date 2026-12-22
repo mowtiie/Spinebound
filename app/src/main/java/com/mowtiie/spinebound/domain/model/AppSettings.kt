@@ -25,5 +25,6 @@ data class AppSettings(
     val volumeUpAction: ReaderAction = ReaderAction.NOTHING,
     val volumeDownAction: ReaderAction = ReaderAction.NOTHING,
     val statusHoldActions: List<ReaderAction> = DEFAULT_STATUS_HOLD,
+    val autoScrollSpeed: Int = DEFAULT_AUTO_SCROLL_SPEED,
     val missingBooksBehavior: MissingBooksBehavior = MissingBooksBehavior.KEEP
 )

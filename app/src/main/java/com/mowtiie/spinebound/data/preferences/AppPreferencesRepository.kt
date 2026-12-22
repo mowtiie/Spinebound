@@ -4,8 +4,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.mowtiie.spinebound.domain.model.AUTO_SCROLL_SPEEDS
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
@@ -74,6 +76,8 @@ interface AppPreferencesRepository {
     suspend fun setVolumeAction(down: Boolean, action: ReaderAction)
 
     suspend fun setStatusHoldAction(index: Int, action: ReaderAction)
+
+    suspend fun setAutoScrollSpeed(speed: Int)
 
     suspend fun setMissingBooksBehavior(behavior: MissingBooksBehavior)
 }
@@ -158,6 +162,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
     override suspend fun setVolumeAction(down: Boolean, action: ReaderAction) =
         set(if (down) VOLUME_DOWN else VOLUME_UP, action.name)
 
+    override suspend fun setAutoScrollSpeed(speed: Int) = set(AUTO_SCROLL_SPEED, speed.coerceIn(AUTO_SCROLL_SPEEDS))
+
     override suspend fun setStatusHoldAction(index: Int, action: ReaderAction) {
         if (index !in 0 until STATUS_HOLD_COUNT) return
         dataStore.edit {
@@ -201,6 +207,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             volumeUpAction = enum(VOLUME_UP, legacyVolumeAction(ReaderAction.PREVIOUS_PAGE)),
             volumeDownAction = enum(VOLUME_DOWN, legacyVolumeAction(ReaderAction.NEXT_PAGE)),
             statusHoldActions = statusHold(),
+            autoScrollSpeed = this[AUTO_SCROLL_SPEED]?.coerceIn(AUTO_SCROLL_SPEEDS) ?: defaults.autoScrollSpeed,
             missingBooksBehavior = enum(MISSING_BOOKS_BEHAVIOR, defaults.missingBooksBehavior)
         )
     }
@@ -247,6 +254,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_VOLUME_UP = "volume_up"
         const val KEY_VOLUME_DOWN = "volume_down"
         const val KEY_STATUS_HOLD = "status_hold"
+        const val KEY_AUTO_SCROLL_SPEED = "auto_scroll_speed"
+        private val AUTO_SCROLL_SPEED = intPreferencesKey(KEY_AUTO_SCROLL_SPEED)
         private const val SEPARATOR = ","
 
         private val TAP_ZONES = stringPreferencesKey(KEY_TAP_ZONES)

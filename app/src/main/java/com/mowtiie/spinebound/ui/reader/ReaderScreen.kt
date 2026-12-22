@@ -213,6 +213,7 @@ private fun Reading(
         scaffoldState.snackbarHostState,
         actions.onLongChaptersNoticeShown
     )
+    AutoScrollNotice(uiState.showAutoScrollNotice, scaffoldState.snackbarHostState, actions)
     JumpBackTimeout(uiState, actions.onJumpBackExpired)
 
     var isWheelTouched by remember { mutableStateOf(false) }
@@ -279,6 +280,17 @@ private fun Reading(
                 FaintProgress(uiState.progression, pageColor, textColor)
             }
             uiState.brightnessDrag?.let { BrightnessLevel(it) }
+            uiState.autoScroll?.takeIf { !uiState.showsControls }?.let {
+                AutoScrollBar(
+                    state = it,
+                    speed = uiState.autoScrollSpeed,
+                    actions = actions,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = statusBarHeight() + 16.dp)
+                )
+            }
             Controls(
                 uiState = uiState,
                 actions = actions,
@@ -349,6 +361,22 @@ private fun Notice(isDue: Boolean, @StringRes message: Int, hostState: SnackbarH
         if (!isDue) return@LaunchedEffect
         hostState.showSnackbar(resources.getString(message))
         currentOnShown()
+    }
+}
+
+@Composable
+private fun AutoScrollNotice(isDue: Boolean, hostState: SnackbarHostState, actions: ReaderActions) {
+    val resources = LocalResources.current
+    val currentActions by rememberUpdatedState(actions)
+    LaunchedEffect(isDue) {
+        if (!isDue) return@LaunchedEffect
+        val result = hostState.showSnackbar(
+            message = resources.getString(R.string.auto_scroll_needs_scroll),
+            actionLabel = resources.getString(R.string.auto_scroll_switch),
+            duration = SnackbarDuration.Long
+        )
+        currentActions.onAutoScrollNoticeShown()
+        if (result == SnackbarResult.ActionPerformed) currentActions.onAutoScrollModeAccepted()
     }
 }
 
@@ -501,13 +529,13 @@ private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions, pageT
                     itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     PageButton(uiState, forward = false, actions.onPageButtonClick)
-                    ReaderToolbar(actions, pageTheme)
+                    ReaderToolbar(actions, pageTheme, uiState.canAutoScroll)
                     PageButton(uiState, forward = true, actions.onPageButtonClick)
                 }
             } else {
                 PositionSlider(uiState, actions)
                 if (uiState.isScreenReaderOn) PageButtons(uiState, actions.onPageButtonClick)
-                ReaderToolbar(actions, pageTheme)
+                ReaderToolbar(actions, pageTheme, uiState.canAutoScroll)
             }
         }
     }
@@ -551,7 +579,7 @@ private fun ColumnScope.PositionSlider(uiState: ReaderUiState, actions: ReaderAc
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ReaderToolbar(actions: ReaderActions, pageTheme: PageTheme) {
+private fun ReaderToolbar(actions: ReaderActions, pageTheme: PageTheme, canAutoScroll: Boolean) {
     // Standard colors would vanish into the panel behind it.
     HorizontalFloatingToolbar(
         expanded = true,
@@ -581,8 +609,19 @@ private fun ReaderToolbar(actions: ReaderActions, pageTheme: PageTheme) {
         actions.onRotateClick?.let {
             TooltipIconButton(R.drawable.ic_screen_rotation, stringResource(R.string.reader_rotate), onClick = it)
         }
+        if (canAutoScroll) {
+            TooltipIconButton(
+                R.drawable.ic_auto_scroll,
+                stringResource(R.string.auto_scroll_start),
+                onClick = actions.onAutoScrollClick
+            )
+        }
     }
 }
+
+// Only scrolled pages can scroll by themselves, and a screen reader does its own moving.
+private val ReaderUiState.canAutoScroll: Boolean
+    get() = settings.readingMode == ReadingMode.SCROLL && !isFixedLayout && !isScreenReaderOn
 
 // A screen reader cannot use the tap zones or swipe the page reliably, so turning gets its own buttons.
 @Composable

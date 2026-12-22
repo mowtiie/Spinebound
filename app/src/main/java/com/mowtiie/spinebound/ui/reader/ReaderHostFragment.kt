@@ -78,6 +78,12 @@ class ReaderHostFragment : Fragment() {
 
         fun onPageSwiped(up: Boolean)
 
+        // The page was touched while it was scrolling by itself.
+        fun onAutoScrollTouched()
+
+        // The book's end, or a page that cannot be scrolled.
+        fun onAutoScrollEnded()
+
         // atEnd is true while the last page of the book is showing.
         fun onEndChanged(atEnd: Boolean)
 
@@ -109,6 +115,8 @@ class ReaderHostFragment : Fragment() {
         }
     var isBrightnessSwipeEnabled = false
     var isPageSwipeEnabled = false
+    private var autoScrollSpeed: Int? = null
+    private var autoScrollJob: Job? = null
     private var isSelecting = false
     private var isPageDrawn = false
     private var drawnJob: Job? = null
@@ -168,7 +176,9 @@ class ReaderHostFragment : Fragment() {
             onEdgeSwipe = { callbacks?.onBrightnessDragged(it) },
             onEdgeSwipeEnded = { callbacks?.onBrightnessDragEnded() },
             isPageSwipeEnabled = { isPageSwipeEnabled && !isSelecting },
-            onPageSwipe = { callbacks?.onPageSwiped(it) }
+            onPageSwipe = { callbacks?.onPageSwiped(it) },
+            isAutoScrolling = { autoScrollSpeed != null },
+            onAutoScrollTouch = { callbacks?.onAutoScrollTouched() }
         ).apply {
             addView(FragmentContainerView(inflater.context).apply { id = R.id.reader_navigator_container })
         }
@@ -213,6 +223,58 @@ class ReaderHostFragment : Fragment() {
         attach()
         if (hasChanged && !isStale) restyle(id)
     }
+
+    // Scrolls the page by itself at so many dp a second; null stops it.
+    fun setAutoScroll(dpPerSecond: Int?) {
+        if (dpPerSecond == autoScrollSpeed) return
+        val wasScrolling = autoScrollSpeed != null
+        autoScrollSpeed = dpPerSecond
+        // A new speed is picked up by the loop that is running.
+        if (wasScrolling && dpPerSecond != null) return
+        if (dpPerSecond != null) {
+            runAutoScroll()
+            return
+        }
+        autoScrollJob?.cancel()
+        val current = navigator ?: return
+        viewLifecycleOwner.lifecycleScope.launch { evaluate(current, AutoScroll.STOP_SCRIPT) }
+    }
+
+    // Also for a new view, as after a rotation, which can come after the speed was asked for.
+    private fun runAutoScroll() {
+        autoScrollJob?.cancel()
+        if (autoScrollSpeed == null || navigator == null) return
+        autoScrollJob = viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { autoScroll() }
+        }
+    }
+
+    private suspend fun autoScroll() {
+        // A reflow still being put right goes first, or the place it is after would be lost.
+        settleJob?.join()
+        while (true) {
+            val current = navigator ?: return
+            val speed = autoScrollSpeed ?: return
+            val session = sessionId?.let { sessions.get(it) } ?: return
+            if (isVerticalText(current)) break
+            hasUserMoved = true
+            val state = AutoScroll.parse(evaluate(current, AutoScroll.script(speed)))
+            if (state?.isAtEnd == true) {
+                if (isInLastFile(session, current.currentLocator.value)) break
+                // Time to read what the end left on screen, and then the top of the next file.
+                delay(readingMillis(state.viewportHeight, END_SHARE))
+                current.goForward(false)
+                delay(readingMillis(state.viewportHeight, START_SHARE))
+            } else {
+                delay(AUTO_SCROLL_POLL_MILLIS)
+            }
+        }
+        callbacks?.onAutoScrollEnded()
+    }
+
+    // How long that share of the screen takes to pass at this speed.
+    private fun readingMillis(viewportHeight: Int, share: Float): Long =
+        (viewportHeight * share * 1000 / (autoScrollSpeed ?: 1)).toLong().coerceAtMost(MAX_HOLD_MILLIS)
 
     // New preferences reflow the book. The movement that follows is not the reader's, so it is not saved, and
     // the page is checked against the place they were at.
@@ -374,6 +436,7 @@ class ReaderHostFragment : Fragment() {
         // For every new view, not only a new navigator: rotating recreates the view a second time.
         session.position?.let { settle(current, it) }
         followScreenReader()
+        runAutoScroll()
         positionJob?.cancel()
         positionJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -652,6 +715,10 @@ class ReaderHostFragment : Fragment() {
         const val SCREEN_READER_REST_MILLIS = 1_500L
         const val KEY_SESSION = "reader_session"
         const val NAVIGATOR_TAG = "epub_navigator"
+        const val AUTO_SCROLL_POLL_MILLIS = 500L
+        const val END_SHARE = 0.6f
+        const val START_SHARE = 0.3f
+        const val MAX_HOLD_MILLIS = 30_000L
         const val SEARCH_GROUP = "search"
 
         // Readium's stylesheet honors a requested column count only from 960dp, or at 576 to 752dp in
@@ -678,8 +745,12 @@ private class DragWatchingLayout(
     private val onEdgeSwipe: (Float) -> Unit,
     private val onEdgeSwipeEnded: () -> Unit,
     private val isPageSwipeEnabled: () -> Boolean,
-    private val onPageSwipe: (up: Boolean) -> Unit
+    private val onPageSwipe: (up: Boolean) -> Unit,
+    private val isAutoScrolling: () -> Boolean,
+    private val onAutoScrollTouch: () -> Unit
 ) : FrameLayout(context) {
+    private var isStoppingTouch = false
+
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val edge = EDGE_DP * resources.displayMetrics.density
     private var downX = 0f
@@ -691,6 +762,12 @@ private class DragWatchingLayout(
     private val swipeDistance = SWIPE_DP * resources.displayMetrics.density
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // A touch on a page that is scrolling itself only stops it, and is not also a tap or a drag.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            isStoppingTouch = isAutoScrolling()
+            if (isStoppingTouch) onAutoScrollTouch()
+        }
+        if (isStoppingTouch) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x

@@ -36,6 +36,8 @@ class ReaderControlsViewModel @Inject constructor(
 
     fun onStatusHoldSelected(index: Int, action: ReaderAction) = app { setStatusHoldAction(index, action) }
 
+    fun onAutoScrollSpeedSelected(speed: Int) = app { setAutoScrollSpeed(speed) }
+
     fun onBrightnessSwipeChanged(enabled: Boolean) {
         viewModelScope.launch { readerPreferencesRepository.setBrightnessSwipe(enabled) }
     }

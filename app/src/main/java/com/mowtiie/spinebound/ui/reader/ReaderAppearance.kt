@@ -29,6 +29,8 @@ data class ReaderAppearance(
     val pageColor: Int = theme.pageColor,
     val textColor: Int = theme.textColor,
     val isCustomColors: Boolean = false,
+    // Takes a strip under the page. Hidden with a screen reader, whose controls lie there.
+    val hasStatusBar: Boolean = false,
     val fontSize: Float = 1f,
     val font: ReaderFont = ReaderFont.PUBLISHER_DEFAULT,
     // Null leaves the book's own value.
@@ -83,6 +85,7 @@ private fun appearance(
     pageColor = if (isCustom) settings.pageColor else theme.pageColor,
     textColor = if (isCustom) settings.textColor else theme.textColor,
     isCustomColors = isCustom,
+    hasStatusBar = settings.statusBar && !isScreenReaderOn,
     fontSize = settings.fontSize,
     font = settings.font,
     fontWeight = settings.fontWeight.takeIf { it != ReaderValue.FONT_WEIGHT.default }

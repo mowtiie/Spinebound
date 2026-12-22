@@ -8,6 +8,7 @@ import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BuiltInLook
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
+import com.mowtiie.spinebound.domain.model.MIN_BRIGHTNESS
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -15,6 +16,7 @@ import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.domain.model.SettingsGroup
+import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
 import com.mowtiie.spinebound.domain.model.isShowing
@@ -1088,5 +1090,34 @@ class ReaderViewModelTest {
         val settings = state(viewModel).settings
         assertEquals(ReaderTheme.CUSTOM, settings.theme)
         assertEquals(WHITE to BLACK, settings.textColor to settings.pageColor)
+    }
+
+    @Test
+    fun `a brightness swipe shows as it moves and is kept when the finger lifts`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        runCurrent()
+
+        viewModel.onBrightnessDragged(0.25f, from = 0.5f)
+        viewModel.onBrightnessDragged(-5f, from = 0.9f)
+
+        assertEquals(MIN_BRIGHTNESS, state(viewModel).brightnessDrag)
+        assertNull(readerPreferences.settings.value.brightness)
+
+        viewModel.onBrightnessDragEnded()
+
+        assertNull(state(viewModel).brightnessDrag)
+        assertEquals(MIN_BRIGHTNESS, state(viewModel).settings.brightness)
+    }
+
+    @Test
+    fun `status bar items are switched one at a time`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        runCurrent()
+
+        viewModel.onStatusItemToggled(StatusItem.CLOCK)
+        assertFalse(StatusItem.CLOCK in state(viewModel).settings.statusItems)
+
+        viewModel.onStatusItemToggled(StatusItem.CLOCK)
+        assertTrue(StatusItem.CLOCK in state(viewModel).settings.statusItems)
     }
 }

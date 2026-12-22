@@ -93,7 +93,12 @@ internal fun ValueFields(
     val perRow = if (LocalDensity.current.fontScale > LARGE_FONT_SCALE) 2 else values.size
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         values.chunked(perRow).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Level along the bottom, where one label wraps and its neighbor's does not.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
                 row.forEach { value ->
                     LabeledField(value, settings[value], isTyping, Modifier.weight(1f)) { onChanged(value, it) }
                 }

@@ -89,6 +89,11 @@ class ReaderHostFragment : Fragment() {
 
         // The reader tapped a passage that is already marked.
         fun onHighlightTapped(id: Long)
+
+        // A swipe up or down the left edge. change is a share of the page's height, up being more.
+        fun onBrightnessDragged(change: Float)
+
+        fun onBrightnessDragEnded()
     }
 
     @Inject
@@ -100,6 +105,7 @@ class ReaderHostFragment : Fragment() {
             field = value
             value?.onPageDrawnChanged(isPageDrawn)
         }
+    var isBrightnessSwipeEnabled = false
     private var isPageDrawn = false
     private var drawnJob: Job? = null
     private var navigatorTrace: Int? = null
@@ -147,11 +153,17 @@ class ReaderHostFragment : Fragment() {
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
-        DragWatchingLayout(inflater.context) {
-            hasUserMoved = true
-            // The reader has taken over; a repeated jump must not pull the page back.
-            jumpJob?.cancel()
-        }.apply {
+        DragWatchingLayout(
+            inflater.context,
+            onDrag = {
+                hasUserMoved = true
+                // The reader has taken over; a repeated jump must not pull the page back.
+                jumpJob?.cancel()
+            },
+            isEdgeSwipeEnabled = { isBrightnessSwipeEnabled },
+            onEdgeSwipe = { callbacks?.onBrightnessDragged(it) },
+            onEdgeSwipeEnded = { callbacks?.onBrightnessDragEnded() }
+        ).apply {
             addView(FragmentContainerView(inflater.context).apply { id = R.id.reader_navigator_container })
         }
 
@@ -648,21 +660,68 @@ class HighlightMark(
 )
 
 // Notices a drag on the page without taking it away from the navigator. A tap alone moves nothing; the taps
-// that turn pages arrive as commands.
-private class DragWatchingLayout(context: Context, private val onDrag: () -> Unit) : FrameLayout(context) {
+// that turn pages arrive as commands. The one drag it does take is up or down the left edge, when asked to.
+private class DragWatchingLayout(
+    context: Context,
+    private val onDrag: () -> Unit,
+    private val isEdgeSwipeEnabled: () -> Boolean,
+    private val onEdgeSwipe: (Float) -> Unit,
+    private val onEdgeSwipeEnded: () -> Unit
+) : FrameLayout(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val edge = EDGE_DP * resources.displayMetrics.density
     private var downX = 0f
     private var downY = 0f
+    private var lastY = 0f
+    private var mayBeEdgeSwipe = false
+    private var isEdgeSwipe = false
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 downY = event.y
+                mayBeEdgeSwipe = isEdgeSwipeEnabled() && event.x < edge
             }
 
-            MotionEvent.ACTION_MOVE -> if (abs(event.x - downX) > slop || abs(event.y - downY) > slop) onDrag()
+            MotionEvent.ACTION_MOVE -> {
+                if (isEdgeSwipe) {
+                    onEdgeSwipe((lastY - event.y) / height)
+                    lastY = event.y
+                    return true
+                }
+                val across = abs(event.x - downX)
+                val along = abs(event.y - downY)
+                if (mayBeEdgeSwipe && along > slop && along > across) {
+                    isEdgeSwipe = true
+                    lastY = event.y
+                    cancelChildren(event)
+                    return true
+                }
+                if (across > slop || along > slop) {
+                    mayBeEdgeSwipe = false
+                    onDrag()
+                }
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (isEdgeSwipe) {
+                isEdgeSwipe = false
+                onEdgeSwipeEnded()
+                return true
+            }
         }
-        return super.dispatchTouchEvent(event)
+        return if (isEdgeSwipe) true else super.dispatchTouchEvent(event)
+    }
+
+    // The navigator saw the finger go down, and must not take it for a tap or a long press.
+    private fun cancelChildren(event: MotionEvent) {
+        val cancel = MotionEvent.obtain(event)
+        cancel.action = MotionEvent.ACTION_CANCEL
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+    }
+
+    private companion object {
+        const val EDGE_DP = 32
     }
 }

@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.mowtiie.spinebound.domain.model.BuiltInLook
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
+import com.mowtiie.spinebound.domain.model.MIN_BRIGHTNESS
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -16,6 +17,7 @@ import com.mowtiie.spinebound.domain.model.isShowing
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -162,5 +164,33 @@ class ReaderPreferencesRepositoryTest : PreferencesTest() {
         assertEquals(ReaderValue.LINE_SPACING.max, style.lineSpacing)
         assertEquals(ReaderFont.PUBLISHER_DEFAULT, style.font)
         assertEquals(0xFF000000.toInt(), style.pageColor)
+    }
+
+    @Test
+    fun `the status bar, brightness and warmth are kept in range, and a reset clears them`() = runTest {
+        val repository = DefaultReaderPreferencesRepository(createDataStore())
+
+        repository.setStatusBar(true)
+        repository.setStatusItems(emptySet())
+        repository.setBrightness(0f)
+        repository.setBrightnessSwipe(true)
+        repository.setWarmth(3f)
+
+        assertEquals(
+            ReaderSettings(
+                statusBar = true,
+                statusItems = emptySet(),
+                brightness = MIN_BRIGHTNESS,
+                brightnessSwipe = true,
+                warmth = 1f
+            ),
+            repository.settings.first()
+        )
+
+        repository.setBrightness(null)
+        assertNull(repository.settings.first().brightness)
+
+        repository.resetToDefaults()
+        assertEquals(ReaderSettings(), repository.settings.first())
     }
 }

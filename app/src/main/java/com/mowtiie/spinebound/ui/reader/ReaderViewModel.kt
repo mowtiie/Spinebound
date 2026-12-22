@@ -20,6 +20,7 @@ import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.LookStyle
+import com.mowtiie.spinebound.domain.model.MIN_BRIGHTNESS
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -28,6 +29,7 @@ import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.domain.model.SettingsGroup
+import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
 import com.mowtiie.spinebound.domain.model.isShowing
@@ -335,6 +337,10 @@ class ReaderViewModel @Inject constructor(
 
     fun onPageShown(shownPage: ShownPage) {
         page = shownPage
+        val metrics = shownPage.metrics as? PageMetrics
+        state.update { current ->
+            current.copy(chapterPage = metrics?.let { ChapterPage(it.page + 1, it.pageCount) })
+        }
         markPage()
     }
 
@@ -569,6 +575,35 @@ class ReaderViewModel @Inject constructor(
 
     fun onLookNoticeShown() = state.update { it.copy(lookNotice = null) }
 
+    // The status bar takes room from the page, which reflows.
+    fun onStatusBarChanged(shown: Boolean) = change { setStatusBar(shown) }
+
+    fun onStatusItemToggled(item: StatusItem) {
+        val items = readerSettings.statusItems
+        keep { setStatusItems(if (item in items) items - item else items + item) }
+    }
+
+    fun onBrightnessChanged(brightness: Float?) = keep { setBrightness(brightness) }
+
+    fun onBrightnessSwipeChanged(enabled: Boolean) = keep { setBrightnessSwipe(enabled) }
+
+    fun onWarmthChanged(warmth: Float) = keep { setWarmth(warmth) }
+
+    // change is a share of the page's height, and from the brightness to start at if none is set yet.
+    fun onBrightnessDragged(change: Float, from: Float) = state.update {
+        val start = it.brightnessDrag ?: readerSettings.brightness ?: from
+        it.copy(brightnessDrag = (start + change).coerceIn(MIN_BRIGHTNESS, 1f))
+    }
+
+    fun onBrightnessDragEnded() {
+        val brightness = state.value.brightnessDrag ?: return
+        viewModelScope.launch {
+            readerPreferencesRepository.setBrightness(brightness)
+            // Only now, so the screen does not flash back to what it was.
+            state.update { it.copy(brightnessDrag = null) }
+        }
+    }
+
     fun onFontSizeChanged(size: Float) {
         val snapped = snapFontSize(size)
         if (snapped != readerSettings.fontSize) change { setFontSize(snapped) }
@@ -615,6 +650,11 @@ class ReaderViewModel @Inject constructor(
     fun onNoticeShown() = state.update { it.copy(showPublisherStylesNotice = false) }
 
     fun onLongChaptersNoticeShown() = state.update { it.copy(isLongChaptersNoticeGiven = true) }
+
+    // For settings that leave the text where it is.
+    private fun keep(write: suspend ReaderPreferencesRepository.() -> Unit) {
+        viewModelScope.launch { readerPreferencesRepository.write() }
+    }
 
     private fun change(write: suspend ReaderPreferencesRepository.() -> Unit) {
         // A notice about how the book opened is out of date once the reader changes settings themselves.

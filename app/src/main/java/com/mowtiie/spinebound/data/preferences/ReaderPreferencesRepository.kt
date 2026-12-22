@@ -7,9 +7,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.LookStyle
+import com.mowtiie.spinebound.domain.model.MIN_BRIGHTNESS
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
@@ -17,6 +19,7 @@ import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SettingsGroup
+import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.lineSpacingNamed
 import com.mowtiie.spinebound.domain.model.sideMarginNamed
@@ -40,6 +43,17 @@ interface ReaderPreferencesRepository {
 
     // Not one of the display settings, so resetting those leaves the looks.
     suspend fun setSavedLooks(looks: List<SavedLook>)
+
+    suspend fun setStatusBar(shown: Boolean)
+
+    suspend fun setStatusItems(items: Set<StatusItem>)
+
+    // Null leaves the brightness to the system.
+    suspend fun setBrightness(brightness: Float?)
+
+    suspend fun setBrightnessSwipe(enabled: Boolean)
+
+    suspend fun setWarmth(warmth: Float)
 
     suspend fun setFontSize(fontSize: Float)
 
@@ -105,6 +119,25 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
     override suspend fun setSavedLooks(looks: List<SavedLook>) =
         set(SAVED_LOOKS, json.encodeToString(looks.map { it.toStored() }))
 
+    override suspend fun setStatusBar(shown: Boolean) = set(STATUS_BAR, shown)
+
+    override suspend fun setStatusItems(items: Set<StatusItem>) =
+        set(STATUS_ITEMS, items.mapTo(mutableSetOf()) { it.name })
+
+    override suspend fun setBrightness(brightness: Float?) {
+        dataStore.edit {
+            if (brightness == null) {
+                it.remove(BRIGHTNESS)
+            } else {
+                it[BRIGHTNESS] = brightness.coerceIn(MIN_BRIGHTNESS, 1f)
+            }
+        }
+    }
+
+    override suspend fun setBrightnessSwipe(enabled: Boolean) = set(BRIGHTNESS_SWIPE, enabled)
+
+    override suspend fun setWarmth(warmth: Float) = set(WARMTH, warmth.coerceIn(0f, 1f))
+
     override suspend fun setFontSize(fontSize: Float) = set(FONT_SIZE, fontSize)
 
     override suspend fun setFont(font: ReaderFont) = set(FONT_FAMILY, font.name)
@@ -128,7 +161,8 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
     // Removes only the reader's keys: the app preferences share the same store.
     override suspend fun resetToDefaults() = remove(
         SettingsGroup.entries.flatMap { it.keys } +
-            listOf(READER_THEME, TEXT_COLOR, PAGE_COLOR, READING_MODE, PUBLISHER_STYLES)
+            listOf(READER_THEME, TEXT_COLOR, PAGE_COLOR, READING_MODE, PUBLISHER_STYLES) +
+            listOf(STATUS_BAR, STATUS_ITEMS, BRIGHTNESS, BRIGHTNESS_SWIPE, WARMTH)
     )
 
     private suspend fun remove(keys: List<Preferences.Key<*>>) {
@@ -179,6 +213,13 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
             textColor = this[TEXT_COLOR] ?: defaults.textColor,
             pageColor = this[PAGE_COLOR] ?: defaults.pageColor,
             savedLooks = savedLooks(),
+            statusBar = this[STATUS_BAR] ?: defaults.statusBar,
+            statusItems = this[STATUS_ITEMS]
+                ?.mapNotNullTo(mutableSetOf()) { name -> StatusItem.entries.firstOrNull { it.name == name } }
+                ?: defaults.statusItems,
+            brightness = this[BRIGHTNESS]?.coerceIn(MIN_BRIGHTNESS, 1f),
+            brightnessSwipe = this[BRIGHTNESS_SWIPE] ?: defaults.brightnessSwipe,
+            warmth = this[WARMTH]?.coerceIn(0f, 1f) ?: defaults.warmth,
             textAlignment = enum(TEXT_ALIGNMENT, defaults.textAlignment),
             readingMode = enum(READING_MODE, defaults.readingMode),
             publisherStyles = this[PUBLISHER_STYLES] ?: defaults.publisherStyles,
@@ -201,6 +242,11 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
         const val KEY_TEXT_COLOR = "custom_text_color"
         const val KEY_PAGE_COLOR = "custom_page_color"
         const val KEY_SAVED_LOOKS = "saved_looks"
+        private val STATUS_BAR = booleanPreferencesKey("status_bar")
+        private val STATUS_ITEMS = stringSetPreferencesKey("status_items")
+        private val BRIGHTNESS = floatPreferencesKey("brightness")
+        private val BRIGHTNESS_SWIPE = booleanPreferencesKey("brightness_swipe")
+        private val WARMTH = floatPreferencesKey("warmth")
         private val TEXT_COLOR = intPreferencesKey(KEY_TEXT_COLOR)
         private val PAGE_COLOR = intPreferencesKey(KEY_PAGE_COLOR)
         private val SAVED_LOOKS = stringPreferencesKey(KEY_SAVED_LOOKS)

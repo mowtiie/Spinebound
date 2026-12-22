@@ -50,6 +50,9 @@ enum class HighlightColor { YELLOW, GREEN, BLUE, PINK }
 // Filled behind the words, or a line under, through or waving under them. Names are stored.
 enum class HighlightStyle { HIGHLIGHT, UNDERLINE, STRIKETHROUGH, SQUIGGLY }
 
+// What the status bar under the page can say.
+enum class StatusItem { CHAPTER, PAGE, PERCENT, CLOCK, BATTERY }
+
 enum class ReaderTheme { AUTO, DAY, SEPIA, NIGHT, CUSTOM }
 
 enum class ReaderFont { PUBLISHER_DEFAULT, SERIF, SANS_SERIF }

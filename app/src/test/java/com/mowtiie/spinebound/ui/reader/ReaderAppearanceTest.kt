@@ -111,4 +111,18 @@ class ReaderAppearanceTest {
         assertEquals(1f, contrast(WHITE, WHITE), 0.01f)
         assertEquals(21f, contrast(BLACK, WHITE), 0.01f)
     }
+
+    @Test
+    fun `the status bar takes room only when on and no screen reader is`() {
+        assertFalse(appearance(ReaderSettings()).hasStatusBar)
+        assertTrue(appearance(ReaderSettings(statusBar = true)).hasStatusBar)
+        val spoken = readerAppearance(
+            ReaderSettings(statusBar = true),
+            isAppDark = false,
+            isWideLandscape = false,
+            isFixedLayout = false,
+            isScreenReaderOn = true
+        )
+        assertFalse(spoken.hasStatusBar)
+    }
 }

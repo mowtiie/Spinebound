@@ -112,6 +112,11 @@ private const val JUMP_BACK_MILLIS = 10_000L
 // As faint as small text can be and still reach 4.5:1 on every page color.
 private const val FAINT_ALPHA = 0.6f
 
+private val WARM_TINT = Color(0xFFFF8A00)
+
+// Fully warm still leaves dark text well apart from a light page.
+private const val WARM_MAX_ALPHA = 0.35f
+
 @Composable
 fun ReaderScreen(
     uiState: ReaderUiState,
@@ -155,6 +160,10 @@ fun ReaderScreen(
         }
         if (uiState.status == ReaderStatus.READING && !uiState.isPageDrawn) Loading(Modifier.align(Alignment.Center))
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        // Over everything here, and takes no touches.
+        if (uiState.status == ReaderStatus.READING && uiState.settings.warmth > 0f) {
+            Box(Modifier.matchParentSize().background(WARM_TINT.copy(alpha = uiState.settings.warmth * WARM_MAX_ALPHA)))
+        }
     }
 }
 
@@ -239,6 +248,7 @@ private fun Reading(
             // Padded for the cutout only. The system bars lie over the page when shown: making room for them
             // would reflow the text, and Android 10 does not report their size reliably while hidden.
             // With a screen reader the controls stay, so the page is laid out between them instead.
+            val hasStatusBar = uiState.settings.statusBar && !uiState.isScreenReaderOn
             val pagePadding = if (uiState.isScreenReaderOn) {
                 with(LocalDensity.current) {
                     Modifier
@@ -252,10 +262,22 @@ private fun Reading(
             } else {
                 Modifier
                     .windowInsetsPadding(WindowInsets.displayCutout)
-                    .padding(vertical = pageMargin)
+                    .padding(top = pageMargin, bottom = pageMargin + if (hasStatusBar) statusBarHeight() else 0.dp)
             }
             Box(Modifier.fillMaxSize().then(pagePadding)) { page() }
-            if (!uiState.showsControls) FaintProgress(uiState.progression, pageColor, textColor)
+            if (hasStatusBar) {
+                StatusBar(
+                    items = uiState.settings.statusItems,
+                    chapterTitle = uiState.chapterTitle ?: uiState.bookTitle,
+                    chapterPage = uiState.chapterPage,
+                    progression = uiState.progression,
+                    color = faintInk(pageColor, textColor),
+                    modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.displayCutout)
+                )
+            } else if (!uiState.showsControls) {
+                FaintProgress(uiState.progression, pageColor, textColor)
+            }
+            uiState.brightnessDrag?.let { BrightnessLevel(it) }
             Controls(
                 uiState = uiState,
                 actions = actions,
@@ -352,12 +374,31 @@ private fun LookNoticeSnackbar(notice: LookNotice?, hostState: SnackbarHostState
     }
 }
 
-@Composable
-private fun BoxScope.FaintProgress(progression: Float, pageColor: Color, textColor: Color) {
-    // Faded, unless that would be too faint to read on these colors.
+// Faded, unless that would be too faint to read on these colors.
+private fun faintInk(pageColor: Color, textColor: Color): Color {
     val ink = if (isDark(pageColor.toArgb())) Color.White else Color.Black
     val faded = blend(ink.toArgb(), pageColor.toArgb(), FAINT_ALPHA)
-    val color = if (contrast(faded, pageColor.toArgb()) >= READABLE_CONTRAST) Color(faded) else textColor
+    return if (contrast(faded, pageColor.toArgb()) >= READABLE_CONTRAST) Color(faded) else textColor
+}
+
+// Shown while the left edge is being swiped.
+@Composable
+private fun BoxScope.BrightnessLevel(brightness: Float) {
+    Surface(
+        color = MaterialTheme.colorScheme.inverseSurface,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.align(Alignment.Center)
+    ) {
+        Text(
+            text = stringResource(R.string.reader_brightness_level, (brightness * 100).roundToInt()),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.titleMedium
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.FaintProgress(progression: Float, pageColor: Color, textColor: Color) {
     Text(
         text = stringResource(R.string.library_progress_percent, (progression * 100).roundToInt()),
         modifier = Modifier
@@ -365,7 +406,7 @@ private fun BoxScope.FaintProgress(progression: Float, pageColor: Color, textCol
             .windowInsetsPadding(WindowInsets.displayCutout)
             .padding(horizontal = 16.dp),
         style = MaterialTheme.typography.labelSmall,
-        color = color
+        color = faintInk(pageColor, textColor)
     )
 }
 

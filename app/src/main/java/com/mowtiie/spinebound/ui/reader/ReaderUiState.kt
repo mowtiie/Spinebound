@@ -12,6 +12,8 @@ import org.readium.r2.shared.publication.Locator
 enum class ReaderStatus { LOADING, READING, MISSING, UNREADABLE, GONE }
 
 // What the reader can take back after marking or unmarking a passage.
+data class ChapterPage(val page: Int, val pageCount: Int)
+
 // What just happened to the looks, with what it takes to undo it.
 sealed interface LookNotice {
     data class Applied(val previous: ReaderSettings) : LookNotice
@@ -71,6 +73,10 @@ data class ReaderUiState(
     val focusesHighlightNote: Boolean = false,
     val highlightNotice: HighlightNotice? = null,
     val lookNotice: LookNotice? = null,
+    // Null where the chapter has no pages to count: scrolling, and pages the book draws itself.
+    val chapterPage: ChapterPage? = null,
+    // The brightness under the finger, while the left edge is being swiped.
+    val brightnessDrag: Float? = null,
     // The bookmarks on the screen being shown.
     val pageBookmarks: List<Bookmark> = emptyList(),
     // Asking for an optional note before the page is bookmarked.

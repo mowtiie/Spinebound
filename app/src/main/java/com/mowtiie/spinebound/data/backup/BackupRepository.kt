@@ -38,6 +38,7 @@ import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SortDirection
+import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.domain.model.lineSpacingNamed
@@ -355,6 +356,10 @@ private fun ReaderSettings.toBackup() = ReaderSettingsBackup(
     textColor = textColor,
     pageColor = pageColor,
     savedLooks = savedLooks.map { it.toStored() },
+    statusBar = statusBar,
+    statusItems = statusItems.map { it.name },
+    brightnessSwipe = brightnessSwipe,
+    warmth = warmth,
     textAlignment = textAlignment.name,
     readingMode = readingMode.name,
     publisherStyles = publisherStyles
@@ -396,6 +401,11 @@ private suspend fun ReaderSettingsBackup.applyTo(preferences: ReaderPreferencesR
     val themeHere = preferences.settings.first().theme
     if (textColor != null && pageColor != null) preferences.setColors(textColor, pageColor)
     preferences.setTheme(enumOrNull<ReaderTheme>(theme) ?: themeHere)
+    // The brightness stays as it is on this device.
+    statusBar?.let { preferences.setStatusBar(it) }
+    statusItems?.let { names -> preferences.setStatusItems(names.mapNotNull { enumOrNull<StatusItem>(it) }.toSet()) }
+    brightnessSwipe?.let { preferences.setBrightnessSwipe(it) }
+    warmth?.takeIf { it.isFinite() }?.let { preferences.setWarmth(it) }
     fontSize?.takeIf { it.isFinite() }?.let { preferences.setFontSize(it.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)) }
     enumOrNull<ReaderFont>(font)?.let { preferences.setFont(it) }
     val numbers = mapOf(

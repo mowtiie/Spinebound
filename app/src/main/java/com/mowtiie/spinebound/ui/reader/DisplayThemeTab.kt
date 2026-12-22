@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -22,9 +23,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,10 +39,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -48,11 +54,13 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.BuiltInLook
 import com.mowtiie.spinebound.domain.model.LookStyle
+import com.mowtiie.spinebound.domain.model.MIN_BRIGHTNESS
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.isShowing
 import com.mowtiie.spinebound.ui.components.SectionTitle
+import com.mowtiie.spinebound.ui.components.TooltipIconButton
 
 private const val MAX_NAME_LENGTH = 24
 
@@ -86,6 +94,10 @@ internal fun ThemeTab(settings: ReaderSettings, textColor: Int, pageColor: Int, 
             }
             if (isEditingColors) ColorEditor(settings.textColor, settings.pageColor, actions.onColorsChanged)
         }
+        SectionDivider()
+        Brightness(settings, actions)
+        SectionDivider()
+        Warmth(settings.warmth, actions.onWarmthChanged)
     }
     menuFor?.let { name ->
         LookMenu(
@@ -121,6 +133,59 @@ internal fun ThemeTab(settings: ReaderSettings, textColor: Int, pageColor: Int, 
             onDismiss = { naming = null }
         )
     }
+}
+
+@Composable
+private fun Brightness(settings: ReaderSettings, actions: DisplayActions) {
+    val context = LocalContext.current
+    val brightness = settings.brightness
+    SectionTitle(R.string.display_brightness)
+    SwitchRow(R.string.display_brightness_system, brightness == null) { useSystem ->
+        actions.onBrightnessChanged(if (useSystem) null else systemBrightness(context))
+    }
+    if (brightness != null) {
+        LevelSlider(R.string.display_brightness, brightness, MIN_BRIGHTNESS..1f, actions.onBrightnessChanged)
+    }
+    SwitchRow(R.string.display_brightness_swipe, settings.brightnessSwipe, actions.onBrightnessSwipeChanged)
+}
+
+@Composable
+private fun Warmth(warmth: Float, onChanged: (Float) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SectionTitle(R.string.display_warmth, Modifier.weight(1f))
+        if (warmth > 0f) {
+            TooltipIconButton(
+                icon = R.drawable.ic_undo,
+                label = stringResource(R.string.display_reset_group, stringResource(R.string.display_warmth)),
+                onClick = { onChanged(0f) }
+            )
+        }
+    }
+    LevelSlider(R.string.display_warmth, warmth, 0f..1f, onChanged)
+}
+
+// Follows the finger, so the light changes as it moves.
+@Composable
+private fun LevelSlider(
+    @StringRes label: Int,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChanged: (Float) -> Unit
+) {
+    val name = stringResource(label)
+    val state = rememberSliderState(value = value, trackRange = range)
+    LaunchedEffect(value) { state.value = value }
+    Slider(
+        state = state,
+        onValueChange = {
+            state.value = it
+            onChanged(it)
+        },
+        modifier = Modifier.semantics { contentDescription = name }
+    )
 }
 
 @Composable

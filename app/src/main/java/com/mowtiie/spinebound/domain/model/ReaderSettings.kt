@@ -9,6 +9,9 @@ const val MAX_FONT_SIZE = 2.0f
 const val DEFAULT_CUSTOM_TEXT_COLOR = 0xFF3A2F26.toInt()
 const val DEFAULT_CUSTOM_PAGE_COLOR = 0xFFF3E9D2.toInt()
 
+// Never quite dark, or there would be no seeing how to undo it.
+const val MIN_BRIGHTNESS = 0.05f
+
 // The numbers the reader picks for the page, each on its own steps.
 enum class ReaderValue(
     val min: Float,
@@ -68,7 +71,14 @@ data class ReaderSettings(
     // Used while the theme is custom.
     val textColor: Int = DEFAULT_CUSTOM_TEXT_COLOR,
     val pageColor: Int = DEFAULT_CUSTOM_PAGE_COLOR,
-    val savedLooks: List<SavedLook> = emptyList()
+    val savedLooks: List<SavedLook> = emptyList(),
+    val statusBar: Boolean = false,
+    val statusItems: Set<StatusItem> = StatusItem.entries.toSet(),
+    // How bright the reader is, from MIN_BRIGHTNESS to 1. Null leaves it to the system.
+    val brightness: Float? = null,
+    val brightnessSwipe: Boolean = false,
+    // How much amber is laid over the reader, from 0 to 1.
+    val warmth: Float = 0f
 ) {
     val isHyphenated: Boolean
         get() = !publisherStyles && (hyphenation ?: (textAlignment == TextAlignment.JUSTIFIED))

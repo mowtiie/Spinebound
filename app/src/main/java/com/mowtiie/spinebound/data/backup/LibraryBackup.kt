@@ -57,6 +57,10 @@ data class ReaderSettingsBackup(
     val textColor: Int? = null,
     val pageColor: Int? = null,
     val savedLooks: List<StoredLook>? = null,
+    val statusBar: Boolean? = null,
+    val statusItems: List<String>? = null,
+    val brightnessSwipe: Boolean? = null,
+    val warmth: Float? = null,
     val textAlignment: String? = null,
     val readingMode: String? = null,
     val publisherStyles: Boolean? = null

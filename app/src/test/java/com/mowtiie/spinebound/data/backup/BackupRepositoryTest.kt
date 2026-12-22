@@ -21,6 +21,7 @@ import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SortDirection
+import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import kotlinx.coroutines.Dispatchers
@@ -572,5 +573,25 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(ReaderTheme.NIGHT, settings.theme)
         assertEquals(0xFF112233.toInt(), settings.textColor)
         assertEquals(0xFFEEDDCC.toInt(), settings.pageColor)
+    }
+
+    @Test
+    fun `the status bar and warmth come back, and the brightness stays the device's`() = runTest {
+        appPreferences.emit(AppSettings())
+        readerPreferences.setStatusBar(true)
+        readerPreferences.setStatusItems(setOf(StatusItem.CLOCK))
+        readerPreferences.setWarmth(0.4f)
+        readerPreferences.setBrightness(0.2f)
+        repository.export("file:backup")
+
+        readerPreferences.resetToDefaults()
+        readerPreferences.setBrightness(0.7f)
+        repository.import("file:backup")
+
+        val settings = readerPreferences.settings.first()
+        assertTrue(settings.statusBar)
+        assertEquals(setOf(StatusItem.CLOCK), settings.statusItems)
+        assertEquals(0.4f, settings.warmth)
+        assertEquals(0.7f, settings.brightness)
     }
 }

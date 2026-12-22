@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SettingsGroup
+import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.with
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,16 @@ class FakeReaderPreferencesRepository : ReaderPreferencesRepository {
     override suspend fun setStyle(theme: ReaderTheme, style: LookStyle) = settings.update { it.with(style, theme) }
 
     override suspend fun setSavedLooks(looks: List<SavedLook>) = settings.update { it.copy(savedLooks = looks) }
+
+    override suspend fun setStatusBar(shown: Boolean) = settings.update { it.copy(statusBar = shown) }
+
+    override suspend fun setStatusItems(items: Set<StatusItem>) = settings.update { it.copy(statusItems = items) }
+
+    override suspend fun setBrightness(brightness: Float?) = settings.update { it.copy(brightness = brightness) }
+
+    override suspend fun setBrightnessSwipe(enabled: Boolean) = settings.update { it.copy(brightnessSwipe = enabled) }
+
+    override suspend fun setWarmth(warmth: Float) = settings.update { it.copy(warmth = warmth) }
 
     override suspend fun setFontSize(fontSize: Float) = settings.update { it.copy(fontSize = fontSize) }
 

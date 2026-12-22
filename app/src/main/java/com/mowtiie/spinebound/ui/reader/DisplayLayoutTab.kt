@@ -1,18 +1,28 @@
 package com.mowtiie.spinebound.ui.reader
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SettingsGroup
+import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.ui.components.SectionTitle
 
 private val MARGIN_FIELDS = listOf(ReaderValue.SIDE_MARGIN, ReaderValue.VERTICAL_MARGIN)
@@ -31,7 +41,40 @@ internal fun LayoutTab(settings: ReaderSettings, actions: DisplayActions) {
         ConnectedButtons(ReadingMode.entries, settings.readingMode, actions.onReadingModeSelected) {
             Text(stringResource(it.label()))
         }
+
+        SectionDivider()
+        SectionTitle(R.string.display_status_bar)
+        SwitchRow(R.string.display_status_bar_show, settings.statusBar, actions.onStatusBarChanged)
+        if (settings.statusBar) StatusItemChips(settings.statusItems, actions.onStatusItemToggled)
     }
+}
+
+@Composable
+private fun StatusItemChips(shown: Set<StatusItem>, onToggle: (StatusItem) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatusItem.entries.forEach { item ->
+            val isShown = item in shown
+            FilterChip(
+                selected = isShown,
+                onClick = { onToggle(item) },
+                label = { Text(stringResource(item.label())) },
+                leadingIcon = if (isShown) {
+                    { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(FilterChipDefaults.IconSize)) }
+                } else {
+                    null
+                }
+            )
+        }
+    }
+}
+
+@StringRes
+private fun StatusItem.label(): Int = when (this) {
+    StatusItem.CHAPTER -> R.string.status_item_chapter
+    StatusItem.PAGE -> R.string.status_item_page
+    StatusItem.PERCENT -> R.string.status_item_percent
+    StatusItem.CLOCK -> R.string.status_item_clock
+    StatusItem.BATTERY -> R.string.status_item_battery
 }
 
 @StringRes

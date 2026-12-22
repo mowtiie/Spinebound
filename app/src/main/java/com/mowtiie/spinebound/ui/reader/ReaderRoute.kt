@@ -3,6 +3,8 @@ package com.mowtiie.spinebound.ui.reader
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
+import android.view.Window
+import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
@@ -63,7 +66,8 @@ fun ReaderRoute(
     val appearance =
         readerAppearance(uiState.settings, isAppDark, isWideLandscape, uiState.isFixedLayout, isScreenReaderOn)
     var host by remember { mutableStateOf<ReaderHostFragment?>(null) }
-    val callbacks = remember(viewModel) {
+    val context = LocalContext.current
+    val callbacks = remember(viewModel, context) {
         object : ReaderHostFragment.Callbacks {
             override fun onPositionChanged(locator: Locator, byUser: Boolean) =
                 viewModel.onPositionChanged(locator, byUser)
@@ -80,6 +84,11 @@ fun ReaderRoute(
                 viewModel.onHighlightRequested(locator, text, withNote)
 
             override fun onHighlightTapped(id: Long) = viewModel.onHighlightTapped(id)
+
+            override fun onBrightnessDragged(change: Float) =
+                viewModel.onBrightnessDragged(change, systemBrightness(context))
+
+            override fun onBrightnessDragEnded() = viewModel.onBrightnessDragEnded()
         }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -95,6 +104,9 @@ fun ReaderRoute(
     LaunchedEffect(host, uiState.sessionId, appearance) {
         val sessionId = uiState.sessionId ?: return@LaunchedEffect
         host?.show(sessionId, appearance)
+    }
+    LaunchedEffect(host, uiState.settings.brightnessSwipe, isScreenReaderOn) {
+        host?.isBrightnessSwipeEnabled = uiState.settings.brightnessSwipe && !isScreenReaderOn
     }
     LaunchedEffect(host, uiState.command) {
         val command = uiState.command ?: return@LaunchedEffect
@@ -116,7 +128,9 @@ fun ReaderRoute(
     }
     ReaderWindowEffects(
         isImmersive = uiState.status == ReaderStatus.READING && !uiState.showsControls && !uiState.search.isOpen,
-        keepScreenOn = uiState.status == ReaderStatus.READING && uiState.keepScreenOn
+        keepScreenOn = uiState.status == ReaderStatus.READING && uiState.keepScreenOn,
+        brightness = (uiState.brightnessDrag ?: uiState.settings.brightness)
+            .takeIf { uiState.status == ReaderStatus.READING }
     )
     val onRotateClick = rotateAction()
     // In scroll mode a "page turn" would skip a whole chapter, so the keys keep changing the volume.
@@ -174,6 +188,11 @@ fun ReaderRoute(
             onRemovalNoticeDismiss = viewModel::onRemovalNoticeDismissed,
             display = DisplayActions(
                 onThemeSelected = viewModel::onThemeSelected,
+                onBrightnessChanged = viewModel::onBrightnessChanged,
+                onBrightnessSwipeChanged = viewModel::onBrightnessSwipeChanged,
+                onWarmthChanged = viewModel::onWarmthChanged,
+                onStatusBarChanged = viewModel::onStatusBarChanged,
+                onStatusItemToggled = viewModel::onStatusItemToggled,
                 onColorsChanged = viewModel::onColorsChanged,
                 onLookApplied = viewModel::onLookApplied,
                 onLookSaved = viewModel::onLookSaved,
@@ -208,7 +227,7 @@ fun ReaderRoute(
 
 // Hides the system bars with the reader controls, and puts everything back on leaving.
 @Composable
-private fun ReaderWindowEffects(isImmersive: Boolean, keepScreenOn: Boolean) {
+private fun ReaderWindowEffects(isImmersive: Boolean, keepScreenOn: Boolean, brightness: Float?) {
     val view = LocalView.current
     val window = LocalActivity.current?.window ?: return
     val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
@@ -229,10 +248,19 @@ private fun ReaderWindowEffects(isImmersive: Boolean, keepScreenOn: Boolean) {
     DisposableEffect(controller) {
         onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
     }
+    // Held by the reader's window only, so leaving it gives the screen back to the system.
+    DisposableEffect(window, brightness) {
+        window.setBrightness(brightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+        onDispose { window.setBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) }
+    }
     DisposableEffect(view, keepScreenOn) {
         view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
+}
+
+private fun Window.setBrightness(brightness: Float) {
+    attributes = attributes.apply { screenBrightness = brightness }
 }
 
 // Turns the screen on its side and back, and holds it there while the reader is open. Null where the system would

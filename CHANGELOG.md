@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A status bar under the page, off by default: chapter, page in the chapter, percent, clock and battery, each optional.
+- Brightness for the reader alone, with an optional swipe up or down the left edge, and a warmth filter.
 - Choose your own text and page colors, with sliders or a hex value, and a warning when they are hard to read.
 - Looks: save your colors, font, size, spacing and margins under a name, and switch with one tap. Four come with the app. Saved looks and your colors are included in backups.
 - Finer control of the page: line, letter and paragraph spacing, first-line indent, font weight, hyphenation, and separate side and top and bottom margins. Scroll to a value or type it.

@@ -12,6 +12,7 @@ import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.CENTER_TAP_ZONE
+import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.DEFAULT_STATUS_HOLD
 import com.mowtiie.spinebound.domain.model.DEFAULT_TOOLBAR
@@ -84,6 +85,8 @@ interface AppPreferencesRepository {
 
     // Changed in one step, so that quick presses do not undo each other.
     suspend fun updateToolbarItems(change: (List<ToolbarItem>) -> List<ToolbarItem>)
+
+    suspend fun updateReversedContentsTabs(change: (Set<ContentsTab>) -> Set<ContentsTab>)
 
     suspend fun setMissingBooksBehavior(behavior: MissingBooksBehavior)
 }
@@ -177,6 +180,12 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         }
     }
 
+    override suspend fun updateReversedContentsTabs(change: (Set<ContentsTab>) -> Set<ContentsTab>) {
+        dataStore.edit {
+            it[REVERSED_CONTENTS_TABS] = change(it.reversedContentsTabs()).map(ContentsTab::name).toSet()
+        }
+    }
+
     override suspend fun setStatusHoldAction(index: Int, action: ReaderAction) {
         if (index !in 0 until STATUS_HOLD_COUNT) return
         dataStore.edit {
@@ -221,6 +230,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             volumeDownAction = enum(VOLUME_DOWN, legacyVolumeAction(ReaderAction.NEXT_PAGE)),
             statusHoldActions = statusHold(),
             toolbarItems = toolbarItems(),
+            reversedContentsTabs = reversedContentsTabs(),
             autoScrollSpeed = this[AUTO_SCROLL_SPEED]?.coerceIn(AUTO_SCROLL_SPEEDS) ?: defaults.autoScrollSpeed,
             missingBooksBehavior = enum(MISSING_BOOKS_BEHAVIOR, defaults.missingBooksBehavior)
         )
@@ -232,6 +242,10 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     private fun Preferences.toolbarItems(): List<ToolbarItem> =
         this[TOOLBAR_ITEMS]?.let { toolbarOf(it.split(SEPARATOR)) } ?: DEFAULT_TOOLBAR
+
+    private fun Preferences.reversedContentsTabs(): Set<ContentsTab> = this[REVERSED_CONTENTS_TABS].orEmpty()
+        .mapNotNull { name -> ContentsTab.entries.firstOrNull { it.name == name } }
+        .toSet()
 
     private fun Preferences.statusHold(): List<ReaderAction> =
         this[STATUS_HOLD]?.let { statusHoldOf(it.split(SEPARATOR)) } ?: DEFAULT_STATUS_HOLD
@@ -273,6 +287,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_STATUS_HOLD = "status_hold"
         const val KEY_AUTO_SCROLL_SPEED = "auto_scroll_speed"
         const val KEY_TOOLBAR_ITEMS = "toolbar_items"
+        const val KEY_REVERSED_CONTENTS_TABS = "reversed_contents_tabs"
+        private val REVERSED_CONTENTS_TABS = stringSetPreferencesKey(KEY_REVERSED_CONTENTS_TABS)
         private val TOOLBAR_ITEMS = stringPreferencesKey(KEY_TOOLBAR_ITEMS)
         private val AUTO_SCROLL_SPEED = intPreferencesKey(KEY_AUTO_SCROLL_SPEED)
         private const val SEPARATOR = ","

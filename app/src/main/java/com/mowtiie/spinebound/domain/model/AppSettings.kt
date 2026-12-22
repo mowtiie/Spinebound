@@ -27,5 +27,7 @@ data class AppSettings(
     val statusHoldActions: List<ReaderAction> = DEFAULT_STATUS_HOLD,
     val autoScrollSpeed: Int = DEFAULT_AUTO_SCROLL_SPEED,
     val toolbarItems: List<ToolbarItem> = DEFAULT_TOOLBAR,
+    // Tabs of the reader's contents sheet listed last to first.
+    val reversedContentsTabs: Set<ContentsTab> = emptySet(),
     val missingBooksBehavior: MissingBooksBehavior = MissingBooksBehavior.KEEP
 )

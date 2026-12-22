@@ -6,6 +6,7 @@ import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BuiltInLook
+import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.MIN_BRIGHTNESS
@@ -1038,6 +1039,20 @@ class ReaderViewModelTest {
 
         assertTrue(command is ReaderCommand.GoTo && command.locator == target)
         assertFalse(handle.contains(ReaderViewModel.KEY_HIGHLIGHT_ID))
+    }
+
+    @Test
+    fun `each tab of the contents is turned around by itself`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+
+        viewModel.onContentsOrderToggled(ContentsTab.BOOKMARKS)
+
+        assertEquals(setOf(ContentsTab.BOOKMARKS), state(viewModel).reversedContentsTabs)
+
+        viewModel.onContentsOrderToggled(ContentsTab.CHAPTERS)
+        viewModel.onContentsOrderToggled(ContentsTab.BOOKMARKS)
+
+        assertEquals(setOf(ContentsTab.CHAPTERS), state(viewModel).reversedContentsTabs)
     }
 
     @Test

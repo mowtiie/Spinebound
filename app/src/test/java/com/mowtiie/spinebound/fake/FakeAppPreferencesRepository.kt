@@ -4,6 +4,7 @@ import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HistorySort
@@ -101,6 +102,9 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
 
     override suspend fun updateToolbarItems(change: (List<ToolbarItem>) -> List<ToolbarItem>) =
         emit(current.copy(toolbarItems = change(current.toolbarItems)))
+
+    override suspend fun updateReversedContentsTabs(change: (Set<ContentsTab>) -> Set<ContentsTab>) =
+        emit(current.copy(reversedContentsTabs = change(current.reversedContentsTabs)))
 
     override suspend fun setStatusHoldAction(index: Int, action: ReaderAction) =
         emit(current.copy(statusHoldActions = current.statusHoldActions.toMutableList().also { it[index] = action }))

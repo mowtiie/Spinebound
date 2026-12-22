@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.BuiltInLook
+import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.HistorySort
@@ -609,7 +610,8 @@ class BackupRepositoryTest : ImporterTest() {
                 volumeDownAction = ReaderAction.NEXT_PAGE,
                 statusHoldActions = List(STATUS_HOLD_COUNT) { ReaderAction.SEARCH },
                 autoScrollSpeed = 7,
-                toolbarItems = listOf(ToolbarItem.ROTATE, ToolbarItem.CONTENTS)
+                toolbarItems = listOf(ToolbarItem.ROTATE, ToolbarItem.CONTENTS),
+                reversedContentsTabs = setOf(ContentsTab.HIGHLIGHTS)
             )
         )
         repository.export("file:backup")
@@ -625,5 +627,6 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(List(STATUS_HOLD_COUNT) { ReaderAction.SEARCH }, settings.statusHoldActions)
         assertEquals(7, settings.autoScrollSpeed)
         assertEquals(listOf(ToolbarItem.ROTATE, ToolbarItem.CONTENTS), settings.toolbarItems)
+        assertEquals(setOf(ContentsTab.HIGHLIGHTS), settings.reversedContentsTabs)
     }
 }

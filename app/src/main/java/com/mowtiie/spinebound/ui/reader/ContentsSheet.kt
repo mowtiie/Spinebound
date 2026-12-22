@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +43,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,18 +54,23 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.TocEntry
 import com.mowtiie.spinebound.domain.model.bookmarksMatching
 import com.mowtiie.spinebound.domain.model.chaptersMatching
 import com.mowtiie.spinebound.domain.model.highlightsMatching
+import com.mowtiie.spinebound.domain.model.reversedByLevel
 import com.mowtiie.spinebound.ui.components.FilterField
+import com.mowtiie.spinebound.ui.components.Tooltip
 import kotlin.math.roundToInt
 
 // Contents and bookmarks: a bottom sheet that opens at half height on compact windows, a side panel on
@@ -139,42 +149,83 @@ private fun Tabs(uiState: ReaderUiState, actions: ReaderActions, bottomSpace: Dp
             ContentsTab.BOOKMARKS -> uiState.bookmarksQuery
             ContentsTab.HIGHLIGHTS -> uiState.highlightsQuery
         }
-        FilterField(
-            value = query,
-            onValueChange = { actions.onContentsQueryChange(tab, it) },
-            hint = stringResource(
-                when (tab) {
-                    ContentsTab.CHAPTERS -> R.string.reader_chapters_search
-                    ContentsTab.BOOKMARKS -> R.string.reader_bookmarks_search
-                    ContentsTab.HIGHLIGHTS -> R.string.reader_highlights_search
-                }
-            ),
-            modifier = Modifier.padding(horizontal = LIST_MARGIN, vertical = 8.dp)
-        )
-        when (tab) {
-            ContentsTab.CHAPTERS -> ChapterList(
-                uiState.contents,
-                uiState.currentChapter,
-                uiState.chaptersQuery,
-                bottomSpace,
-                actions.onChapterSelected
+        val isReversed = tab in uiState.reversedContentsTabs
+        // Counted before searching, so typing does not switch the button off and on.
+        val count = when (tab) {
+            ContentsTab.CHAPTERS -> uiState.contents.size
+            ContentsTab.BOOKMARKS -> uiState.bookmarks.size
+            ContentsTab.HIGHLIGHTS -> uiState.highlights.size
+        }
+        Row(
+            modifier = Modifier.padding(horizontal = LIST_MARGIN, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterField(
+                value = query,
+                onValueChange = { actions.onContentsQueryChange(tab, it) },
+                hint = stringResource(
+                    when (tab) {
+                        ContentsTab.CHAPTERS -> R.string.reader_chapters_search
+                        ContentsTab.BOOKMARKS -> R.string.reader_bookmarks_search
+                        ContentsTab.HIGHLIGHTS -> R.string.reader_highlights_search
+                    }
+                ),
+                modifier = Modifier.weight(1f)
             )
+            OrderToggle(isReversed, enabled = count > 1) { actions.onContentsOrderToggle(tab) }
+        }
+        // A new list after a flip: a kept one would follow the rows that were in view.
+        key(isReversed) {
+            when (tab) {
+                ContentsTab.CHAPTERS -> ChapterList(
+                    uiState.contents,
+                    uiState.currentChapter,
+                    uiState.chaptersQuery,
+                    isReversed,
+                    bottomSpace,
+                    actions.onChapterSelected
+                )
 
-            ContentsTab.BOOKMARKS -> BookmarksList(
-                uiState.bookmarks.bookmarksMatching(uiState.bookmarksQuery),
-                isFiltered = uiState.bookmarksQuery.isNotBlank(),
-                bottomSpace = bottomSpace,
-                onSelected = actions.onBookmarkSelect,
-                onDelete = actions.onBookmarkDelete
-            )
+                ContentsTab.BOOKMARKS -> BookmarksList(
+                    uiState.bookmarks.bookmarksMatching(uiState.bookmarksQuery).inOrder(isReversed),
+                    isFiltered = uiState.bookmarksQuery.isNotBlank(),
+                    bottomSpace = bottomSpace,
+                    onSelected = actions.onBookmarkSelect,
+                    onDelete = actions.onBookmarkDelete
+                )
 
-            ContentsTab.HIGHLIGHTS -> HighlightsList(
-                uiState.highlights.highlightsMatching(uiState.highlightsQuery),
-                isFiltered = uiState.highlightsQuery.isNotBlank(),
-                bottomSpace = bottomSpace,
-                onSelected = actions.onHighlightSelect,
-                onDelete = actions.onHighlightDelete
+                ContentsTab.HIGHLIGHTS -> HighlightsList(
+                    uiState.highlights.highlightsMatching(uiState.highlightsQuery).inOrder(isReversed),
+                    isFiltered = uiState.highlightsQuery.isNotBlank(),
+                    bottomSpace = bottomSpace,
+                    onSelected = actions.onHighlightSelect,
+                    onDelete = actions.onHighlightDelete
+                )
+            }
+        }
+    }
+}
+
+private fun <T> List<T>.inOrder(isReversed: Boolean): List<T> = if (isReversed) asReversed() else this
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OrderToggle(isReversed: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+    val label = stringResource(R.string.reader_order_reverse)
+    val state = stringResource(if (isReversed) R.string.reader_order_last_first else R.string.reader_order_first_last)
+    Tooltip(label) {
+        IconToggleButton(
+            checked = isReversed,
+            onCheckedChange = { onToggle() },
+            enabled = enabled,
+            modifier = Modifier.semantics { stateDescription = state },
+            colors = IconButtonDefaults.iconToggleButtonColors(
+                checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
             )
+        ) {
+            Icon(painterResource(R.drawable.ic_swap_vert), contentDescription = label)
         }
     }
 }
@@ -231,6 +282,7 @@ private fun ChapterList(
     contents: List<TocEntry>,
     currentChapter: Int?,
     query: String,
+    isReversed: Boolean,
     bottomSpace: Dp,
     onChapterSelected: (TocEntry) -> Unit
 ) {
@@ -238,12 +290,18 @@ private fun ChapterList(
         Text(stringResource(R.string.reader_chapters_empty), Modifier.padding(24.dp))
         return
     }
-    // Starts at the current chapter, with the one before it still in view.
-    val listState = rememberLazyListState(((currentChapter ?: 0) - 1).coerceAtLeast(0))
     // Positions in the whole list, so the current chapter is still the one highlighted.
-    val shown = remember(contents, query) {
+    val ordered = remember(contents, isReversed) {
+        val indexed = contents.withIndex().toList()
+        if (isReversed) indexed.reversedByLevel { it.value.depth } else indexed
+    }
+    // Starts at the current chapter, with the one before it still in view.
+    val listState = rememberLazyListState(
+        (ordered.indexOfFirst { it.index == currentChapter } - 1).coerceAtLeast(0)
+    )
+    val shown = remember(ordered, query) {
         val kept = contents.chaptersMatching(query).toSet()
-        contents.withIndex().filter { it.value in kept }
+        ordered.filter { it.value in kept }
     }
     if (shown.isEmpty()) {
         NoMatches(R.string.reader_chapters_no_match, bottomSpace)

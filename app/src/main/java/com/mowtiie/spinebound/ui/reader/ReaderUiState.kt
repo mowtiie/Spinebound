@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.reader
 
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.DEFAULT_AUTO_SCROLL_SPEED
 import com.mowtiie.spinebound.domain.model.DEFAULT_TOOLBAR
 import com.mowtiie.spinebound.domain.model.Highlight
@@ -30,8 +31,6 @@ sealed interface HighlightNotice {
 
     data class Removed(val highlight: Highlight) : HighlightNotice
 }
-
-enum class ContentsTab { CHAPTERS, BOOKMARKS, HIGHLIGHTS }
 
 // Something the navigator has to do once. id tells two identical requests apart.
 sealed interface ReaderCommand {
@@ -67,6 +66,7 @@ data class ReaderUiState(
     val currentChapter: Int? = null,
     val isContentsOpen: Boolean = false,
     val contentsTab: ContentsTab = ContentsTab.CHAPTERS,
+    val reversedContentsTabs: Set<ContentsTab> = emptySet(),
     // What each tab of the contents sheet is narrowed to.
     val chaptersQuery: String = "",
     val bookmarksQuery: String = "",

@@ -16,6 +16,7 @@ import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
@@ -116,6 +117,7 @@ class ReaderViewModel @Inject constructor(
             swipeDownAction = app.swipeDownAction,
             autoScrollSpeed = app.autoScrollSpeed,
             toolbarItems = app.toolbarItems,
+            reversedContentsTabs = app.reversedContentsTabs,
             // Said once, and only when the saved setting would have paged the book.
             showLongChaptersNotice = current.hasVeryLongChapter && !current.isLongChaptersNoticeGiven &&
                 current.readingModeOverride == null && reader.readingMode == ReadingMode.PAGINATED,
@@ -378,6 +380,12 @@ class ReaderViewModel @Inject constructor(
     }
 
     fun onContentsTabSelected(tab: ContentsTab) = state.update { it.copy(contentsTab = tab) }
+
+    fun onContentsOrderToggled(tab: ContentsTab) {
+        viewModelScope.launch {
+            appPreferencesRepository.updateReversedContentsTabs { if (tab in it) it - tab else it + tab }
+        }
+    }
 
     // Opened from Book details to see the bookmarks, which happens once, not again when the screen comes back.
     private fun showRequestedBookmarks() {

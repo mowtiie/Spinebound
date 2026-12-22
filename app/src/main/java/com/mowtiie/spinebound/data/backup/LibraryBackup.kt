@@ -43,6 +43,7 @@ data class AppSettingsBackup(
     val statusHold: List<String>? = null,
     val autoScrollSpeed: Int? = null,
     val toolbarItems: List<String>? = null,
+    val reversedContentsTabs: List<String>? = null,
     val missingBooksBehavior: String? = null
 )
 

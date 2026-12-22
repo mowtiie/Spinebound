@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.reader
 
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
@@ -48,6 +49,7 @@ data class ReaderActions(
     val onBookmarkNoteDismiss: () -> Unit = {},
     val onContentsTabSelect: (ContentsTab) -> Unit = {},
     val onContentsQueryChange: (ContentsTab, String) -> Unit = { _, _ -> },
+    val onContentsOrderToggle: (ContentsTab) -> Unit = {},
     val onBookmarkSelect: (Bookmark) -> Unit = {},
     val onHighlightSelect: (Highlight) -> Unit = {},
     val onBookmarkDelete: (Bookmark) -> Unit = {},

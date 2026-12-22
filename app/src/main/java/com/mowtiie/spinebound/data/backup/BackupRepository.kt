@@ -23,6 +23,7 @@ import com.mowtiie.spinebound.data.preferences.toStored
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
+import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
@@ -353,6 +354,7 @@ private fun AppSettings.toBackup() = AppSettingsBackup(
     statusHold = statusHoldActions.map { it.name },
     autoScrollSpeed = autoScrollSpeed,
     toolbarItems = toolbarItems.map { it.name },
+    reversedContentsTabs = reversedContentsTabs.map { it.name },
     missingBooksBehavior = missingBooksBehavior.name
 )
 
@@ -416,6 +418,10 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
     down?.let { preferences.setVolumeAction(down = true, it) }
     autoScrollSpeed?.let { preferences.setAutoScrollSpeed(it) }
     toolbarItems?.let(::toolbarOf)?.let { restored -> preferences.updateToolbarItems { restored } }
+    reversedContentsTabs?.let { names ->
+        val restored = ContentsTab.entries.filter { it.name in names }.toSet()
+        preferences.updateReversedContentsTabs { restored }
+    }
     statusHold?.let(::statusHoldOf)?.forEachIndexed { index, action -> preferences.setStatusHoldAction(index, action) }
 }
 

@@ -261,6 +261,9 @@
     <string name="reader_book_info">Book details</string>
     <string name="reader_chapters_empty">This book has no list of chapters</string>
     <string name="reader_chapters_close">Close chapters</string>
+    <string name="reader_order_reverse">Reverse order</string>
+    <string name="reader_order_first_last">First to last</string>
+    <string name="reader_order_last_first">Last to first</string>
     <string name="reader_search">Search in book</string>
     <string name="reader_search_close">Close search</string>
     <string name="reader_search_clear">Clear search</string>

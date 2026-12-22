@@ -451,7 +451,7 @@
     <string name="settings_author">Author</string>
     <string name="settings_author_name" translatable="false">mowtiie</string>
     <string name="settings_author_url" translatable="false">https://github.com/mowtiie</string>
-    <string name="settings_easter_egg" translatable="false">Hilow</string>
+    <string name="settings_easter_egg" translatable="false">Rest your eyes sometimes :3</string>
     <string name="settings_source">Source code</string>
     <string name="settings_source_summary">View the project on GitHub</string>
     <string name="settings_source_url" translatable="false">https://github.com/mowtiie/Spinebound</string>

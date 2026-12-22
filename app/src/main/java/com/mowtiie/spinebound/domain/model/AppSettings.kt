@@ -29,5 +29,7 @@ data class AppSettings(
     val toolbarItems: List<ToolbarItem> = DEFAULT_TOOLBAR,
     // Tabs of the reader's contents sheet listed last to first.
     val reversedContentsTabs: Set<ContentsTab> = emptySet(),
+    // The navigation rail of a large window, left open.
+    val isRailExpanded: Boolean = false,
     val missingBooksBehavior: MissingBooksBehavior = MissingBooksBehavior.KEEP
 )

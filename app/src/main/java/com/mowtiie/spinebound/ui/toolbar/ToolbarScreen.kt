@@ -33,7 +33,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -57,13 +56,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.TOOLBAR_PINS
 import com.mowtiie.spinebound.domain.model.ToolbarItem
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.ToolbarItemIcon
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.components.title
 import com.mowtiie.spinebound.ui.reader.LARGE_FONT_SCALE
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -73,9 +72,7 @@ private val ROW_GAP = 2.dp
 
 @Composable
 fun ToolbarScreen(uiState: ToolbarUiState, actions: ToolbarActions, modifier: Modifier = Modifier) {
-    val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
-        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val margin = if (isAtLeastMedium) 24.dp else 16.dp
+    val margin = screenMargin()
 
     Scaffold(
         modifier = modifier,

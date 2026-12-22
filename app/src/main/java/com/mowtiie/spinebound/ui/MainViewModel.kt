@@ -16,12 +16,12 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    appPreferencesRepository: AppPreferencesRepository,
+    private val appPreferencesRepository: AppPreferencesRepository,
     bookRepository: BookRepository,
     private val importRepository: ImportRepository
 ) : ViewModel() {
     val uiState: StateFlow<MainUiState> = appPreferencesRepository.settings
-        .map { MainUiState(false, it.themeMode, it.dynamicColor, it.contrastLevel) }
+        .map { MainUiState(false, it.themeMode, it.dynamicColor, it.contrastLevel, it.isRailExpanded) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), MainUiState())
 
     init {
@@ -30,4 +30,8 @@ class MainViewModel @Inject constructor(
     }
 
     fun onAppForegrounded() = importRepository.rescan()
+
+    fun onRailExpandedChanged(expanded: Boolean) {
+        viewModelScope.launch { appPreferencesRepository.setRailExpanded(expanded) }
+    }
 }

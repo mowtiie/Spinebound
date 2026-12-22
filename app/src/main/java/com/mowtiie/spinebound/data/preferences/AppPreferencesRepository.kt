@@ -88,6 +88,8 @@ interface AppPreferencesRepository {
 
     suspend fun updateReversedContentsTabs(change: (Set<ContentsTab>) -> Set<ContentsTab>)
 
+    suspend fun setRailExpanded(expanded: Boolean)
+
     suspend fun setMissingBooksBehavior(behavior: MissingBooksBehavior)
 }
 
@@ -186,6 +188,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         }
     }
 
+    override suspend fun setRailExpanded(expanded: Boolean) = set(RAIL_EXPANDED, expanded)
+
     override suspend fun setStatusHoldAction(index: Int, action: ReaderAction) {
         if (index !in 0 until STATUS_HOLD_COUNT) return
         dataStore.edit {
@@ -231,6 +235,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             statusHoldActions = statusHold(),
             toolbarItems = toolbarItems(),
             reversedContentsTabs = reversedContentsTabs(),
+            isRailExpanded = this[RAIL_EXPANDED] ?: false,
             autoScrollSpeed = this[AUTO_SCROLL_SPEED]?.coerceIn(AUTO_SCROLL_SPEEDS) ?: defaults.autoScrollSpeed,
             missingBooksBehavior = enum(MISSING_BOOKS_BEHAVIOR, defaults.missingBooksBehavior)
         )
@@ -288,6 +293,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_AUTO_SCROLL_SPEED = "auto_scroll_speed"
         const val KEY_TOOLBAR_ITEMS = "toolbar_items"
         const val KEY_REVERSED_CONTENTS_TABS = "reversed_contents_tabs"
+        const val KEY_RAIL_EXPANDED = "rail_expanded"
+        private val RAIL_EXPANDED = booleanPreferencesKey(KEY_RAIL_EXPANDED)
         private val REVERSED_CONTENTS_TABS = stringSetPreferencesKey(KEY_REVERSED_CONTENTS_TABS)
         private val TOOLBAR_ITEMS = stringPreferencesKey(KEY_TOOLBAR_ITEMS)
         private val AUTO_SCROLL_SPEED = intPreferencesKey(KEY_AUTO_SCROLL_SPEED)

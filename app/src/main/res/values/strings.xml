@@ -128,6 +128,8 @@
     <string name="highlight_color_blue">Blue</string>
     <string name="highlight_color_pink">Pink</string>
     <string name="nav_open">Open navigation</string>
+    <string name="nav_expand">Expand navigation</string>
+    <string name="nav_collapse">Collapse navigation</string>
     <string name="library_search">Search</string>
     <string name="library_search_hint">Search books</string>
     <string name="library_search_empty_title">Search your library</string>

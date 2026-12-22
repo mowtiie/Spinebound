@@ -76,7 +76,10 @@ class MainActivity :
             ) {
                 // Keeps the window background from showing through screen transitions.
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    SpineboundNavHost()
+                    SpineboundNavHost(
+                        isRailExpanded = uiState.isRailExpanded,
+                        onRailExpandedChange = viewModel::onRailExpandedChanged
+                    )
                     CrashReportRoute()
                 }
             }

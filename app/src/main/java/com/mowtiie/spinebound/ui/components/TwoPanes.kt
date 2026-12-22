@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.components
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -12,13 +13,15 @@ import androidx.compose.material3.adaptive.layout.calculateThreePaneScaffoldValu
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
+// Which of the two keeps its width while the other takes what is left.
+enum class FixedPane { LIST, DETAIL }
+
 // A list with a detail pane beside it. While there is no detail the list has the whole width.
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun TwoPanes(
     hasDetail: Boolean,
-    // The share of the width the list takes while the detail is shown.
-    listShare: Float,
+    fixed: FixedPane,
     list: @Composable () -> Unit,
     detail: @Composable () -> Unit,
     modifier: Modifier = Modifier
@@ -27,15 +30,22 @@ fun TwoPanes(
     val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
         .copy(maxHorizontalPartitions = partitions)
     val role = if (hasDetail) ListDetailPaneScaffoldRole.Detail else ListDetailPaneScaffoldRole.List
-    ListDetailPaneScaffold(
-        directive = directive,
-        value = calculateThreePaneScaffoldValue(
-            maxHorizontalPartitions = partitions,
-            adaptStrategies = ListDetailPaneScaffoldDefaults.adaptStrategies(),
-            currentDestination = ThreePaneScaffoldDestinationItem<Nothing>(role)
-        ),
-        listPane = { AnimatedPane(Modifier.preferredWidth(listShare)) { list() } },
-        detailPane = { AnimatedPane { detail() } },
-        modifier = modifier
-    )
+    val fixedWidth = paneWidth(windowSize().width)
+    BoxWithConstraints(modifier) {
+        // The scaffold gives spare room to the detail, so a fixed detail is had by sizing the list.
+        val listWidth = when (fixed) {
+            FixedPane.LIST -> fixedWidth
+            FixedPane.DETAIL -> maxWidth - fixedWidth - directive.horizontalPartitionSpacerSize
+        }
+        ListDetailPaneScaffold(
+            directive = directive,
+            value = calculateThreePaneScaffoldValue(
+                maxHorizontalPartitions = partitions,
+                adaptStrategies = ListDetailPaneScaffoldDefaults.adaptStrategies(),
+                currentDestination = ThreePaneScaffoldDestinationItem<Nothing>(role)
+            ),
+            listPane = { AnimatedPane(Modifier.preferredWidth(listWidth)) { list() } },
+            detailPane = { AnimatedPane { detail() } }
+        )
+    }
 }

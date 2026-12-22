@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
+import com.mowtiie.spinebound.ui.components.FixedPane
 import com.mowtiie.spinebound.ui.components.LocalAnimatedVisibilityScope
 import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
@@ -21,9 +22,6 @@ import com.mowtiie.spinebound.ui.edit.EditBookRoute
 import com.mowtiie.spinebound.ui.library.LibraryRoute
 
 private const val NO_BOOK = -1L
-
-// The grid is the main thing, so it keeps the larger part.
-private const val LIBRARY_SHARE = 0.6f
 
 // On expanded windows a picked book's details open beside the library; on others they are their own screen.
 @Composable
@@ -57,7 +55,8 @@ fun LibraryPanes(
     // its search and the answer from an open file picker when the window changes size.
     TwoPanes(
         hasDetail = hasDetail,
-        listShare = LIBRARY_SHARE,
+        // The grid is the main thing, so it takes what the details leave.
+        fixed = FixedPane.DETAIL,
         list = {
             // Before the library, so that its search and selection answer Back first.
             BackHandler(enabled = hasDetail && !isEditing) { selected = NO_BOOK }

@@ -7,5 +7,6 @@ data class MainUiState(
     val isLoading: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
-    val contrastLevel: ContrastLevel = ContrastLevel.STANDARD
+    val contrastLevel: ContrastLevel = ContrastLevel.STANDARD,
+    val isRailExpanded: Boolean = false
 )

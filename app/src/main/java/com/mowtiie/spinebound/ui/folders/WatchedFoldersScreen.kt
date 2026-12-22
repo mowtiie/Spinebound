@@ -33,7 +33,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +50,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.WatchedFolder
@@ -59,6 +57,7 @@ import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.message
+import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.text.DateFormat
@@ -78,9 +77,7 @@ fun WatchedFoldersScreen(
     onSummaryShown: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
-        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val margin = if (isAtLeastMedium) 24.dp else 16.dp
+    val margin = screenMargin()
     val snackbarHostState = remember { SnackbarHostState() }
     var removingId by rememberSaveable { mutableLongStateOf(NO_FOLDER) }
     SummarySnackbar(uiState.summary, snackbarHostState, onSummaryShown)

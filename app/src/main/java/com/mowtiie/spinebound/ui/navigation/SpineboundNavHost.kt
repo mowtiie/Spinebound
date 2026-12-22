@@ -33,10 +33,15 @@ private const val KEY_EDIT_SAVED = "edit_saved"
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun SpineboundNavHost(modifier: Modifier = Modifier, navController: NavHostController = rememberNavController()) {
+fun SpineboundNavHost(
+    isRailExpanded: Boolean,
+    onRailExpandedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    navController: NavHostController = rememberNavController()
+) {
     SharedTransitionLayout(modifier = modifier) {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-            AppDrawer(navController) { onMenuClick ->
+            AppNavigation(navController, isRailExpanded, onRailExpandedChange) { onMenuClick ->
                 NavHost(
                     navController = navController,
                     startDestination = Library,

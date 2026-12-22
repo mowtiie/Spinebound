@@ -25,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.HistorySort
@@ -54,6 +52,8 @@ import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.SearchHint
 import com.mowtiie.spinebound.ui.components.SearchPanel
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.isAtLeastMedium
+import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -69,8 +69,7 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
     LaunchedEffect(searchText) {
         snapshotFlow { searchText.text.toString() }.collect(actions.onQueryChanged)
     }
-    val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
-        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val isAtLeastMedium = isAtLeastMedium()
     Box(modifier) {
         Scaffold(
             modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -135,7 +134,7 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
             HistorySortSheet(
                 sort = uiState.sort,
                 direction = uiState.sortDirection,
-                horizontalMargin = if (isAtLeastMedium) 24.dp else 16.dp,
+                horizontalMargin = screenMargin(),
                 onSortSelect = actions.onSortSelected,
                 onDirectionSelect = actions.onSortDirectionSelected,
                 onDismiss = { isSortOpen = false }
@@ -146,7 +145,7 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
                 textFieldState = searchText,
                 placeholder = stringResource(R.string.history_search_hint),
                 isDocked = isAtLeastMedium,
-                horizontalMargin = if (isAtLeastMedium) 24.dp else 16.dp,
+                horizontalMargin = screenMargin(),
                 hint = {
                     SearchHint(
                         title = stringResource(R.string.history_search_empty_title),

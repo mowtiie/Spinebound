@@ -42,7 +42,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -79,7 +78,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.ImportProgress
@@ -89,7 +87,9 @@ import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.isAtLeastMedium
 import com.mowtiie.spinebound.ui.components.message
+import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlinx.coroutines.launch
@@ -113,9 +113,8 @@ fun LibraryScreen(
     opensBeside: Boolean = false,
     isScreenReaderOn: Boolean = false
 ) {
-    val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
-        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val horizontalMargin = if (isAtLeastMedium) 24.dp else 16.dp
+    val isAtLeastMedium = isAtLeastMedium()
+    val horizontalMargin = screenMargin()
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var isAddMenuOpen by rememberSaveable { mutableStateOf(false) }
     var isFilterSheetOpen by rememberSaveable { mutableStateOf(false) }

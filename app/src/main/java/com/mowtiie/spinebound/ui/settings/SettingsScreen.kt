@@ -20,7 +20,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,9 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.AutoBackupState
 import com.mowtiie.spinebound.domain.model.BACKUPS_KEPT_OPTIONS
@@ -54,16 +51,16 @@ import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.ChoiceDialog
+import com.mowtiie.spinebound.ui.components.FixedPane
 import com.mowtiie.spinebound.ui.components.SettingRow
 import com.mowtiie.spinebound.ui.components.SettingsGroup
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import com.mowtiie.spinebound.ui.components.message
+import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
-
-private const val LIST_SHARE = 0.35f
 
 private val FAILED_RESULTS = setOf(BackupRunResult.FOLDER_UNAVAILABLE, BackupRunResult.FAILED)
 
@@ -90,9 +87,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val isWide = hasRoomForTwoPanes()
-    val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
-        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val margin: Dp = if (isAtLeastMedium) 24.dp else 16.dp
+    val margin = screenMargin()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     var choice by rememberSaveable { mutableStateOf(Choice.NONE) }
@@ -124,7 +119,7 @@ fun SettingsScreen(
             var selected by rememberSaveable { mutableStateOf(SettingsCategory.APPEARANCE) }
             TwoPanes(
                 hasDetail = true,
-                listShare = LIST_SHARE,
+                fixed = FixedPane.LIST,
                 list = { CategoryList(selected, onSelected = { selected = it }) },
                 detail = {
                     // Each category starts at its own top.

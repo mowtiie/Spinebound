@@ -106,6 +106,8 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
     override suspend fun updateReversedContentsTabs(change: (Set<ContentsTab>) -> Set<ContentsTab>) =
         emit(current.copy(reversedContentsTabs = change(current.reversedContentsTabs)))
 
+    override suspend fun setRailExpanded(expanded: Boolean) = emit(current.copy(isRailExpanded = expanded))
+
     override suspend fun setStatusHoldAction(index: Int, action: ReaderAction) =
         emit(current.copy(statusHoldActions = current.statusHoldActions.toMutableList().also { it[index] = action }))
 

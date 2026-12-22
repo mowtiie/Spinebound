@@ -2,16 +2,22 @@ package com.mowtiie.spinebound.data.preferences
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.mowtiie.spinebound.domain.model.BuiltInLook
+import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.TextAlignment
+import com.mowtiie.spinebound.domain.model.isShowing
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReaderPreferencesRepositoryTest : PreferencesTest() {
@@ -121,5 +127,40 @@ class ReaderPreferencesRepositoryTest : PreferencesTest() {
 
         assertEquals(ReaderSettings(), repository.settings.first())
         assertEquals(false, app.settings.first().keepScreenOn)
+    }
+
+    @Test
+    fun `a saved look and the custom colors are kept, and a reset leaves the looks`() = runTest {
+        val repository = DefaultReaderPreferencesRepository(createDataStore())
+        val look = SavedLook("Evening", BuiltInLook.SLATE.style)
+
+        repository.setSavedLooks(listOf(look))
+        repository.setStyle(ReaderTheme.CUSTOM, look.style)
+
+        assertTrue(repository.settings.first().isShowing(look.style))
+
+        repository.resetToDefaults()
+
+        assertEquals(ReaderSettings(savedLooks = listOf(look)), repository.settings.first())
+    }
+
+    @Test
+    fun `looks that cannot be read are dropped or put in range`() = runTest {
+        val dataStore = createDataStore()
+        val repository = DefaultReaderPreferencesRepository(dataStore)
+        val key = stringPreferencesKey(DefaultReaderPreferencesRepository.KEY_SAVED_LOOKS)
+
+        dataStore.edit { it[key] = "not json" }
+        assertEquals(emptyList<SavedLook>(), repository.settings.first().savedLooks)
+
+        dataStore.edit {
+            it[key] = """[{"name":" ","textColor":0,"pageColor":0},
+                {"name":"Big","textColor":0,"pageColor":0,"fontSize":99,"lineSpacing":9,"font":"COMIC"}]"""
+        }
+        val style = repository.settings.first().savedLooks.single().style
+        assertEquals(MAX_FONT_SIZE, style.fontSize)
+        assertEquals(ReaderValue.LINE_SPACING.max, style.lineSpacing)
+        assertEquals(ReaderFont.PUBLISHER_DEFAULT, style.font)
+        assertEquals(0xFF000000.toInt(), style.pageColor)
     }
 }

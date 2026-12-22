@@ -54,8 +54,8 @@ import kotlinx.coroutines.flow.map
 // stop listening for as long, or dragging a field would pull the sheet instead.
 internal val LocalWheelTouch = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
-// Told when a box to type in takes the focus: the keyboard would cover a half-open sheet.
-internal val LocalTypingStarted = staticCompositionLocalOf<() -> Unit> { {} }
+// Opens the sheet fully, for what a half-open one would hide: a box under the keyboard, the color editor.
+internal val LocalExpandSheet = staticCompositionLocalOf<() -> Unit> { {} }
 
 private fun Modifier.onTouched(onChanged: (Boolean) -> Unit): Modifier = pointerInput(onChanged) {
     awaitEachGesture {
@@ -196,7 +196,7 @@ private fun TypedField(value: ReaderValue, number: Float, onChanged: (Float) -> 
     // Turning the fields back into wheels, or changing tabs, keeps what was typed.
     DisposableEffect(Unit) { onDispose { currentCommit() } }
     val focusManager = LocalFocusManager.current
-    val onTypingStarted = LocalTypingStarted.current
+    val expandSheet = LocalExpandSheet.current
     OutlinedTextField(
         value = text,
         onValueChange = {
@@ -205,7 +205,7 @@ private fun TypedField(value: ReaderValue, number: Float, onChanged: (Float) -> 
         },
         modifier = Modifier
             .fillMaxWidth()
-            .onFocusChanged { if (it.isFocused) onTypingStarted() else commit() },
+            .onFocusChanged { if (it.isFocused) expandSheet() else commit() },
         label = { Text(stringResource(value.label())) },
         textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
         singleLine = true,

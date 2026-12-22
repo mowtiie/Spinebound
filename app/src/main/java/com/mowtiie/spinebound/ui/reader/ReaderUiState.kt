@@ -5,12 +5,20 @@ import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.TocEntry
 import org.readium.r2.shared.publication.Locator
 
 enum class ReaderStatus { LOADING, READING, MISSING, UNREADABLE, GONE }
 
 // What the reader can take back after marking or unmarking a passage.
+// What just happened to the looks, with what it takes to undo it.
+sealed interface LookNotice {
+    data class Applied(val previous: ReaderSettings) : LookNotice
+
+    data class Deleted(val look: SavedLook, val index: Int) : LookNotice
+}
+
 sealed interface HighlightNotice {
     data class Added(val highlightId: Long) : HighlightNotice
 
@@ -62,6 +70,7 @@ data class ReaderUiState(
     // Opened to write a note, so the note field takes the keyboard. Cleared once it has.
     val focusesHighlightNote: Boolean = false,
     val highlightNotice: HighlightNotice? = null,
+    val lookNotice: LookNotice? = null,
     // The bookmarks on the screen being shown.
     val pageBookmarks: List<Bookmark> = emptyList(),
     // Asking for an optional note before the page is bookmarked.

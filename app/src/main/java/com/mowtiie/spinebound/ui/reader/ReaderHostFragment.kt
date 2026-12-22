@@ -50,6 +50,7 @@ import org.readium.r2.navigator.epub.css.RsProperties
 import org.readium.r2.navigator.html.HtmlDecorationTemplates
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.navigator.preferences.Color as PageColor
 import org.readium.r2.navigator.preferences.ColumnCount
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.preferences.ReadingProgression
@@ -511,6 +512,8 @@ class ReaderHostFragment : Fragment() {
             PageTheme.SEPIA -> Theme.SEPIA
             PageTheme.NIGHT -> Theme.DARK
         },
+        textColor = appearance.textColor.takeIf { appearance.isCustomColors }?.let(::PageColor),
+        backgroundColor = appearance.pageColor.takeIf { appearance.isCustomColors }?.let(::PageColor),
         fontSize = appearance.fontSize.toDouble(),
         fontFamily = when (appearance.font) {
             ReaderFont.PUBLISHER_DEFAULT -> null

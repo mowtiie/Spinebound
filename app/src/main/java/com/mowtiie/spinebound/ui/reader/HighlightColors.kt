@@ -29,12 +29,17 @@ private val NOTE_INK_DAY = Color(0xFF5F6368)
 private val NOTE_INK_SEPIA = Color(0xFF6B5844)
 private val NOTE_INK_NIGHT = Color(0xFFC4C7C5)
 
+// A custom page takes its own text color, which the reader chose to stand out from it.
 @ColorInt
-internal fun noteMarkTint(theme: PageTheme): Int = when (theme) {
-    PageTheme.DAY -> NOTE_INK_DAY
-    PageTheme.SEPIA -> NOTE_INK_SEPIA
-    PageTheme.NIGHT -> NOTE_INK_NIGHT
-}.toArgb()
+internal fun noteMarkTint(appearance: ReaderAppearance): Int = if (appearance.isCustomColors) {
+    appearance.textColor
+} else {
+    when (appearance.theme) {
+        PageTheme.DAY -> NOTE_INK_DAY
+        PageTheme.SEPIA -> NOTE_INK_SEPIA
+        PageTheme.NIGHT -> NOTE_INK_NIGHT
+    }.toArgb()
+}
 
 @StringRes
 internal fun HighlightColor.label(): Int = when (this) {

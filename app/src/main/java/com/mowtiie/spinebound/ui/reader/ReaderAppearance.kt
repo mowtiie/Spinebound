@@ -16,11 +16,19 @@ const val FONT_SIZE_STEP = 0.1f
 fun snapFontSize(size: Float): Float =
     ((size / FONT_SIZE_STEP).roundToInt() / 10f).coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
 
-enum class PageTheme { DAY, SEPIA, NIGHT }
+// Readium's own themes. A custom page is laid over the day or the night one, whichever it is nearer.
+enum class PageTheme(val pageColor: Int, val textColor: Int) {
+    DAY(0xFFFFFFFF.toInt(), 0xFF121212.toInt()),
+    SEPIA(0xFFFAF4E8.toInt(), 0xFF121212.toInt()),
+    NIGHT(0xFF000000.toInt(), 0xFFFEFEFE.toInt())
+}
 
 // How the page is to be drawn: the reader settings resolved against the app theme and the window.
 data class ReaderAppearance(
     val theme: PageTheme = PageTheme.DAY,
+    val pageColor: Int = theme.pageColor,
+    val textColor: Int = theme.textColor,
+    val isCustomColors: Boolean = false,
     val fontSize: Float = 1f,
     val font: ReaderFont = ReaderFont.PUBLISHER_DEFAULT,
     // Null leaves the book's own value.
@@ -51,13 +59,30 @@ fun readerAppearance(
     isWideLandscape: Boolean,
     isFixedLayout: Boolean = false,
     isScreenReaderOn: Boolean = false
-) = ReaderAppearance(
-    theme = when (settings.theme) {
+): ReaderAppearance {
+    val theme = when (settings.theme) {
         ReaderTheme.AUTO -> if (isAppDark) PageTheme.NIGHT else PageTheme.DAY
         ReaderTheme.DAY -> PageTheme.DAY
         ReaderTheme.SEPIA -> PageTheme.SEPIA
         ReaderTheme.NIGHT -> PageTheme.NIGHT
-    },
+        ReaderTheme.CUSTOM -> if (isDark(settings.pageColor)) PageTheme.NIGHT else PageTheme.DAY
+    }
+    val isCustom = settings.theme == ReaderTheme.CUSTOM
+    return appearance(settings, theme, isCustom, isWideLandscape, isFixedLayout, isScreenReaderOn)
+}
+
+private fun appearance(
+    settings: ReaderSettings,
+    theme: PageTheme,
+    isCustom: Boolean,
+    isWideLandscape: Boolean,
+    isFixedLayout: Boolean,
+    isScreenReaderOn: Boolean
+) = ReaderAppearance(
+    theme = theme,
+    pageColor = if (isCustom) settings.pageColor else theme.pageColor,
+    textColor = if (isCustom) settings.textColor else theme.textColor,
+    isCustomColors = isCustom,
     fontSize = settings.fontSize,
     font = settings.font,
     fontWeight = settings.fontWeight.takeIf { it != ReaderValue.FONT_WEIGHT.default }

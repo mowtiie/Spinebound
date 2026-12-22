@@ -10,6 +10,7 @@ import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
+import com.mowtiie.spinebound.domain.model.BuiltInLook
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.HistorySort
@@ -18,6 +19,7 @@ import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReaderValue
+import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
@@ -549,5 +551,26 @@ class BackupRepositoryTest : ImporterTest() {
         repository.import("file:old")
 
         assertTrue(appPreferences.settings.first().continueReadingCarousel)
+    }
+
+    @Test
+    fun `saved looks and custom colors come back, beside any looks already here`() = runTest {
+        appPreferences.emit(AppSettings())
+        val evening = SavedLook("Evening", BuiltInLook.SLATE.style)
+        readerPreferences.setSavedLooks(listOf(evening))
+        readerPreferences.setColors(0xFF112233.toInt(), 0xFFEEDDCC.toInt())
+        readerPreferences.setTheme(ReaderTheme.NIGHT)
+        repository.export("file:backup")
+
+        val morning = SavedLook("Morning", BuiltInLook.PAPERBACK.style)
+        readerPreferences.resetToDefaults()
+        readerPreferences.setSavedLooks(listOf(morning))
+        repository.import("file:backup")
+
+        val settings = readerPreferences.settings.first()
+        assertEquals(listOf(morning, evening), settings.savedLooks)
+        assertEquals(ReaderTheme.NIGHT, settings.theme)
+        assertEquals(0xFF112233.toInt(), settings.textColor)
+        assertEquals(0xFFEEDDCC.toInt(), settings.pageColor)
     }
 }

@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.data.backup
 
+import com.mowtiie.spinebound.data.preferences.StoredLook
 import kotlinx.serialization.Serializable
 
 // The backup file. Settings are kept as names, so a file from another version still imports what it can.
@@ -53,6 +54,9 @@ data class ReaderSettingsBackup(
     val sideMargin: Float? = null,
     val verticalMargin: Float? = null,
     val hyphenation: Boolean? = null,
+    val textColor: Int? = null,
+    val pageColor: Int? = null,
+    val savedLooks: List<StoredLook>? = null,
     val textAlignment: String? = null,
     val readingMode: String? = null,
     val publisherStyles: Boolean? = null

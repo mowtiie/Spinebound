@@ -207,7 +207,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 
 - App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `library_filters` (string set), `keep_screen_on`, `volume_keys_turn_pages`, `tap_zones_enabled`, `missing_books_behavior`.
 - Automatic backup, never exported: `auto_backup_enabled`, `auto_backup_folder`, `auto_backup_frequency`, `auto_backup_kept`, `auto_backup_last_backup_at`, `auto_backup_last_hash`, `auto_backup_last_run_at`, `auto_backup_last_result`.
-- Reader defaults: `reader_theme`, `font_size`, `font_family`, `line_height`, `letter_spacing`, `paragraph_spacing`, `paragraph_indent`, `font_weight`, `side_margin`, `vertical_margin`, `hyphenation`, `text_alignment`, `reading_mode`, `publisher_styles`. The `line_spacing` and `page_margins` names written up to 1.2 (Compact, Normal, Relaxed) are read as 1.2/1.4/1.8 and 0.5/1.0/2.0 where the numbers are absent, in settings and in backups.
+- Reader defaults: `reader_theme`, `font_size`, `font_family`, `line_height`, `letter_spacing`, `paragraph_spacing`, `paragraph_indent`, `font_weight`, `side_margin`, `vertical_margin`, `hyphenation`, `custom_text_color`, `custom_page_color`, `saved_looks` (JSON), `text_alignment`, `reading_mode`, `publisher_styles`. The `line_spacing` and `page_margins` names written up to 1.2 (Compact, Normal, Relaxed) are read as 1.2/1.4/1.8 and 0.5/1.0/2.0 where the numbers are absent, in settings and in backups.
 
 Defaults:
 
@@ -238,6 +238,8 @@ On expanded+ windows (840dp and wider, whatever the height), Library + BookDetai
 - Favorites show a heart on covers and rows; the detailed list shows the rating. The Library Filter sheet has a Favorites chip (it narrows the shelf together with the status chips) and Sort by Rating (best first, unrated last). Book details has the star rating (tap the current star to clear) and a filled heart toggle in the app bar. The favorite heart is tertiary.
 - Export and import carry favorites and ratings: a favorite in either copy stays a favorite, and a rating given here is not replaced by the file's.
 - The reader's Chapters and Bookmarks sheet has a search field on each tab that narrows its list; chapters match by title, bookmarks by chapter, note and snippet.
+- The page theme can also be Custom: the reader's own text and page colors, over Readium's night theme if the page color is dark and its day theme if not. Below 4.5:1 contrast the editor warns but allows it.
+- A look is a name with colors, font, size, weight, spacing, margins, hyphenation, alignment and publisher styles. Four are built in and cannot be changed. Saved ones can be updated, renamed and deleted, with names unique among all looks. They are kept by "Reset to defaults"; an import adds them, replacing any of the same name.
 - The Display settings sheet opens at half the screen and can be dragged up to show every setting. It has three tabs: Theme, Text and Layout.
 - On Book details the cover opens full screen (pinch, drag, double tap). Covers are stored at up to 400×600; the viewer reads a copy of up to 1600×2400 from the book file for it, in memory only, and keeps the stored one if the file is missing or has no cover.
 - The reader's toolbar has a Book details button. Details opened from there has no Bookmarks, and its reading button, like Back, returns to the page. Removing the book from there closes the reader too and returns to where the book was opened from.

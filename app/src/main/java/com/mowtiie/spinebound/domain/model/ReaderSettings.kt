@@ -5,6 +5,10 @@ import kotlin.math.roundToInt
 const val MIN_FONT_SIZE = 0.7f
 const val MAX_FONT_SIZE = 2.0f
 
+// The custom page as it is before any color is chosen.
+const val DEFAULT_CUSTOM_TEXT_COLOR = 0xFF3A2F26.toInt()
+const val DEFAULT_CUSTOM_PAGE_COLOR = 0xFFF3E9D2.toInt()
+
 // The numbers the reader picks for the page, each on its own steps.
 enum class ReaderValue(
     val min: Float,
@@ -60,7 +64,11 @@ data class ReaderSettings(
     val publisherStyles: Boolean = true,
     // The pen the next highlight is made with: the one last picked.
     val highlightColor: HighlightColor = HighlightColor.YELLOW,
-    val highlightStyle: HighlightStyle = HighlightStyle.HIGHLIGHT
+    val highlightStyle: HighlightStyle = HighlightStyle.HIGHLIGHT,
+    // Used while the theme is custom.
+    val textColor: Int = DEFAULT_CUSTOM_TEXT_COLOR,
+    val pageColor: Int = DEFAULT_CUSTOM_PAGE_COLOR,
+    val savedLooks: List<SavedLook> = emptyList()
 ) {
     val isHyphenated: Boolean
         get() = !publisherStyles && (hyphenation ?: (textAlignment == TextAlignment.JUSTIFIED))

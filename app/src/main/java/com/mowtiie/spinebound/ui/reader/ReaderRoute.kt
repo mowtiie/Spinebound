@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
@@ -106,7 +107,7 @@ fun ReaderRoute(
     }
     // The passages marked, drawn on the page in their colors; again for each new navigator and each theme.
     LaunchedEffect(host, uiState.highlights, appearance) {
-        val noteTint = noteMarkTint(appearance.theme)
+        val noteTint = noteMarkTint(appearance)
         host?.setHighlights(
             uiState.highlights.map {
                 HighlightMark(it.id, it.locator, it.color.tint(), it.style, noteTint.takeIf { _ -> it.note != null })
@@ -145,6 +146,8 @@ fun ReaderRoute(
             onSettingsDismiss = viewModel::onSettingsDismissed,
             onDayNightToggle = { viewModel.onDayNightToggled(appearance.theme == PageTheme.NIGHT) },
             onNoticeShown = viewModel::onNoticeShown,
+            onLookNoticeUndo = viewModel::onLookNoticeUndone,
+            onLookNoticeShown = viewModel::onLookNoticeShown,
             onLongChaptersNoticeShown = viewModel::onLongChaptersNoticeShown,
             onSearchClick = viewModel::onSearchClick,
             onSearchDismiss = viewModel::onSearchDismissed,
@@ -171,6 +174,11 @@ fun ReaderRoute(
             onRemovalNoticeDismiss = viewModel::onRemovalNoticeDismissed,
             display = DisplayActions(
                 onThemeSelected = viewModel::onThemeSelected,
+                onColorsChanged = viewModel::onColorsChanged,
+                onLookApplied = viewModel::onLookApplied,
+                onLookSaved = viewModel::onLookSaved,
+                onLookRenamed = viewModel::onLookRenamed,
+                onLookDeleted = viewModel::onLookDeleted,
                 onFontSizeChanged = viewModel::onFontSizeChanged,
                 onFontSelected = viewModel::onFontSelected,
                 onValueChanged = viewModel::onValueChanged,
@@ -192,6 +200,8 @@ fun ReaderRoute(
         },
         pageTheme = appearance.theme,
         pageMargin = appearance.verticalMargin.dp,
+        pageColor = Color(appearance.pageColor),
+        textColor = Color(appearance.textColor),
         modifier = modifier
     )
 }

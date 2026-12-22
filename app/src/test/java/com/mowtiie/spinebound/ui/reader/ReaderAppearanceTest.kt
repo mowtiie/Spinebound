@@ -12,6 +12,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private const val WHITE = 0xFFFFFFFF.toInt()
+private const val BLACK = 0xFF000000.toInt()
+
 class ReaderAppearanceTest {
     private fun appearance(settings: ReaderSettings, dark: Boolean = false, wide: Boolean = false) =
         readerAppearance(settings, isAppDark = dark, isWideLandscape = wide)
@@ -90,5 +93,22 @@ class ReaderAppearanceTest {
         assertEquals(1.2f, snapFontSize(1.1000001f + 0.1f))
         assertEquals(MIN_FONT_SIZE, snapFontSize(0.1f))
         assertEquals(MAX_FONT_SIZE, snapFontSize(5f))
+    }
+
+    @Test
+    fun `a custom page takes its colors and the nearer of day and night`() {
+        val dark = appearance(ReaderSettings(theme = ReaderTheme.CUSTOM, textColor = WHITE, pageColor = BLACK))
+
+        assertEquals(PageTheme.NIGHT, dark.theme)
+        assertTrue(dark.isCustomColors)
+        assertEquals(BLACK, dark.pageColor)
+        assertEquals(PageTheme.DAY, appearance(ReaderSettings(theme = ReaderTheme.CUSTOM)).theme)
+        assertFalse(appearance(ReaderSettings(theme = ReaderTheme.SEPIA, pageColor = BLACK)).isCustomColors)
+    }
+
+    @Test
+    fun `contrast runs from one to twenty one`() {
+        assertEquals(1f, contrast(WHITE, WHITE), 0.01f)
+        assertEquals(21f, contrast(BLACK, WHITE), 0.01f)
     }
 }

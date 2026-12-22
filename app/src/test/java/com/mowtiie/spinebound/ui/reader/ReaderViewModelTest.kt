@@ -5,6 +5,7 @@ import com.mowtiie.spinebound.MainDispatcherRule
 import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.BuiltInLook
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
@@ -16,6 +17,7 @@ import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
+import com.mowtiie.spinebound.domain.model.isShowing
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeBookmarkRepository
@@ -44,6 +46,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.readium.r2.shared.util.Url
 import org.robolectric.RobolectricTestRunner
+
+private const val WHITE = 0xFFFFFFFF.toInt()
+private const val BLACK = 0xFF000000.toInt()
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -1031,5 +1036,57 @@ class ReaderViewModelTest {
         books.emit(listOf(testBook(id = 7).copy(uri = "content://moved", isMissing = true)))
         assertEquals(ReaderStatus.MISSING, state(viewModel).status)
         assertEquals(listOf("session", "second"), reading.closed)
+    }
+
+    @Test
+    fun `applying a look sets everything at once and can be undone`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        runCurrent()
+        viewModel.onThemeSelected(ReaderTheme.SEPIA)
+        val before = state(viewModel).settings
+
+        viewModel.onLookApplied(BuiltInLook.MIDNIGHT.style)
+
+        assertTrue(state(viewModel).settings.isShowing(BuiltInLook.MIDNIGHT.style))
+        assertEquals(LookNotice.Applied(before), state(viewModel).lookNotice)
+
+        viewModel.onLookNoticeUndone()
+
+        assertEquals(before, state(viewModel).settings)
+        assertNull(state(viewModel).lookNotice)
+    }
+
+    @Test
+    fun `a look is saved, renamed, deleted and brought back where it was`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        runCurrent()
+
+        viewModel.onLookSaved(" First ", BLACK, WHITE)
+        runCurrent()
+        viewModel.onLookSaved("Second", WHITE, BLACK)
+        runCurrent()
+        viewModel.onLookRenamed("First", "Second")
+        viewModel.onLookRenamed("First", "Morning")
+        runCurrent()
+
+        assertEquals(listOf("Morning", "Second"), state(viewModel).settings.savedLooks.map { it.name })
+
+        viewModel.onLookDeleted("Morning")
+        assertEquals(listOf("Second"), state(viewModel).settings.savedLooks.map { it.name })
+
+        viewModel.onLookNoticeUndone()
+        assertEquals(listOf("Morning", "Second"), state(viewModel).settings.savedLooks.map { it.name })
+    }
+
+    @Test
+    fun `picking colors picks the custom page`() = runTest(dispatcher) {
+        val viewModel = openViewModel()
+        runCurrent()
+
+        viewModel.onColorsChanged(WHITE, BLACK)
+
+        val settings = state(viewModel).settings
+        assertEquals(ReaderTheme.CUSTOM, settings.theme)
+        assertEquals(WHITE to BLACK, settings.textColor to settings.pageColor)
     }
 }

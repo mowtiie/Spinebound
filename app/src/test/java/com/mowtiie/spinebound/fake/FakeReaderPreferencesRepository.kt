@@ -3,13 +3,16 @@ package com.mowtiie.spinebound.fake
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
+import com.mowtiie.spinebound.domain.model.LookStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.TextAlignment
+import com.mowtiie.spinebound.domain.model.with
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -17,6 +20,14 @@ class FakeReaderPreferencesRepository : ReaderPreferencesRepository {
     override val settings = MutableStateFlow(ReaderSettings())
 
     override suspend fun setTheme(theme: ReaderTheme) = settings.update { it.copy(theme = theme) }
+
+    override suspend fun setColors(textColor: Int, pageColor: Int) = settings.update {
+        it.copy(theme = ReaderTheme.CUSTOM, textColor = textColor, pageColor = pageColor)
+    }
+
+    override suspend fun setStyle(theme: ReaderTheme, style: LookStyle) = settings.update { it.with(style, theme) }
+
+    override suspend fun setSavedLooks(looks: List<SavedLook>) = settings.update { it.copy(savedLooks = looks) }
 
     override suspend fun setFontSize(fontSize: Float) = settings.update { it.copy(fontSize = fontSize) }
 
@@ -40,6 +51,10 @@ class FakeReaderPreferencesRepository : ReaderPreferencesRepository {
     override suspend fun setHighlightStyle(style: HighlightStyle) = settings.update { it.copy(highlightStyle = style) }
 
     override suspend fun resetToDefaults() = settings.update {
-        ReaderSettings(highlightColor = it.highlightColor, highlightStyle = it.highlightStyle)
+        ReaderSettings(
+            highlightColor = it.highlightColor,
+            highlightStyle = it.highlightStyle,
+            savedLooks = it.savedLooks
+        )
     }
 }

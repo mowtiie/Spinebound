@@ -5,14 +5,17 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
+import com.mowtiie.spinebound.domain.model.LookStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.lineSpacingNamed
@@ -21,11 +24,22 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 interface ReaderPreferencesRepository {
     val settings: Flow<ReaderSettings>
 
     suspend fun setTheme(theme: ReaderTheme)
+
+    // Choosing colors is choosing the custom page.
+    suspend fun setColors(textColor: Int, pageColor: Int)
+
+    // Everything a look sets, at once, so the page is laid out once.
+    suspend fun setStyle(theme: ReaderTheme, style: LookStyle)
+
+    // Not one of the display settings, so resetting those leaves the looks.
+    suspend fun setSavedLooks(looks: List<SavedLook>)
 
     suspend fun setFontSize(fontSize: Float)
 
@@ -59,6 +73,38 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
 
     override suspend fun setTheme(theme: ReaderTheme) = set(READER_THEME, theme.name)
 
+    override suspend fun setColors(textColor: Int, pageColor: Int) {
+        dataStore.edit {
+            it[READER_THEME] = ReaderTheme.CUSTOM.name
+            it[TEXT_COLOR] = textColor.asOpaque()
+            it[PAGE_COLOR] = pageColor.asOpaque()
+        }
+    }
+
+    override suspend fun setStyle(theme: ReaderTheme, style: LookStyle) {
+        dataStore.edit {
+            it[READER_THEME] = theme.name
+            it[TEXT_COLOR] = style.textColor.asOpaque()
+            it[PAGE_COLOR] = style.pageColor.asOpaque()
+            it[FONT_FAMILY] = style.font.name
+            it[FONT_SIZE] = style.fontSize
+            it[ReaderValue.FONT_WEIGHT.key] = style.fontWeight
+            it[ReaderValue.LINE_SPACING.key] = style.lineSpacing
+            it[ReaderValue.LETTER_SPACING.key] = style.letterSpacing
+            it[ReaderValue.PARAGRAPH_SPACING.key] = style.paragraphSpacing
+            it[ReaderValue.PARAGRAPH_INDENT.key] = style.paragraphIndent
+            it[ReaderValue.SIDE_MARGIN.key] = style.sideMargin
+            it[ReaderValue.VERTICAL_MARGIN.key] = style.verticalMargin
+            val hyphenation = style.hyphenation
+            if (hyphenation == null) it.remove(HYPHENATION) else it[HYPHENATION] = hyphenation
+            it[TEXT_ALIGNMENT] = style.textAlignment.name
+            it[PUBLISHER_STYLES] = style.publisherStyles
+        }
+    }
+
+    override suspend fun setSavedLooks(looks: List<SavedLook>) =
+        set(SAVED_LOOKS, json.encodeToString(looks.map { it.toStored() }))
+
     override suspend fun setFontSize(fontSize: Float) = set(FONT_SIZE, fontSize)
 
     override suspend fun setFont(font: ReaderFont) = set(FONT_FAMILY, font.name)
@@ -80,8 +126,10 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
     override suspend fun setHighlightStyle(style: HighlightStyle) = set(HIGHLIGHT_STYLE, style.name)
 
     // Removes only the reader's keys: the app preferences share the same store.
-    override suspend fun resetToDefaults() =
-        remove(SettingsGroup.entries.flatMap { it.keys } + listOf(READER_THEME, READING_MODE, PUBLISHER_STYLES))
+    override suspend fun resetToDefaults() = remove(
+        SettingsGroup.entries.flatMap { it.keys } +
+            listOf(READER_THEME, TEXT_COLOR, PAGE_COLOR, READING_MODE, PUBLISHER_STYLES)
+    )
 
     private suspend fun remove(keys: List<Preferences.Key<*>>) {
         dataStore.edit { preferences -> keys.forEach { preferences.remove(it) } }
@@ -128,6 +176,9 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
             sideMargin = number(ReaderValue.SIDE_MARGIN, sideMarginNamed(this[OLD_PAGE_MARGINS])),
             verticalMargin = number(ReaderValue.VERTICAL_MARGIN),
             hyphenation = this[HYPHENATION],
+            textColor = this[TEXT_COLOR] ?: defaults.textColor,
+            pageColor = this[PAGE_COLOR] ?: defaults.pageColor,
+            savedLooks = savedLooks(),
             textAlignment = enum(TEXT_ALIGNMENT, defaults.textAlignment),
             readingMode = enum(READING_MODE, defaults.readingMode),
             publisherStyles = this[PUBLISHER_STYLES] ?: defaults.publisherStyles,
@@ -136,7 +187,25 @@ class DefaultReaderPreferencesRepository @Inject constructor(private val dataSto
         )
     }
 
+    // Looks that cannot be read are none, never a crash.
+    private fun Preferences.savedLooks(): List<SavedLook> {
+        val stored = this[SAVED_LOOKS] ?: return emptyList()
+        return try {
+            json.decodeFromString<List<StoredLook>>(stored).mapNotNull { it.toLook() }
+        } catch (_: IllegalArgumentException) {
+            emptyList()
+        }
+    }
+
     companion object {
+        const val KEY_TEXT_COLOR = "custom_text_color"
+        const val KEY_PAGE_COLOR = "custom_page_color"
+        const val KEY_SAVED_LOOKS = "saved_looks"
+        private val TEXT_COLOR = intPreferencesKey(KEY_TEXT_COLOR)
+        private val PAGE_COLOR = intPreferencesKey(KEY_PAGE_COLOR)
+        private val SAVED_LOOKS = stringPreferencesKey(KEY_SAVED_LOOKS)
+        private val json = Json { ignoreUnknownKeys = true }
+
         const val KEY_READER_THEME = "reader_theme"
         const val KEY_FONT_SIZE = "font_size"
         const val KEY_FONT_FAMILY = "font_family"

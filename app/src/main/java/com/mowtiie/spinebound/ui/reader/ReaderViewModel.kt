@@ -19,15 +19,20 @@ import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
+import com.mowtiie.spinebound.domain.model.LookStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
+import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
+import com.mowtiie.spinebound.domain.model.isShowing
+import com.mowtiie.spinebound.domain.model.style
+import com.mowtiie.spinebound.domain.model.withLook
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
@@ -505,6 +510,64 @@ class ReaderViewModel @Inject constructor(
     fun onDayNightToggled(isPageDark: Boolean) = change {
         setTheme(if (isPageDark) ReaderTheme.DAY else ReaderTheme.NIGHT)
     }
+
+    fun onColorsChanged(textColor: Int, pageColor: Int) {
+        val current = readerSettings
+        val isSame = current.theme == ReaderTheme.CUSTOM &&
+            current.textColor == textColor && current.pageColor == pageColor
+        if (!isSame) change { setColors(textColor, pageColor) }
+    }
+
+    fun onLookApplied(style: LookStyle) {
+        if (readerSettings.isShowing(style)) return
+        state.update { it.copy(lookNotice = LookNotice.Applied(readerSettings)) }
+        change { setStyle(ReaderTheme.CUSTOM, style) }
+    }
+
+    // Saves the settings as they are, under a new name or over the look of that name. The colors are the
+    // page's own, which the settings alone do not say while the theme is not custom.
+    fun onLookSaved(name: String, textColor: Int, pageColor: Int) {
+        val look = SavedLook(name.trim(), readerSettings.style(textColor, pageColor))
+        if (look.name.isEmpty()) return
+        change {
+            setSavedLooks(readerSettings.savedLooks.withLook(look))
+            setStyle(ReaderTheme.CUSTOM, look.style)
+        }
+    }
+
+    fun onLookRenamed(name: String, newName: String) {
+        val wanted = newName.trim()
+        val looks = readerSettings.savedLooks
+        if (wanted.isEmpty() || looks.any { it.name == wanted }) return
+        change { setSavedLooks(looks.map { if (it.name == name) it.copy(name = wanted) else it }) }
+    }
+
+    fun onLookDeleted(name: String) {
+        val looks = readerSettings.savedLooks
+        val index = looks.indexOfFirst { it.name == name }
+        if (index < 0) return
+        state.update { it.copy(lookNotice = LookNotice.Deleted(looks[index], index)) }
+        change { setSavedLooks(looks - looks[index]) }
+    }
+
+    fun onLookNoticeUndone() {
+        val notice = state.value.lookNotice ?: return
+        onLookNoticeShown()
+        when (notice) {
+            is LookNotice.Applied -> with(notice.previous) {
+                change { setStyle(theme, style(textColor, pageColor)) }
+            }
+
+            is LookNotice.Deleted -> {
+                val looks = readerSettings.savedLooks
+                if (looks.any { it.name == notice.look.name }) return
+                val restored = looks.toMutableList().apply { add(notice.index.coerceAtMost(size), notice.look) }
+                change { setSavedLooks(restored) }
+            }
+        }
+    }
+
+    fun onLookNoticeShown() = state.update { it.copy(lookNotice = null) }
 
     fun onFontSizeChanged(size: Float) {
         val snapped = snapFontSize(size)

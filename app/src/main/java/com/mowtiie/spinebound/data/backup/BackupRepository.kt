@@ -18,6 +18,8 @@ import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
+import com.mowtiie.spinebound.data.preferences.toLook
+import com.mowtiie.spinebound.data.preferences.toStored
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
@@ -40,6 +42,7 @@ import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.domain.model.lineSpacingNamed
 import com.mowtiie.spinebound.domain.model.sideMarginNamed
+import com.mowtiie.spinebound.domain.model.withLook
 import java.security.MessageDigest
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -349,6 +352,9 @@ private fun ReaderSettings.toBackup() = ReaderSettingsBackup(
     sideMargin = sideMargin,
     verticalMargin = verticalMargin,
     hyphenation = hyphenation,
+    textColor = textColor,
+    pageColor = pageColor,
+    savedLooks = savedLooks.map { it.toStored() },
     textAlignment = textAlignment.name,
     readingMode = readingMode.name,
     publisherStyles = publisherStyles
@@ -380,7 +386,16 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
 }
 
 private suspend fun ReaderSettingsBackup.applyTo(preferences: ReaderPreferencesRepository) {
-    enumOrNull<ReaderTheme>(theme)?.let { preferences.setTheme(it) }
+    // Looks are added to the ones here, taking the place of any of the same name. Before the theme, which
+    // setting the colors would otherwise change.
+    val looks = savedLooks.orEmpty().mapNotNull { it.toLook() }
+    if (looks.isNotEmpty()) {
+        val here = preferences.settings.first().savedLooks
+        preferences.setSavedLooks(looks.fold(here) { all, look -> all.withLook(look) })
+    }
+    val themeHere = preferences.settings.first().theme
+    if (textColor != null && pageColor != null) preferences.setColors(textColor, pageColor)
+    preferences.setTheme(enumOrNull<ReaderTheme>(theme) ?: themeHere)
     fontSize?.takeIf { it.isFinite() }?.let { preferences.setFontSize(it.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)) }
     enumOrNull<ReaderFont>(font)?.let { preferences.setFont(it) }
     val numbers = mapOf(

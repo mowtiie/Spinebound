@@ -583,6 +583,7 @@ private fun ReaderTheme.label() = when (this) {
     ReaderTheme.DAY -> R.string.display_theme_day
     ReaderTheme.SEPIA -> R.string.display_theme_sepia
     ReaderTheme.NIGHT -> R.string.display_theme_night
+    ReaderTheme.CUSTOM -> R.string.display_theme_custom
 }
 
 @StringRes

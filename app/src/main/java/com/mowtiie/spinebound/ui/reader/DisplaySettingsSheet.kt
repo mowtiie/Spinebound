@@ -59,7 +59,13 @@ private enum class DisplayTab(@param:StringRes val label: Int) {
 }
 
 @Composable
-internal fun DisplaySettings(settings: ReaderSettings, actions: DisplayActions, modifier: Modifier = Modifier) {
+internal fun DisplaySettings(
+    settings: ReaderSettings,
+    textColor: Int,
+    pageColor: Int,
+    actions: DisplayActions,
+    modifier: Modifier = Modifier
+) {
     var tab by rememberSaveable { mutableStateOf(DisplayTab.THEME) }
     // As tall for every tab, so changing tabs never moves the sheet.
     Column(modifier.fillMaxWidth().fillMaxHeight(SHEET_HEIGHT)) {
@@ -72,7 +78,7 @@ internal fun DisplaySettings(settings: ReaderSettings, actions: DisplayActions, 
         val tabStates = rememberSaveableStateHolder()
         tabStates.SaveableStateProvider(tab) {
             when (tab) {
-                DisplayTab.THEME -> ThemeTab(settings, actions)
+                DisplayTab.THEME -> ThemeTab(settings, textColor, pageColor, actions)
                 DisplayTab.TEXT -> TextTab(settings, actions)
                 DisplayTab.LAYOUT -> LayoutTab(settings, actions)
             }

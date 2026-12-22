@@ -45,8 +45,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,6 +72,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
@@ -109,17 +112,6 @@ private const val JUMP_BACK_MILLIS = 10_000L
 // As faint as small text can be and still reach 4.5:1 on every page color.
 private const val FAINT_ALPHA = 0.6f
 
-// The page colors of Readium's themes, for the margins around the navigator.
-private val DAY_PAGE = Color(0xFFFFFFFF)
-private val SEPIA_PAGE = Color(0xFFFAF4E8)
-private val NIGHT_PAGE = Color(0xFF000000)
-
-private fun PageTheme.background(): Color = when (this) {
-    PageTheme.DAY -> DAY_PAGE
-    PageTheme.SEPIA -> SEPIA_PAGE
-    PageTheme.NIGHT -> NIGHT_PAGE
-}
-
 @Composable
 fun ReaderScreen(
     uiState: ReaderUiState,
@@ -127,7 +119,9 @@ fun ReaderScreen(
     page: @Composable () -> Unit,
     pageTheme: PageTheme,
     modifier: Modifier = Modifier,
-    pageMargin: Dp = ReaderValue.VERTICAL_MARGIN.default.dp
+    pageMargin: Dp = ReaderValue.VERTICAL_MARGIN.default.dp,
+    pageColor: Color = Color(pageTheme.pageColor),
+    textColor: Color = Color(pageTheme.textColor)
 ) {
     val useSidePanel = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
@@ -137,14 +131,27 @@ fun ReaderScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(pageTheme.background())
+            .background(pageColor)
     ) {
         when (uiState.status) {
             ReaderStatus.LOADING -> Loading(Modifier.align(Alignment.Center))
+
             ReaderStatus.MISSING -> Problem(R.string.details_missing, actions.onBackClick, actions.onLocateClick)
+
             ReaderStatus.UNREADABLE -> Problem(R.string.details_locate_failed, actions.onBackClick)
+
             ReaderStatus.GONE -> Unit
-            ReaderStatus.READING -> Reading(uiState, actions, page, pageTheme, pageMargin, useSidePanel)
+
+            ReaderStatus.READING -> Reading(
+                uiState,
+                actions,
+                page,
+                pageTheme,
+                pageColor,
+                textColor,
+                pageMargin,
+                useSidePanel
+            )
         }
         if (uiState.status == ReaderStatus.READING && !uiState.isPageDrawn) Loading(Modifier.align(Alignment.Center))
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
@@ -159,6 +166,8 @@ private fun Reading(
     actions: ReaderActions,
     page: @Composable () -> Unit,
     pageTheme: PageTheme,
+    pageColor: Color,
+    textColor: Color,
     pageMargin: Dp,
     useSidePanel: Boolean
 ) {
@@ -188,6 +197,7 @@ private fun Reading(
     }
     BackHandler(enabled = uiState.isSettingsOpen, onBack = actions.onSettingsDismiss)
     PublisherStylesNotice(uiState.showPublisherStylesNotice, scaffoldState.snackbarHostState, actions.onNoticeShown)
+    LookNoticeSnackbar(uiState.lookNotice, scaffoldState.snackbarHostState, actions)
     Notice(
         uiState.showLongChaptersNotice,
         R.string.reader_long_chapters_scrolling,
@@ -199,23 +209,28 @@ private fun Reading(
     var isWheelTouched by remember { mutableStateOf(false) }
     val onWheelTouched = remember { { touched: Boolean -> isWheelTouched = touched } }
     val scope = rememberCoroutineScope()
-    val onTypingStarted = remember { { scope.launch { sheetState.expand() }.let { } } }
+    val expandSheet = remember { { scope.launch { sheetState.expand() }.let { } } }
     BottomSheetScaffold(
         scaffoldState = scaffoldState,
         sheetPeekHeight = halfScreen,
         sheetContent = {
             CompositionLocalProvider(
                 LocalWheelTouch provides onWheelTouched,
-                LocalTypingStarted provides onTypingStarted
+                LocalExpandSheet provides expandSheet
             ) {
-                DisplaySettings(uiState.settings, actions.display)
+                DisplaySettings(
+                    settings = uiState.settings,
+                    textColor = textColor.toArgb(),
+                    pageColor = pageColor.toArgb(),
+                    actions = actions.display
+                )
             }
         },
         sheetSwipeEnabled = !isWheelTouched,
         // The app's own surface, not the page's color, so the sheet stands apart from the page in every theme.
         sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         sheetShadowElevation = 8.dp,
-        containerColor = pageTheme.background()
+        containerColor = pageColor
     ) {
         // The scaffold's padding is ignored: the page must not move when the sheet does.
         Box(Modifier.fillMaxSize()) {
@@ -240,7 +255,7 @@ private fun Reading(
                     .padding(vertical = pageMargin)
             }
             Box(Modifier.fillMaxSize().then(pagePadding)) { page() }
-            if (!uiState.showsControls) FaintProgress(uiState.progression, pageTheme)
+            if (!uiState.showsControls) FaintProgress(uiState.progression, pageColor, textColor)
             Controls(
                 uiState = uiState,
                 actions = actions,
@@ -315,7 +330,34 @@ private fun Notice(isDue: Boolean, @StringRes message: Int, hostState: SnackbarH
 }
 
 @Composable
-private fun BoxScope.FaintProgress(progression: Float, pageTheme: PageTheme) {
+private fun LookNoticeSnackbar(notice: LookNotice?, hostState: SnackbarHostState, actions: ReaderActions) {
+    val resources = LocalResources.current
+    val currentActions by rememberUpdatedState(actions)
+    LaunchedEffect(notice) {
+        if (notice == null) return@LaunchedEffect
+        val message = when (notice) {
+            is LookNotice.Applied -> resources.getString(R.string.display_look_applied)
+            is LookNotice.Deleted -> resources.getString(R.string.display_look_deleted, notice.look.name)
+        }
+        val result = hostState.showSnackbar(
+            message = message,
+            actionLabel = resources.getString(R.string.library_undo),
+            duration = SnackbarDuration.Long
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            currentActions.onLookNoticeUndo()
+        } else {
+            currentActions.onLookNoticeShown()
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.FaintProgress(progression: Float, pageColor: Color, textColor: Color) {
+    // Faded, unless that would be too faint to read on these colors.
+    val ink = if (isDark(pageColor.toArgb())) Color.White else Color.Black
+    val faded = blend(ink.toArgb(), pageColor.toArgb(), FAINT_ALPHA)
+    val color = if (contrast(faded, pageColor.toArgb()) >= READABLE_CONTRAST) Color(faded) else textColor
     Text(
         text = stringResource(R.string.library_progress_percent, (progression * 100).roundToInt()),
         modifier = Modifier
@@ -323,7 +365,7 @@ private fun BoxScope.FaintProgress(progression: Float, pageTheme: PageTheme) {
             .windowInsetsPadding(WindowInsets.displayCutout)
             .padding(horizontal = 16.dp),
         style = MaterialTheme.typography.labelSmall,
-        color = (if (pageTheme == PageTheme.NIGHT) DAY_PAGE else NIGHT_PAGE).copy(alpha = FAINT_ALPHA)
+        color = color
     )
 }
 

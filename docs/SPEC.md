@@ -219,7 +219,7 @@ Key names are `const val`s in the repository companion objects.
 ## 5. Navigation
 
 Routes (`@Serializable`): `Library`, `Notebook`, `History`, `Settings` (the four drawer destinations), `BookDetails(bookId: Long)`, `Reader(bookId: Long, openBookmarks: Boolean = false, bookmarkId: Long? = null)`, `License`, `WatchedFolders`.
-On expanded+ windows (840dp and wider, whatever the height), Library + BookDetails and Settings + category render in `ListDetailPaneScaffold`. The pane that does not stretch (the details, or the list of books or categories) is 360dp, 412dp from 1200dp.
+On expanded+ windows (840dp and wider, whatever the height), Library + BookDetails and Settings + category render in `ListDetailPaneScaffold`; the screens reached from Settings open in its right pane. The pane that does not stretch (the details, or the list of books or categories) is 360dp, 412dp from 1200dp.
 - The library has the whole width until a book is picked; details then open beside it, with a close button. A window made narrower shows them as the Book details screen. There is no shared-element transition into the pane.
 - Settings lists its five categories beside the chosen one's settings. Watched folders and License stay full screens.
 - Tapping a book in the library opens the reader; a missing book opens its details. Book details opens from Details in the selection's app bar (one book selected) or the reader's toolbar, and beside the library on wide windows.

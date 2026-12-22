@@ -65,7 +65,8 @@ fun LibraryPanes(
                     onReadClick = onRead,
                     onDetailsClick = { if (isWide) selected = it else onOpenDetails(it) },
                     onMenuClick = onMenuClick,
-                    opensBeside = isWide
+                    opensBeside = isWide,
+                    openBookId = selected.takeIf { hasDetail }
                 )
             }
         },

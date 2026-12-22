@@ -8,7 +8,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -60,6 +63,8 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 
 // The books that have been read, the latest first, grouped by when. Tap to carry on reading.
+private val TWO_COLUMN_WIDTH = 720.dp
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Modifier = Modifier) {
@@ -118,28 +123,8 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
         ) { innerPadding ->
             when {
                 uiState.isLoading -> Unit
-
                 uiState.isEmpty -> NothingRead(Modifier.padding(innerPadding))
-
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
-                    // A list with no period header to start it needs room above its first row.
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        top = if (uiState.sort == HistorySort.LAST_READ) 0.dp else 8.dp,
-                        bottom = 16.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
-                ) {
-                    uiState.groups.forEach { group ->
-                        stickyHeader(key = group.period.toString()) { PeriodHeader(group.period) }
-                        items(group.books, key = { it.id }) { book ->
-                            HistoryRow(book, group.period, actions, Modifier.animateItem())
-                        }
-                    }
-                    items(uiState.entries, key = { it.book.id }) { entry ->
-                        HistoryRow(entry.book, entry.period, actions, Modifier.animateItem())
-                    }
-                }
+                else -> HistoryList(uiState, actions, Modifier.fillMaxSize().padding(innerPadding))
             }
         }
         if (isSortOpen && !isWide) {
@@ -167,6 +152,49 @@ fun HistoryScreen(uiState: HistoryUiState, actions: HistoryActions, modifier: Mo
                 },
                 onClose = { isSearchOpen = false }
             ) { bottomInset -> BookSearchResults(uiState.searchResults, bottomInset, actions.onBookClick) }
+        }
+    }
+}
+
+// Read across, then down, where there is room for two.
+@Composable
+private fun HistoryList(uiState: HistoryUiState, actions: HistoryActions, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier) {
+        val columns = if (maxWidth >= TWO_COLUMN_WIDTH) 2 else 1
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            // A list with no period header to start it needs room above its first row.
+            contentPadding = PaddingValues(
+                top = if (uiState.sort == HistorySort.LAST_READ) 0.dp else 8.dp,
+                bottom = 16.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
+        ) {
+            uiState.groups.forEach { group ->
+                stickyHeader(key = group.period.toString()) { PeriodHeader(group.period) }
+                items(group.books.chunked(columns), key = { it.first().id }) { books ->
+                    HistoryRowLine(columns, books.size, Modifier.animateItem()) { index ->
+                        HistoryRow(books[index], group.period, actions)
+                    }
+                }
+            }
+            items(uiState.entries.chunked(columns), key = { it.first().book.id }) { entries ->
+                HistoryRowLine(columns, entries.size, Modifier.animateItem()) { index ->
+                    HistoryRow(entries[index].book, entries[index].period, actions)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryRowLine(columns: Int, count: Int, modifier: Modifier = Modifier, row: @Composable (Int) -> Unit) {
+    Row(
+        modifier = modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        repeat(columns) { index ->
+            Box(Modifier.weight(1f)) { if (index < count) row(index) }
         }
     }
 }
@@ -205,7 +233,7 @@ private fun HistoryPeriod.label(): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HistoryRow(book: Book, period: HistoryPeriod, actions: HistoryActions, modifier: Modifier = Modifier) {
+private fun HistoryRow(book: Book, period: HistoryPeriod, actions: HistoryActions) {
     val context = LocalContext.current
     val openedAt = checkNotNull(book.lastOpenedAt)
     // The time of day for the last two days, and the date after that.
@@ -223,7 +251,6 @@ private fun HistoryRow(book: Book, period: HistoryPeriod, actions: HistoryAction
         onClick = { actions.onBookClick(book.id) },
         onLongClick = { actions.onBookLongClick(book.id) },
         onLongClickLabel = detailsLabel,
-        modifier = modifier.padding(horizontal = 16.dp),
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shapes = ListItemDefaults.shapes(),
         leadingContent = { BookCover(book.title, book.coverPath, Modifier.width(48.dp)) },
@@ -283,6 +310,7 @@ private fun previewBook(id: Long, title: String, openedAt: Long) = Book(
 
 @Preview(name = "Light")
 @Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Wide", widthDp = 1000, heightDp = 600)
 @Composable
 private fun HistoryScreenPreview() {
     SpineboundTheme(dynamicColor = false) {

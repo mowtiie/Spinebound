@@ -17,6 +17,7 @@ fun LibraryRoute(
     modifier: Modifier = Modifier,
     // Books open next to the library rather than over it.
     opensBeside: Boolean = false,
+    openBookId: Long? = null,
     viewModel: LibraryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -70,6 +71,7 @@ fun LibraryRoute(
         modifier = modifier,
         onMenuClick = onMenuClick,
         opensBeside = opensBeside,
-        isScreenReaderOn = rememberTouchExploration()
+        isScreenReaderOn = rememberTouchExploration(),
+        openBookId = openBookId
     )
 }

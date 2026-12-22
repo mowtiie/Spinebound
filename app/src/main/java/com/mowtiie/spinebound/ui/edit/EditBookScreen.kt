@@ -75,12 +75,15 @@ import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.BookCoverPicture
 import com.mowtiie.spinebound.ui.components.SectionTitle
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.capWidth
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.components.sharedCover
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
 // Wider than this, the cover has a column of its own, as on the details screen.
 private val TWO_COLUMN_WIDTH = 600.dp
+private val CONTENT_MAX_WIDTH = 840.dp
+private val PAIRED_FIELDS_WIDTH = 720.dp
 private val COVER_COLUMN_WIDTH = 240.dp
 private val COMPACT_COVER_WIDTH = 160.dp
 
@@ -155,6 +158,9 @@ fun EditBookScreen(
             val scrolling = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .capWidth(CONTENT_MAX_WIDTH)
+            // Short fields share a line once the form beside the cover has room for two.
+            val isPaired = maxWidth >= PAIRED_FIELDS_WIDTH
             if (maxWidth >= TWO_COLUMN_WIDTH) {
                 Row(
                     modifier = scrolling.padding(margin),
@@ -169,7 +175,7 @@ fun EditBookScreen(
                         onRestoreCoverClick,
                         Modifier.width(COVER_COLUMN_WIDTH)
                     )
-                    FormFields(uiState, onFormChange, onRestoreAllClick, Modifier.weight(1f))
+                    FormFields(uiState, onFormChange, onRestoreAllClick, Modifier.weight(1f), isPaired)
                 }
             } else {
                 Column(
@@ -419,12 +425,27 @@ private fun CoverLinkDialog(onDismiss: () -> Unit, onDownload: (String) -> Unit)
     )
 }
 
+// Two fields that belong together, on one line where there is room.
+@Composable
+private fun FieldPair(isPaired: Boolean, first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    if (isPaired) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.weight(1f)) { first() }
+            Box(Modifier.weight(1f)) { second() }
+        }
+    } else {
+        first()
+        second()
+    }
+}
+
 @Composable
 private fun FormFields(
     uiState: EditBookUiState,
     onFormChange: (EditForm) -> Unit,
     onRestoreAllClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isPaired: Boolean = false
 ) {
     val form = uiState.form
     val original = uiState.original
@@ -450,23 +471,30 @@ private fun FormFields(
             isEdited = shown.subtitle != base.subtitle,
             onRestore = { onFormChange(form.copy(subtitle = original.subtitle)) }
         )
-        EditField(
-            label = stringResource(R.string.edit_field_series),
-            value = form.series,
-            onValueChange = { onFormChange(form.copy(series = it)) },
-            isEdited = shown.series != base.series,
-            onRestore = { onFormChange(form.copy(series = original.series)) },
-            capitalization = KeyboardCapitalization.Words
-        )
-        EditField(
-            label = stringResource(R.string.edit_field_series_number),
-            value = form.seriesNumber,
-            onValueChange = { onFormChange(form.copy(seriesNumber = it)) },
-            isEdited = shown.seriesNumber != base.seriesNumber,
-            onRestore = { onFormChange(form.copy(seriesNumber = original.seriesNumber)) },
-            hint = stringResource(R.string.edit_hint_number),
-            error = if (form.hasNumberError) stringResource(R.string.edit_error_number) else null,
-            keyboardType = KeyboardType.Decimal
+        FieldPair(
+            isPaired,
+            first = {
+                EditField(
+                    label = stringResource(R.string.edit_field_series),
+                    value = form.series,
+                    onValueChange = { onFormChange(form.copy(series = it)) },
+                    isEdited = shown.series != base.series,
+                    onRestore = { onFormChange(form.copy(series = original.series)) },
+                    capitalization = KeyboardCapitalization.Words
+                )
+            },
+            second = {
+                EditField(
+                    label = stringResource(R.string.edit_field_series_number),
+                    value = form.seriesNumber,
+                    onValueChange = { onFormChange(form.copy(seriesNumber = it)) },
+                    isEdited = shown.seriesNumber != base.seriesNumber,
+                    onRestore = { onFormChange(form.copy(seriesNumber = original.seriesNumber)) },
+                    hint = stringResource(R.string.edit_hint_number),
+                    error = if (form.hasNumberError) stringResource(R.string.edit_error_number) else null,
+                    keyboardType = KeyboardType.Decimal
+                )
+            }
         )
 
         Heading(R.string.edit_section_people)
@@ -516,17 +544,24 @@ private fun FormFields(
             onRestore = { onFormChange(form.copy(publisher = original.publisher)) },
             capitalization = KeyboardCapitalization.Words
         )
-        PublishedField(
-            millis = form.publishedAt,
-            onChange = { onFormChange(form.copy(publishedAt = it)) },
-            isEdited = form.publishedAt != original.publishedAt,
-            onRestore = { onFormChange(form.copy(publishedAt = original.publishedAt)) }
-        )
-        LanguageField(
-            tag = form.language,
-            onChange = { onFormChange(form.copy(language = it)) },
-            isEdited = form.language != original.language,
-            onRestore = { onFormChange(form.copy(language = original.language)) }
+        FieldPair(
+            isPaired,
+            first = {
+                PublishedField(
+                    millis = form.publishedAt,
+                    onChange = { onFormChange(form.copy(publishedAt = it)) },
+                    isEdited = form.publishedAt != original.publishedAt,
+                    onRestore = { onFormChange(form.copy(publishedAt = original.publishedAt)) }
+                )
+            },
+            second = {
+                LanguageField(
+                    tag = form.language,
+                    onChange = { onFormChange(form.copy(language = it)) },
+                    isEdited = form.language != original.language,
+                    onRestore = { onFormChange(form.copy(language = original.language)) }
+                )
+            }
         )
         EditField(
             label = stringResource(R.string.edit_field_isbn),

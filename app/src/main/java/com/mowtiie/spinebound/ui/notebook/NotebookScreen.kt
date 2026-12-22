@@ -27,6 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LeadingIconTab
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -73,7 +75,9 @@ import com.mowtiie.spinebound.ui.components.MenuHeading
 import com.mowtiie.spinebound.ui.components.SortItem
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.TwoPanes
+import com.mowtiie.spinebound.ui.components.capWidth
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
+import com.mowtiie.spinebound.ui.components.isAtLeastExpanded
 import com.mowtiie.spinebound.ui.components.isAtLeastMedium
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.reader.BookmarkRow
@@ -83,6 +87,7 @@ import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
 
 // Space above the first row and below the last one.
+private val TABS_MAX_WIDTH = 600.dp
 private val LIST_TOP_PADDING = 8.dp
 private val LIST_BOTTOM_PADDING = 16.dp
 
@@ -195,10 +200,17 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
                         uiState.isEmpty -> NothingMarked()
 
                         isWide -> TwoPanes(
-                            hasDetail = selected != null,
+                            // The right side says what it is for until a book is chosen.
+                            hasDetail = selected != null || uiState.books.isNotEmpty(),
                             fixed = FixedPane.LIST,
                             list = { BookList(uiState, actions, isSelectable = true) },
-                            detail = { BookmarkPage(uiState, actions, showsHeader = true) }
+                            detail = {
+                                if (selected == null) {
+                                    NoBookChosen(uiState.tab)
+                                } else {
+                                    BookmarkPage(uiState, actions, showsHeader = true)
+                                }
+                            }
                         )
 
                         selected != null -> BookmarkPage(uiState, actions, showsHeader = false)
@@ -224,23 +236,61 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
 // Under the app bar. The tab chosen has the filled icon.
 @Composable
 private fun NotebookTabs(selected: NotebookTab, onSelect: (NotebookTab) -> Unit) {
-    PrimaryTabRow(selectedTabIndex = selected.ordinal, containerColor = MaterialTheme.colorScheme.surface) {
+    // Spread across a wide window the tabs would be far apart, so there they are short and close together.
+    val isWide = isAtLeastExpanded()
+    PrimaryTabRow(
+        selectedTabIndex = selected.ordinal,
+        modifier = if (isWide) Modifier.capWidth(TABS_MAX_WIDTH) else Modifier,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         NotebookTab.entries.forEach { tab ->
             val isSelected = tab == selected
-            Tab(
-                selected = isSelected,
-                onClick = { onSelect(tab) },
-                selectedContentColor = MaterialTheme.colorScheme.primary,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                text = { Text(stringResource(tab.label())) },
-                icon = {
-                    Icon(
-                        painter = painterResource(if (isSelected) tab.filledIcon() else tab.icon()),
-                        contentDescription = null
-                    )
-                }
-            )
+            val onClick = { onSelect(tab) }
+            val label: @Composable () -> Unit = { Text(stringResource(tab.label())) }
+            val icon: @Composable () -> Unit = {
+                Icon(
+                    painter = painterResource(if (isSelected) tab.filledIcon() else tab.icon()),
+                    contentDescription = null
+                )
+            }
+            if (isWide) {
+                LeadingIconTab(
+                    selected = isSelected,
+                    onClick = onClick,
+                    text = label,
+                    icon = icon,
+                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Tab(
+                    selected = isSelected,
+                    onClick = onClick,
+                    text = label,
+                    icon = icon,
+                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun NoBookChosen(tab: NotebookTab) {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(
+            text = stringResource(
+                when (tab) {
+                    NotebookTab.BOOKMARKS -> R.string.notebook_choose_bookmarks
+                    NotebookTab.HIGHLIGHTS -> R.string.notebook_choose_highlights
+                    NotebookTab.NOTES -> R.string.notebook_choose_notes
+                }
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

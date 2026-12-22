@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -84,7 +85,10 @@ fun SettingsScreen(
     actions: SettingsActions,
     version: String,
     isDynamicColorAvailable: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCategorySelected: () -> Unit = {},
+    // A screen reached from a row, shown in place of the category's rows where there are two panes.
+    page: (@Composable () -> Unit)? = null
 ) {
     val isWide = hasRoomForTwoPanes()
     val margin = screenMargin()
@@ -120,19 +124,32 @@ fun SettingsScreen(
             TwoPanes(
                 hasDetail = true,
                 fixed = FixedPane.LIST,
-                list = { CategoryList(selected, onSelected = { selected = it }) },
+                list = {
+                    CategoryList(
+                        selected,
+                        onSelected = {
+                            selected = it
+                            onCategorySelected()
+                        }
+                    )
+                },
                 detail = {
-                    // Each category starts at its own top.
-                    key(selected) {
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(end = 24.dp, bottom = 24.dp)
-                        ) { content(selected) }
+                    if (page != null) {
+                        page()
+                    } else {
+                        // Each category starts at its own top.
+                        key(selected) {
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(end = 24.dp, bottom = 24.dp)
+                            ) { content(selected) }
+                        }
                     }
                 },
-                modifier = Modifier.padding(innerPadding)
+                // Consumed, so that a screen shown inside does not leave room for the bars again.
+                modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
             )
         } else {
             Column(

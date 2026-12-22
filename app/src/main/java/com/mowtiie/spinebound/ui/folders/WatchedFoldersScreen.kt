@@ -56,6 +56,7 @@ import com.mowtiie.spinebound.domain.model.WatchedFolder
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.capWidth
 import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
@@ -67,6 +68,7 @@ private const val NO_FOLDER = -1L
 
 // Keeps the last row clear of the floating button.
 private val BOTTOM_CLEARANCE = 88.dp
+private val ROW_MAX_WIDTH = 840.dp
 
 @Composable
 fun WatchedFoldersScreen(
@@ -171,6 +173,7 @@ private fun Folders(folders: List<WatchedFolder>, padding: PaddingValues, onRemo
                 )
             } ?: stringResource(R.string.watched_folders_not_checked)
             ListItem(
+                modifier = Modifier.capWidth(ROW_MAX_WIDTH),
                 shapes = ListItemDefaults.segmentedShapes(index, folders.size),
                 colors = ListItemDefaults.segmentedColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer

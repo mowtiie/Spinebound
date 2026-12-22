@@ -30,6 +30,8 @@ fun SettingsRoute(
     onReaderControlsClick: () -> Unit,
     onToolbarClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onCategorySelected: () -> Unit = {},
+    page: (@Composable () -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,6 +102,8 @@ fun SettingsRoute(
         ),
         version = BuildConfig.VERSION_NAME,
         isDynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-        modifier = modifier
+        modifier = modifier,
+        onCategorySelected = onCategorySelected,
+        page = page
     )
 }

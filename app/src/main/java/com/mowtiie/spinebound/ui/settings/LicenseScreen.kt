@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.capWidth
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,9 @@ import kotlinx.coroutines.withContext
 
 // Spinebound's own license, then those of what it includes.
 private val LICENSE_ASSETS = listOf("LICENSE.txt", "THIRD_PARTY_NOTICES.txt")
+
+// About 90 characters a line.
+private val TEXT_MAX_WIDTH = 640.dp
 
 // Only shows bundled files, so there is no ViewModel.
 @Composable
@@ -79,7 +83,7 @@ fun LicenseScreen(paragraphs: List<String>, onBackClick: () -> Unit, modifier: M
             items(paragraphs) { paragraph ->
                 Text(
                     text = paragraph,
-                    modifier = Modifier.padding(bottom = 12.dp),
+                    modifier = Modifier.capWidth(TEXT_MAX_WIDTH).padding(bottom = 12.dp),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -89,6 +93,7 @@ fun LicenseScreen(paragraphs: List<String>, onBackClick: () -> Unit, modifier: M
 
 @Preview(name = "Light")
 @Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Wide", widthDp = 1000)
 @Composable
 private fun LicenseScreenPreview() {
     SpineboundTheme(dynamicColor = false) {

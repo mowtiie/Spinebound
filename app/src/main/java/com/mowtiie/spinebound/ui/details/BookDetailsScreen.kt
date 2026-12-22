@@ -79,6 +79,7 @@ import com.mowtiie.spinebound.ui.components.SettingRow
 import com.mowtiie.spinebound.ui.components.SettingsGroup
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
+import com.mowtiie.spinebound.ui.components.capWidth
 import com.mowtiie.spinebound.ui.components.formatPublishedDate
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.components.sharedCover
@@ -92,6 +93,7 @@ import kotlin.math.roundToInt
 // Wider than this, the cover gets a column of its own. Goes by the screen's width, not the window's, since in a
 // pane beside the library it is much narrower than the window.
 private val TWO_COLUMN_WIDTH = 600.dp
+private val CONTENT_MAX_WIDTH = 840.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -185,6 +187,7 @@ fun BookDetailsScreen(
             val scrolling = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .capWidth(CONTENT_MAX_WIDTH)
             if (isTwoColumns) {
                 Row(
                     modifier = scrolling.padding(margin),

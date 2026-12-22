@@ -111,7 +111,8 @@ fun LibraryScreen(
     // Opens the navigation drawer; null while the drawer is always open.
     onMenuClick: (() -> Unit)? = null,
     opensBeside: Boolean = false,
-    isScreenReaderOn: Boolean = false
+    isScreenReaderOn: Boolean = false,
+    openBookId: Long? = null
 ) {
     val isAtLeastMedium = isAtLeastMedium()
     val horizontalMargin = screenMargin()
@@ -276,7 +277,8 @@ fun LibraryScreen(
                     horizontalMargin = horizontalMargin,
                     isAtLeastMedium = isAtLeastMedium,
                     gridState = gridState,
-                    listState = listState
+                    listState = listState,
+                    openBookId = openBookId
                 )
             }
         }
@@ -356,7 +358,8 @@ private fun LibraryContent(
     horizontalMargin: Dp,
     isAtLeastMedium: Boolean,
     gridState: LazyGridState,
-    listState: LazyListState
+    listState: LazyListState,
+    openBookId: Long?
 ) {
     val pullState = rememberPullToRefreshState()
     PullToRefreshBox(
@@ -405,7 +408,8 @@ private fun LibraryContent(
                     isCoversOnly = uiState.layout == LibraryLayout.COVERS,
                     isAtLeastMedium = isAtLeastMedium,
                     continueReading = uiState.continueReading,
-                    state = gridState
+                    state = gridState,
+                    openBookId = openBookId
                 )
 
                 LibraryLayout.LIST, LibraryLayout.DETAILS -> BookList(
@@ -416,7 +420,8 @@ private fun LibraryContent(
                     onLongClick = actions.onSelectionToggled,
                     isDetailed = uiState.layout == LibraryLayout.DETAILS,
                     continueReading = uiState.continueReading,
-                    state = listState
+                    state = listState,
+                    openBookId = openBookId
                 )
             }
         }
@@ -451,6 +456,9 @@ private fun importSubtitle(progress: ImportProgress): String = if (progress.tota
     )
 }
 
+// Where Material puts a title that has no button before it.
+private val APP_BAR_TITLE_INSET = 16.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryTopBar(
@@ -464,7 +472,9 @@ private fun LibraryTopBar(
     TopAppBar(
         scrollBehavior = scrollBehavior,
         title = {
-            Column {
+            // Beside a rail there is no button before it, so it starts where the covers do.
+            val inset = if (onMenuClick == null) screenMargin() - APP_BAR_TITLE_INSET else 0.dp
+            Column(Modifier.padding(start = inset)) {
                 AppBarTitle(stringResource(R.string.library_title))
                 if (progress != null) {
                     Text(

@@ -25,7 +25,6 @@ import com.mowtiie.spinebound.ui.history.HistoryRoute
 import com.mowtiie.spinebound.ui.notebook.NotebookRoute
 import com.mowtiie.spinebound.ui.reader.ReaderRoute
 import com.mowtiie.spinebound.ui.settings.LicenseRoute
-import com.mowtiie.spinebound.ui.settings.SettingsRoute
 import com.mowtiie.spinebound.ui.toolbar.ToolbarRoute
 
 // Set on the details screen's entry when the editor above it saves, so that the screen says so once.
@@ -135,12 +134,9 @@ fun SpineboundNavHost(
                         )
                     }
                     composable<Settings> { entry ->
-                        SettingsRoute(
-                            onMenuClick = onMenuClick,
-                            onWatchedFoldersClick = { navController.navigateFrom(entry, WatchedFolders) },
-                            onLicenseClick = { navController.navigateFrom(entry, License) },
-                            onReaderControlsClick = { navController.navigateFrom(entry, ReaderControls) },
-                            onToolbarClick = { navController.navigateFrom(entry, ReaderToolbarSettings) }
+                        SettingsPanes(
+                            onOpenScreen = { navController.navigateFrom(entry, it) },
+                            onMenuClick = onMenuClick
                         )
                     }
                     composable<ReaderControls> { entry ->

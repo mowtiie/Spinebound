@@ -28,6 +28,9 @@
     <string name="notebook_tab_bookmarks">Bookmarks</string>
     <string name="notebook_tab_highlights">Highlights</string>
     <string name="notebook_tab_notes">Notes</string>
+    <string name="notebook_choose_bookmarks">Choose a book to see its bookmarks</string>
+    <string name="notebook_choose_highlights">Choose a book to see its highlights</string>
+    <string name="notebook_choose_notes">Choose a book to see its notes</string>
     <string name="notebook_notes_empty">No notes yet</string>
     <string name="notebook_notes_empty_hint">Add a note to a bookmark or a highlight and it shows up here.</string>
     <string name="notebook_search_empty_title">Search your notebook</string>

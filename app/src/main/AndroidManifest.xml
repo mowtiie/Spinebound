@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Only for "Find on Open Library" in the book editor, which sends the book's ISBN when the reader asks. -->
+    <!-- Only for fetching a cover in the book editor (Open Library, Apple Books or a link) when the reader asks. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

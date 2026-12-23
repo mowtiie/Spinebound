@@ -1,28 +1,33 @@
 package com.mowtiie.spinebound.ui.reader
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.ToolbarItem
 import com.mowtiie.spinebound.ui.components.ToolbarItemIcon
@@ -31,18 +36,31 @@ import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.title
 
 // The pinned buttons, then More with the rest.
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ReaderToolbar(uiState: ReaderUiState, actions: ReaderActions, pageTheme: PageTheme) {
+internal fun ReaderToolbar(
+    uiState: ReaderUiState,
+    actions: ReaderActions,
+    pageTheme: PageTheme,
+    modifier: Modifier = Modifier
+) {
     val available = ToolbarItem.entries.filter { it.isAvailable(uiState, actions) }
     val pinned = uiState.toolbarItems.filter { it in available }
-    // Standard colors would vanish into the panel behind it.
-    HorizontalFloatingToolbar(
-        expanded = true,
-        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
-    ) {
+    DockedToolbarRow(modifier) {
         pinned.forEach { PinnedButton(it, uiState, actions, pageTheme) }
         MoreButton(available - pinned.toSet(), uiState, actions, pageTheme)
+    }
+}
+
+// The buttons of a docked toolbar. The panel behind them gives the color, so they have none of their own.
+@Composable
+internal fun DockedToolbarRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+        Row(
+            modifier = modifier.heightIn(min = 64.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+            content = content
+        )
     }
 }
 
@@ -101,8 +119,9 @@ private fun PinnedButton(item: ToolbarItem, uiState: ReaderUiState, actions: Rea
             IconToggleButton(
                 checked = uiState.pageBookmarks.isNotEmpty(),
                 onCheckedChange = { item.perform(actions) },
-                // The filled icon says it; the usual checked color would be lost on the toolbar.
-                colors = IconButtonDefaults.iconToggleButtonColors(checkedContentColor = LocalContentColor.current)
+                colors = IconButtonDefaults.iconToggleButtonColors(
+                    checkedContentColor = MaterialTheme.colorScheme.primary
+                )
             ) {
                 Icon(painterResource(stateIcon ?: R.drawable.ic_bookmark), contentDescription = label)
             }

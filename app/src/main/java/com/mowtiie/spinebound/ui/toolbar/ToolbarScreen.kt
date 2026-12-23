@@ -19,13 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -64,6 +60,7 @@ import com.mowtiie.spinebound.ui.components.ToolbarItemIcon
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.components.title
+import com.mowtiie.spinebound.ui.reader.DockedToolbarRow
 import com.mowtiie.spinebound.ui.reader.LARGE_FONT_SCALE
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlin.math.abs
@@ -149,19 +146,13 @@ fun ToolbarScreen(uiState: ToolbarUiState, actions: ToolbarActions, modifier: Mo
 }
 
 // How the reader's toolbar will look; only a picture of it.
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Preview(pinned: List<ToolbarItem>) {
-    Box(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).clearAndSetSemantics {},
-        contentAlignment = Alignment.Center
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).clearAndSetSemantics {}
     ) {
-        HorizontalFloatingToolbar(
-            expanded = true,
-            // As wide as in the reader, past this screen's margins on a 320dp window.
-            modifier = Modifier.wrapContentWidth(unbounded = true),
-            colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
-        ) {
+        DockedToolbarRow(Modifier.fillMaxWidth()) {
             pinned.forEach {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { ToolbarItemIcon(it) }
             }

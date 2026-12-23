@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The reader's toolbar is docked in the bottom panel instead of floating above it.
 - Tablets and other wide windows have a navigation rail in place of the drawer, which leaves more room for books and their details, and two panes start at narrower widths. The rail also holds the button that adds books, on all four of its screens.
 - On wide windows the Notebook shows the open book like an annotated page: passages set in serif with their pen, notes in the margin, and buttons to carry on reading and export.
 - On wide windows Settings says under each category how it is set, and Reading starts with a sample page in your page theme, font and layout.

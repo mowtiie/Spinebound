@@ -36,8 +36,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -539,7 +537,7 @@ private fun BottomControls(uiState: ReaderUiState, actions: ReaderActions, pageT
             } else {
                 PositionSlider(uiState, actions)
                 if (uiState.isScreenReaderOn) PageButtons(uiState, actions.onPageButtonClick)
-                ReaderToolbar(uiState, actions, pageTheme)
+                ReaderToolbar(uiState, actions, pageTheme, Modifier.widthIn(max = 600.dp).fillMaxWidth())
             }
         }
     }

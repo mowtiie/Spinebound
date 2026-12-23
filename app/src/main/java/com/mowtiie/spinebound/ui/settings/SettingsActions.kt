@@ -38,6 +38,7 @@ data class SettingsActions(
     val onVersionClick: () -> Unit = {},
     val onAuthorClick: () -> Unit = {},
     val onSourceClick: () -> Unit = {},
+    val onPrivacyClick: () -> Unit = {},
     val onSupportClick: () -> Unit = {},
     val onLicenseClick: () -> Unit = {}
 )

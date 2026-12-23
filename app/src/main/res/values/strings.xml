@@ -474,6 +474,9 @@
     <string name="settings_source">Source code</string>
     <string name="settings_source_summary">View the project on GitHub</string>
     <string name="settings_source_url" translatable="false">https://github.com/mowtiie/Spinebound</string>
+    <string name="settings_privacy">Privacy policy</string>
+    <string name="settings_privacy_summary">What stays on your device and what is sent</string>
+    <string name="settings_privacy_url" translatable="false">https://github.com/mowtiie/Spinebound/blob/master/PRIVACY.md</string>
     <string name="settings_license">License</string>
     <string name="settings_support">Support the developer</string>
     <string name="settings_support_summary">If you enjoy using Spinebound, you can support its development</string>

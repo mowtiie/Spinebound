@@ -433,6 +433,11 @@ private fun aboutRows(actions: SettingsActions, version: String) = listOf(
         onClick = actions.onSourceClick
     ),
     SettingRow.Entry(
+        stringResource(R.string.settings_privacy),
+        stringResource(R.string.settings_privacy_summary),
+        onClick = actions.onPrivacyClick
+    ),
+    SettingRow.Entry(
         stringResource(R.string.settings_support),
         stringResource(R.string.settings_support_summary),
         onClick = actions.onSupportClick

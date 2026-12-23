@@ -1,0 +1,32 @@
+Spinebound is a quiet place to read your EPUB books. It is open source, has no ads, accounts or tracking, and your books and your reading stay on your device.
+
+YOUR LIBRARY
+• Add single books or whole folders. Books are read where they are, never copied, and watched folders are checked for new ones.
+• Browse as a grid, covers only or a list. Sort, filter, search, and group by author, publisher, series or tags.
+• Correct a book's details and change its cover. Your edits are kept apart from the file.
+• Mark favorites, rate books and see your reading history.
+
+COMFORTABLE READING
+• Turn pages or scroll, with auto-scroll for scrolled pages.
+• Day, Sepia and Night pages, or your own colors.
+• Adjust font, size, weight, spacing, indent, margins, hyphenation and alignment, and save a combination as a look.
+• Set what the tap zones, swipes and volume keys do, and choose your toolbar buttons.
+• Brightness for the reader, a warmth filter and an optional status bar.
+
+NOTES AND HIGHLIGHTS
+• Highlight, underline or strike through passages in four colors, and add notes.
+• Find bookmarks, highlights and notes together in the Notebook.
+• Search inside a book, with results by chapter.
+• Share a passage, or export a book's highlights as Markdown.
+
+YOURS TO KEEP
+• Export your library, places, bookmarks and settings to a file, or back them up automatically to a folder you choose.
+
+TABLETS AND ACCESSIBILITY
+• Side-by-side layouts on wide screens, two-page reading in landscape, and keyboard and mouse support.
+• Screen reader support while reading, three contrast levels and optional dynamic color.
+
+PRIVACY
+Spinebound goes online only when you ask it to fetch a book cover: from Open Library or Apple Books, which receive the book's ISBN or its title and author, or from a link you type. Crash reports are never sent automatically.
+
+Spinebound reads EPUB files and needs Android 10 or later. It is free software under the GNU GPL v3.

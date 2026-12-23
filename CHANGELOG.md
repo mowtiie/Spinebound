@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The reader shows the right chapter title in books that keep several chapters in one file.
+- Searching a book no longer finds the styling the app adds to keep pictures from being inverted at night.
 
 ## [1.2] - 2026-12-20
 

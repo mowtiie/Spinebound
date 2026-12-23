@@ -123,7 +123,7 @@ class ReadingRepositoryTest : DatabaseTest() {
 
         val page = checkNotNull(publication.get(publication.readingOrder.first())?.read()?.getOrNull())
 
-        assertEquals(1, page.toString(Charsets.UTF_8).split("<sb:style").size - 1)
+        assertEquals(1, page.toString(Charsets.UTF_8).split("<sb:link").size - 1)
     }
 
     @Test
@@ -162,6 +162,13 @@ class ReadingRepositoryTest : DatabaseTest() {
         assertTrue(later.after, later.after.trim().split(' ').last() in words)
         assertEquals(emptyList<Any>(), repository.search(opened.sessionId, "zebra").toList())
         assertEquals(emptyList<Any>(), repository.search("closed", "words").toList())
+    }
+
+    @Test
+    fun `search does not find the rules added for night pictures`() = runTest {
+        val opened = repository.open(addBook(head = "<head><title>Page</title></head>")) as OpenResult.Opened
+
+        assertEquals(emptyList<Any>(), repository.search(opened.sessionId, "gaiji").toList())
     }
 
     @Test

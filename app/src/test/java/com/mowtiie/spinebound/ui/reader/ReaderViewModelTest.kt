@@ -2,9 +2,11 @@ package com.mowtiie.spinebound.ui.reader
 
 import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.spinebound.MainDispatcherRule
+import com.mowtiie.spinebound.data.readaloud.FileStart
 import com.mowtiie.spinebound.data.readaloud.ReadAloudController
 import com.mowtiie.spinebound.data.readaloud.ReadAloudError
 import com.mowtiie.spinebound.data.readaloud.SpeechOpening
+import com.mowtiie.spinebound.data.readium.ReaderSession
 import com.mowtiie.spinebound.data.readium.ReaderSessionStore
 import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.RelocateResult
@@ -37,6 +39,7 @@ import com.mowtiie.spinebound.fake.FakeReadAloudHost
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReadingRepository
 import com.mowtiie.spinebound.fake.FakeSpeechEngine
+import com.mowtiie.spinebound.fake.FakeSpeechSession
 import com.mowtiie.spinebound.fake.testBook
 import com.mowtiie.spinebound.fake.testLocator
 import java.io.IOException
@@ -53,11 +56,16 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.readium.r2.shared.publication.LocalizedString
+import org.readium.r2.shared.publication.Manifest
+import org.readium.r2.shared.publication.Metadata
+import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.util.Url
 import org.robolectric.RobolectricTestRunner
 
@@ -84,15 +92,150 @@ class ReaderViewModelTest {
         TocEntry("Two", 0, testLocator("c1.xhtml", 0.5))
     )
 
+    private val speech = FakeSpeechSession(testLocator("c0.xhtml", 0.1))
+    private val engine = FakeSpeechEngine(SpeechOpening.Opened(speech))
+    private var sessions: ReaderSessionStore? = null
+
+    private fun TestScope.sessions() = sessions ?: ReaderSessionStore(backgroundScope).also { sessions = it }
+
     // Nothing is being read aloud unless started.
     private fun TestScope.readAloud() = ReadAloudController(
-        FakeSpeechEngine(SpeechOpening.Failed(ReadAloudError.NO_ENGINE)),
-        ReaderSessionStore(backgroundScope),
+        engine,
+        sessions(),
         reading,
         preferences,
         FakeReadAloudHost(),
         UnconfinedTestDispatcher(testScheduler)
     )
+
+    // A view model on a book that can be read aloud.
+    private fun TestScope.speakableViewModel(settings: AppSettings = AppSettings()): ReaderViewModel {
+        val publication = Publication(Manifest(metadata = Metadata(localizedTitle = LocalizedString("Book"))))
+        val sessionId = sessions().add(ReaderSession(publication, null))
+        reading.result = OpenResult.Opened(sessionId, "Middlemarch", contents, testLocator(progression = 0.2))
+        speech.fileStarts = listOf(FileStart(checkNotNull(Url("c0.xhtml")), 0.0))
+        return viewModel(settings)
+    }
+
+    @Test
+    fun `reading aloud starts from the top of the page and the button stops it`() = runTest(dispatcher) {
+        val viewModel = speakableViewModel()
+
+        viewModel.onReadAloudClick()
+        assertTrue(state(viewModel).command is ReaderCommand.ReadAloud)
+        viewModel.onReadAloudFrom(testLocator("c0.xhtml"))
+
+        assertTrue(state(viewModel).isReadingAloud)
+        assertEquals("c0.xhtml", state(viewModel).speech?.sentence?.href.toString())
+
+        viewModel.onReadAloudClick()
+
+        assertNull(state(viewModel).speech)
+    }
+
+    @Test
+    fun `reading aloud and auto-scroll stop each other`() = runTest(dispatcher) {
+        readerPreferences.settings.value = ReaderSettings(readingMode = ReadingMode.SCROLL)
+        val viewModel = speakableViewModel()
+        viewModel.onAutoScrollToggled()
+
+        viewModel.onReadAloudFrom(null)
+        assertNull(state(viewModel).autoScroll)
+
+        viewModel.onAutoScrollToggled()
+        assertNull(state(viewModel).speech)
+        assertNotNull(state(viewModel).autoScroll)
+    }
+
+    @Test
+    fun `turning the page stops following without moving the place listened to`() = runTest(dispatcher) {
+        val viewModel = speakableViewModel()
+        viewModel.onReadAloudFrom(null)
+        runCurrent()
+        val saved = reading.saved.size
+
+        viewModel.onPositionChanged(testLocator("c1.xhtml", 0.5), byUser = true)
+        viewModel.onStop()
+
+        assertFalse(state(viewModel).isFollowingSpeech)
+        assertEquals(saved, reading.saved.size)
+
+        viewModel.onBackToSpeech()
+        assertTrue(state(viewModel).isFollowingSpeech)
+    }
+
+    @Test
+    fun `the page reported again after listening paused is not saved over the sentence`() = runTest(dispatcher) {
+        val viewModel = speakableViewModel()
+        viewModel.onReadAloudFrom(null)
+        viewModel.onPositionChanged(testLocator("c1.xhtml", 0.5), byUser = true)
+        viewModel.onReadAloudPlayPause()
+        val saved = reading.saved.size
+
+        viewModel.onPositionChanged(testLocator("c1.xhtml", 0.5), byUser = true)
+        viewModel.onCleared()
+
+        assertEquals(saved, reading.saved.size)
+    }
+
+    @Test
+    fun `reading ending by itself closes the voice sheet`() = runTest(dispatcher) {
+        val viewModel = speakableViewModel()
+        viewModel.onReadAloudFrom(null)
+        viewModel.onVoiceSettingsClick()
+        assertTrue(state(viewModel).isVoiceSettingsOpen)
+
+        engine.stopRequest()
+
+        assertFalse(state(viewModel).isVoiceSettingsOpen)
+    }
+
+    @Test
+    fun `while paused a page turned by hand is the place kept`() = runTest(dispatcher) {
+        val viewModel = speakableViewModel()
+        viewModel.onReadAloudFrom(null)
+        viewModel.onReadAloudPlayPause()
+
+        viewModel.onPositionChanged(testLocator("c1.xhtml", 0.5), byUser = true)
+        viewModel.onCleared()
+
+        assertEquals("c1.xhtml", reading.saved.last().href.toString())
+    }
+
+    @Test
+    fun `reading ahead by eye while listening does not finish the book`() = runTest(dispatcher) {
+        val viewModel = speakableViewModel()
+        viewModel.onReadAloudFrom(null)
+
+        viewModel.onEndChanged(atEnd = true)
+        advanceTimeBy(5_000)
+
+        assertTrue(reading.finished.isEmpty())
+    }
+
+    @Test
+    fun `a screen reader stops reading aloud and keeps it from starting`() = runTest(dispatcher) {
+        val viewModel = speakableViewModel()
+        viewModel.onReadAloudFrom(null)
+
+        viewModel.onScreenReaderChanged(true)
+        viewModel.onReadAloudClick()
+
+        assertNull(state(viewModel).speech)
+        assertNull(state(viewModel).command)
+    }
+
+    @Test
+    fun `the voice picked is kept for the book's language`() = runTest(dispatcher) {
+        val viewModel = speakableViewModel()
+        viewModel.onReadAloudFrom(null)
+
+        viewModel.onReadAloudVoiceSelected("two")
+        viewModel.onReadAloudSpeedChanged(1.5f)
+
+        assertEquals(mapOf("en" to "two"), state(viewModel).readAloudVoices)
+        assertEquals(1.5f, state(viewModel).readAloudSpeed)
+    }
 
     private fun TestScope.viewModel(
         settings: AppSettings = AppSettings(),

@@ -274,6 +274,7 @@ private fun ReaderAction.label(isKey: Boolean = false): Int = when (this) {
     ReaderAction.DISPLAY_SETTINGS -> R.string.reader_display_settings
     ReaderAction.DAY_NIGHT -> R.string.action_day_night
     ReaderAction.AUTO_SCROLL -> R.string.action_auto_scroll
+    ReaderAction.READ_ALOUD -> R.string.read_aloud
     ReaderAction.NOTHING -> if (isKey) R.string.action_volume else R.string.action_nothing
 }
 

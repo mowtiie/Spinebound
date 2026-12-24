@@ -6,6 +6,7 @@ import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.SearchHit
+import com.mowtiie.spinebound.domain.model.SleepTimer
 import com.mowtiie.spinebound.domain.model.TocEntry
 
 // The screen's events, grouped so previews can omit them.
@@ -20,6 +21,20 @@ data class ReaderActions(
     val onAutoScrollStop: () -> Unit = {},
     val onAutoScrollNoticeShown: () -> Unit = {},
     val onAutoScrollModeAccepted: () -> Unit = {},
+    val onReadAloudClick: () -> Unit = {},
+    val onReadAloudPlayPause: () -> Unit = {},
+    val onReadAloudPrevious: () -> Unit = {},
+    val onReadAloudNext: () -> Unit = {},
+    val onReadAloudStop: () -> Unit = {},
+    val onBackToSpeech: () -> Unit = {},
+    val onVoiceSettingsClick: () -> Unit = {},
+    val onVoiceSettingsDismiss: () -> Unit = {},
+    val onReadAloudSpeedChange: (Float) -> Unit = {},
+    val onReadAloudPitchChange: (Float) -> Unit = {},
+    val onReadAloudVoiceSelect: (String?) -> Unit = {},
+    val onSleepTimerSelect: (SleepTimer) -> Unit = {},
+    val onInstallVoiceClick: () -> Unit = {},
+    val onReadAloudErrorShown: () -> Unit = {},
     // Null where the system ignores such a request, which hides the button.
     val onRotateClick: (() -> Unit)? = null,
     val onPageButtonClick: (Boolean) -> Unit = {},

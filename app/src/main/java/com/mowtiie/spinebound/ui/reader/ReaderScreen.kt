@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -89,6 +91,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.data.readaloud.ReadAloudError
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.ReaderValue
 import com.mowtiie.spinebound.domain.model.ReadingMode
@@ -222,6 +225,7 @@ private fun Reading(
     // Shown above the bottom controls, which would cover one at the foot of the screen.
     val autoScrollNoticeState = remember { SnackbarHostState() }
     AutoScrollNotice(uiState.showAutoScrollNotice, autoScrollNoticeState, actions)
+    ReadAloudErrorNotice(uiState.speech?.error, autoScrollNoticeState, actions)
     JumpBackTimeout(uiState, actions.onJumpBackExpired)
 
     var isWheelTouched by remember { mutableStateOf(false) }
@@ -304,11 +308,26 @@ private fun Reading(
                         .padding(bottom = statusBarHeight() + 16.dp)
                 )
             }
+            // For what floats over the page from below to keep clear of.
+            var speechBarHeight by remember { mutableIntStateOf(0) }
+            uiState.speech?.takeIf { uiState.isReadingAloud && !uiState.showsControls }?.let {
+                ReadAloudBar(
+                    speech = it,
+                    isFollowing = uiState.isFollowingSpeech,
+                    actions = actions,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = statusBarHeight() + 16.dp)
+                        .onSizeChanged { speechBarHeight = it.height }
+                )
+            }
             Controls(
                 uiState = uiState,
                 actions = actions,
                 pageTheme = pageTheme,
                 noticeState = autoScrollNoticeState,
+                speechBarHeight = speechBarHeight,
                 onTopBarHeight = { topBarHeight = it },
                 onBottomBarHeight = { bottomBarHeight = it }
             )
@@ -326,6 +345,7 @@ private fun Reading(
                 }
             }
             ContentsSheet(uiState, actions, useSidePanel)
+            if (uiState.isVoiceSettingsOpen && uiState.isReadingAloud) VoiceSettingsSheet(uiState, actions)
             uiState.openHighlightId
                 ?.let { id -> uiState.highlights.firstOrNull { it.id == id } }
                 ?.let { HighlightSheet(it, uiState, actions) }
@@ -395,6 +415,29 @@ private fun AutoScrollNotice(isDue: Boolean, hostState: SnackbarHostState, actio
 }
 
 @Composable
+private fun ReadAloudErrorNotice(error: ReadAloudError?, hostState: SnackbarHostState, actions: ReaderActions) {
+    val resources = LocalResources.current
+    val currentActions by rememberUpdatedState(actions)
+    LaunchedEffect(error) {
+        if (error == null) return@LaunchedEffect
+        val message = when (error) {
+            ReadAloudError.NOT_SUPPORTED -> R.string.read_aloud_not_supported
+            ReadAloudError.NO_ENGINE -> R.string.read_aloud_no_engine
+            ReadAloudError.VOICE_MISSING -> R.string.read_aloud_voice_missing
+            ReadAloudError.FAILED -> R.string.read_aloud_failed
+        }
+        val result = hostState.showSnackbar(
+            message = resources.getString(message),
+            actionLabel = resources.getString(R.string.read_aloud_install)
+                .takeIf { error == ReadAloudError.VOICE_MISSING },
+            duration = SnackbarDuration.Long
+        )
+        if (result == SnackbarResult.ActionPerformed) currentActions.onInstallVoiceClick()
+        currentActions.onReadAloudErrorShown()
+    }
+}
+
+@Composable
 private fun LookNoticeSnackbar(notice: LookNotice?, hostState: SnackbarHostState, actions: ReaderActions) {
     val resources = LocalResources.current
     val currentActions by rememberUpdatedState(actions)
@@ -447,6 +490,7 @@ private fun BoxScope.Controls(
     actions: ReaderActions,
     pageTheme: PageTheme,
     noticeState: SnackbarHostState,
+    speechBarHeight: Int,
     onTopBarHeight: (Int) -> Unit,
     onBottomBarHeight: (Int) -> Unit
 ) {
@@ -498,6 +542,10 @@ private fun BoxScope.Controls(
             exit = slideOutVertically { it }
         ) {
             BottomControls(uiState, actions, pageTheme)
+        }
+        if (uiState.isReadingAloud && !uiState.showsControls) {
+            val barHeight = with(LocalDensity.current) { speechBarHeight.toDp() }
+            Spacer(Modifier.navigationBarsPadding().height(barHeight + statusBarHeight() + 16.dp))
         }
     }
 }

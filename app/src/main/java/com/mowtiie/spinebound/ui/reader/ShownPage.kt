@@ -35,13 +35,18 @@ fun Bookmark.isOn(position: Locator, page: ShownPage?): Boolean {
 }
 
 // Finds the first text at the top of the screen, from the word that starts there.
-val SNIPPET_SCRIPT =
+val SNIPPET_SCRIPT = snippetScript("r.left<window.innerWidth-1&&r.top<window.innerHeight-1")
+
+// The same, but going on to later pages where this one has no text, as under a full-page picture.
+val TEXT_AHEAD_SCRIPT = snippetScript("true")
+
+private fun snippetScript(notBeyond: String) =
     """
     (function(){
       var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),range=document.createRange(),node,text='',last;
       // Text from separate paragraphs needs a space between; pieces of one paragraph must not get one.
       function block(n){var e=n.parentElement;while(e&&getComputedStyle(e).display==='inline')e=e.parentElement;return e}
-      function seen(r){return r.width>0&&r.right>1&&r.left<window.innerWidth-1&&r.bottom>1&&r.top<window.innerHeight-1}
+      function seen(r){return r.width>0&&r.right>1&&r.bottom>1&&$notBeyond}
       while(text.length<$SNIPPET_LENGTH&&(node=walker.nextNode())){
         var value=node.nodeValue;
         if(text){var own=block(node);text+=(own===last?'':' ')+value;last=own;continue}

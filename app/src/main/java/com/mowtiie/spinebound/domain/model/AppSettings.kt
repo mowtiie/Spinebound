@@ -32,6 +32,10 @@ data class AppSettings(
     val volumeDownAction: ReaderAction = ReaderAction.NOTHING,
     val statusHoldActions: List<ReaderAction> = DEFAULT_STATUS_HOLD,
     val autoScrollSpeed: Int = DEFAULT_AUTO_SCROLL_SPEED,
+    val readAloudSpeed: Float = DEFAULT_READ_ALOUD_SPEED,
+    val readAloudPitch: Float = DEFAULT_READ_ALOUD_PITCH,
+    // The voice picked for a language, by its code; one without takes the device's default.
+    val readAloudVoices: Map<String, String> = emptyMap(),
     val toolbarItems: List<ToolbarItem> = DEFAULT_TOOLBAR,
     // Tabs of the reader's contents sheet listed last to first.
     val reversedContentsTabs: Set<ContentsTab> = emptySet(),

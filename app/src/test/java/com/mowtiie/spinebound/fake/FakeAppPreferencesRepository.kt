@@ -109,6 +109,20 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
 
     override suspend fun setAutoScrollSpeed(speed: Int) = emit(current.copy(autoScrollSpeed = speed))
 
+    override suspend fun setReadAloudSpeed(speed: Float) = emit(current.copy(readAloudSpeed = speed))
+
+    override suspend fun setReadAloudPitch(pitch: Float) = emit(current.copy(readAloudPitch = pitch))
+
+    override suspend fun setReadAloudVoice(language: String, voice: String?) = emit(
+        current.copy(
+            readAloudVoices = if (voice == null) {
+                current.readAloudVoices - language
+            } else {
+                current.readAloudVoices + (language to voice)
+            }
+        )
+    )
+
     override suspend fun updateToolbarItems(change: (List<ToolbarItem>) -> List<ToolbarItem>) =
         emit(current.copy(toolbarItems = change(current.toolbarItems)))
 

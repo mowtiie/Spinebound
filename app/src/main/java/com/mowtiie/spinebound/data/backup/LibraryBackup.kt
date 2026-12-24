@@ -51,7 +51,10 @@ data class AppSettingsBackup(
     val groupField: String? = null,
     val groupValue: String? = null,
     val railExpanded: Boolean? = null,
-    val coversShowProgress: Boolean? = null
+    val coversShowProgress: Boolean? = null,
+    val readAloudSpeed: Float? = null,
+    val readAloudPitch: Float? = null,
+    val readAloudVoices: Map<String, String>? = null
 ) {
     companion object {
         const val NO_GROUPING = "NONE"

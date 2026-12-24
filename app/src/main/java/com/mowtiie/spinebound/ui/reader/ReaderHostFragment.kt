@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.ActionMode
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
@@ -41,6 +42,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.HyperlinkNavigator
@@ -80,6 +82,11 @@ class ReaderHostFragment : Fragment() {
 
         fun onPageSwiped(up: Boolean)
 
+        // The reader chose "Read from here", or asked for reading aloud from the top of the page.
+        fun onReadAloudFrom(locator: Locator)
+
+        fun onPageDragged()
+
         // The page was touched while it was scrolling by itself.
         fun onAutoScrollTouched()
 
@@ -117,6 +124,7 @@ class ReaderHostFragment : Fragment() {
         }
     var isBrightnessSwipeEnabled = false
     var isPageSwipeEnabled = false
+    var canReadAloud = false
 
     val isRightToLeft: Boolean get() = navigator?.overflow?.value?.readingProgression == ReadingProgression.RTL
     private var autoScrollSpeed: Int? = null
@@ -148,6 +156,12 @@ class ReaderHostFragment : Fragment() {
 
     // Kept for a navigator created after they were asked for, as after a rotation.
     private var marks = emptyList<Decoration>()
+    private var spokenMarks = emptyList<Decoration>()
+
+    // The sentence last gone to, and the place the reader has turned away to while listening.
+    private var followed: Locator? = null
+    private var followJob: Job? = null
+    private var awayAt: Locator? = null
     private var highlightMarks = emptyList<Decoration>()
     private var noteMarks = emptyList<Decoration>()
 
@@ -166,6 +180,8 @@ class ReaderHostFragment : Fragment() {
         }
         // Gone if the process died, taking the open book with it; show() then supplies a new one.
         sessionId = savedInstanceState?.getString(KEY_SESSION)?.takeIf { sessions.get(it) != null }
+        awayAt = savedInstanceState?.getString(KEY_AWAY)
+            ?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
@@ -175,6 +191,8 @@ class ReaderHostFragment : Fragment() {
                 hasUserMoved = true
                 // The reader has taken over; a repeated jump must not pull the page back.
                 jumpJob?.cancel()
+                followJob?.cancel()
+                callbacks?.onPageDragged()
             },
             isEdgeSwipeEnabled = { isBrightnessSwipeEnabled },
             onEdgeSwipe = { callbacks?.onBrightnessDragged(it) },
@@ -182,6 +200,7 @@ class ReaderHostFragment : Fragment() {
             isPageSwipeEnabled = { isPageSwipeEnabled && !isSelecting },
             onPageSwipe = { callbacks?.onPageSwiped(it) },
             isAutoScrolling = { autoScrollSpeed != null },
+            isScrolled = { appearance.isScrolling },
             onAutoScrollTouch = { callbacks?.onAutoScrollTouched() }
         ).apply {
             addView(FragmentContainerView(inflater.context).apply { id = R.id.reader_navigator_container })
@@ -203,6 +222,8 @@ class ReaderHostFragment : Fragment() {
         screenReaderJob?.cancel()
         reportJob?.cancel()
         jumpJob?.cancel()
+        followJob?.cancel()
+        followed = null
         drawnJob?.cancel()
         observed = null
         super.onDestroyView()
@@ -211,6 +232,7 @@ class ReaderHostFragment : Fragment() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_SESSION, sessionId)
+        outState.putString(KEY_AWAY, awayAt?.toJSON()?.toString())
     }
 
     fun show(id: String, wanted: ReaderAppearance) {
@@ -286,7 +308,7 @@ class ReaderHostFragment : Fragment() {
         val current = navigator ?: return
         hasUserMoved = false
         current.submitPreferences(preferences())
-        sessions.get(id)?.position?.let { settle(current, it) }
+        (awayAt ?: sessions.get(id)?.position)?.let { settle(current, it) }
         followScreenReader()
     }
 
@@ -369,8 +391,14 @@ class ReaderHostFragment : Fragment() {
 
     fun execute(command: ReaderCommand): Boolean {
         val current = navigator ?: return false
+        if (command is ReaderCommand.ReadAloud) {
+            readFromTop(current)
+            return true
+        }
         hasUserMoved = true
         jumpJob?.cancel()
+        followJob?.cancel()
+        if (awayAt != null && command is ReaderCommand.GoTo) awayAt = command.locator
         when (command) {
             is ReaderCommand.GoTo -> if (command.toContainingPage) {
                 // Checked like a restored position. Its saved place is already set, so nothing is lost by not
@@ -387,8 +415,76 @@ class ReaderHostFragment : Fragment() {
             is ReaderCommand.NextPage -> current.goForward(true)
 
             is ReaderCommand.PreviousPage -> current.goBackward(true)
+
+            is ReaderCommand.ReadAloud -> Unit
         }
         return true
+    }
+
+    // The first element on screen may have begun a page earlier, so the words at the top go with it.
+    private fun readFromTop(current: EpubNavigatorFragment) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val request = viewLifecycleOwner.lifecycleScope.async { current.firstVisibleElementLocator() }
+            val element = withTimeoutOrNull(SETTLE_INTERVAL_MILLIS) { request.await() }
+            val words = parseSnippet(evaluate(current, SNIPPET_SCRIPT))
+                ?: parseSnippet(evaluate(current, TEXT_AHEAD_SCRIPT))
+            val here = current.currentLocator.value
+            // With how far down the file the page is, to choose between places holding the same words.
+            val from = element?.let {
+                it.copy(locations = it.locations.copy(progression = here.locations.progression))
+                    .copy(text = Locator.Text(highlight = words))
+            } ?: here
+            callbacks?.onReadAloudFrom(from)
+        }
+    }
+
+    // Marks the sentence being spoken, and brings its page into view while following it. That movement is not
+    // the reader's, so it does not count as their place or stop the following. A new look of the page moves
+    // nothing: the saved place, which is the sentence, is settled to by itself.
+    fun speak(sentence: Locator?, tint: Int, isFollowing: Boolean) {
+        spokenMarks = listOfNotNull(
+            sentence?.let { Decoration(SPOKEN_GROUP, it, Decoration.Style.Highlight(tint)) }
+        )
+        val current = navigator ?: return
+        applySpokenMarks(current)
+        if (sentence == null || isFollowing) {
+            awayAt = null
+        } else if (awayAt == null) {
+            awayAt = current.currentLocator.value
+        }
+        if (sentence == null || !isFollowing) {
+            followed = null
+            followJob?.cancel()
+            return
+        }
+        // Not from under a selection being made.
+        if (sentence == followed || isSelecting) return
+        followed = sentence
+        follow(current, sentence)
+    }
+
+    private fun follow(current: EpubNavigatorFragment, sentence: Locator) {
+        followJob?.cancel()
+        jumpJob?.cancel()
+        followJob = viewLifecycleOwner.lifecycleScope.launch {
+            // A new or reflowed page is put right first.
+            settleJob?.join()
+            hasUserMoved = false
+            val isAnotherFile = current.currentLocator.value.href != sentence.href
+            current.go(sentence, false)
+            // As in repeatJump, a jump into a neighbouring file can miss the first time.
+            if (isAnotherFile) {
+                repeat(JUMP_REPEATS) {
+                    delay(JUMP_INTERVAL_MILLIS)
+                    current.go(sentence, false)
+                }
+            }
+        }
+    }
+
+    private fun applySpokenMarks(current: EpubNavigatorFragment) {
+        val wanted = spokenMarks
+        lifecycleScope.launch { current.applyDecorations(wanted, SPOKEN_GROUP) }
     }
 
     // Safe to call repeatedly: creates the navigator once the view exists, then listens to it once.
@@ -409,6 +505,7 @@ class ReaderHostFragment : Fragment() {
         observed = current
         watchFirstPage(current)
         applyMarks(current)
+        applySpokenMarks(current)
         applyHighlights(current)
         if (current !== listenedHighlights) {
             listenedHighlights = current
@@ -438,7 +535,7 @@ class ReaderHostFragment : Fragment() {
             })
         }
         // For every new view, not only a new navigator: rotating recreates the view a second time.
-        session.position?.let { settle(current, it) }
+        (awayAt ?: session.position)?.let { settle(current, it) }
         followScreenReader()
         runAutoScroll()
         positionJob?.cancel()
@@ -447,6 +544,7 @@ class ReaderHostFragment : Fragment() {
                 current.currentLocator.collect { locator ->
                     navigatorTrace?.let { Traces.end(Traces.NAVIGATOR, it) }
                     navigatorTrace = null
+                    if (awayAt != null && hasUserMoved) awayAt = locator
                     callbacks?.onPositionChanged(locator, hasUserMoved)
                     report(current)
                     // Fixed-layout books report no pagination; each of their files is one page.
@@ -640,7 +738,8 @@ class ReaderHostFragment : Fragment() {
     )
 
     private fun factory(session: ReaderSession) = EpubNavigatorFactory(session.publication).createFragmentFactory(
-        initialLocator = session.position,
+        // Not the sentence being spoken, if the reader is looking elsewhere.
+        initialLocator = awayAt ?: session.position,
         initialPreferences = preferences(),
         listener = object : EpubNavigatorFragment.Listener {
             override fun shouldFollowInternalLink(link: Link, context: HyperlinkNavigator.LinkContext?): Boolean {
@@ -682,6 +781,7 @@ class ReaderHostFragment : Fragment() {
             menu.add(Menu.NONE, ITEM_HIGHLIGHT, 0, R.string.reader_highlight)
             menu.add(Menu.NONE, ITEM_NOTE, 1, R.string.reader_highlight_note)
             menu.add(Menu.NONE, ITEM_COPY, 2, R.string.reader_highlight_copy)
+            if (canReadAloud) menu.add(Menu.NONE, ITEM_READ, 3, R.string.read_from_here)
             return true
         }
 
@@ -697,7 +797,11 @@ class ReaderHostFragment : Fragment() {
                 } else {
                     // Asked while the text is still selected.
                     val place = selection.locator.within(parseSelector(evaluate(current, SELECTION_SELECTOR_SCRIPT)))
-                    callbacks?.onHighlightRequested(place, text, withNote = item.itemId == ITEM_NOTE)
+                    if (item.itemId == ITEM_READ) {
+                        callbacks?.onReadAloudFrom(place)
+                    } else {
+                        callbacks?.onHighlightRequested(place, text, withNote = item.itemId == ITEM_NOTE)
+                    }
                 }
                 current.clearSelection()
                 // Closed once the selection has been read, which closing it first can clear.
@@ -720,6 +824,8 @@ class ReaderHostFragment : Fragment() {
         const val ITEM_HIGHLIGHT = 1
         const val ITEM_NOTE = 2
         const val ITEM_COPY = 3
+        const val ITEM_READ = 4
+        const val SPOKEN_GROUP = "spoken"
         const val HIGHLIGHT_GROUP = "highlights"
         const val NOTE_GROUP = "highlight-notes"
         const val SETTLE_INTERVAL_MILLIS = 250L
@@ -732,6 +838,7 @@ class ReaderHostFragment : Fragment() {
         const val SETTLE_MATCHES = 4
         const val SCREEN_READER_REST_MILLIS = 1_500L
         const val KEY_SESSION = "reader_session"
+        const val KEY_AWAY = "reader_away_at"
         const val NAVIGATOR_TAG = "epub_navigator"
         const val AUTO_SCROLL_POLL_MILLIS = 500L
         const val END_SHARE = 0.6f
@@ -765,7 +872,8 @@ private class DragWatchingLayout(
     private val isPageSwipeEnabled: () -> Boolean,
     private val onPageSwipe: (up: Boolean) -> Unit,
     private val isAutoScrolling: () -> Boolean,
-    private val onAutoScrollTouch: () -> Unit
+    private val onAutoScrollTouch: () -> Unit,
+    private val isScrolled: () -> Boolean
 ) : FrameLayout(context) {
     private var isStoppingTouch = false
 
@@ -778,6 +886,17 @@ private class DragWatchingLayout(
     private var isEdgeSwipe = false
     private var mayBePageSwipe = false
     private val swipeDistance = SWIPE_DP * resources.displayMetrics.density
+
+    // Scrolled pages also move under a mouse wheel and by the keyboard, with no drag to notice.
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_SCROLL && isScrolled()) onDrag()
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in SCROLL_KEYS && isScrolled()) onDrag()
+        return super.dispatchKeyEvent(event)
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         // A touch on a page that is scrolling itself only stops it, and is not also a tap or a drag.
@@ -846,6 +965,15 @@ private class DragWatchingLayout(
     }
 
     private companion object {
+        val SCROLL_KEYS = setOf(
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_PAGE_UP,
+            KeyEvent.KEYCODE_PAGE_DOWN,
+            KeyEvent.KEYCODE_SPACE,
+            KeyEvent.KEYCODE_MOVE_HOME,
+            KeyEvent.KEYCODE_MOVE_END
+        )
         const val EDGE_DP = 32
         const val SWIPE_DP = 64
     }

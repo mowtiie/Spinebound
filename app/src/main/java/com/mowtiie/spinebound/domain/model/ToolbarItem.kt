@@ -9,7 +9,8 @@ enum class ToolbarItem {
     DAY_NIGHT,
     BOOK_DETAILS,
     ROTATE,
-    AUTO_SCROLL
+    AUTO_SCROLL,
+    READ_ALOUD
 }
 
 // How many can be pinned. Five and the More button fill a narrow phone.

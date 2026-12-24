@@ -24,6 +24,7 @@ val ToolbarItem.title: Int
         ToolbarItem.BOOK_DETAILS -> R.string.reader_book_info
         ToolbarItem.ROTATE -> R.string.reader_rotate
         ToolbarItem.AUTO_SCROLL -> R.string.auto_scroll_start
+        ToolbarItem.READ_ALOUD -> R.string.read_aloud
     }
 
 // Display settings are the letters "Aa", which are not a drawing.
@@ -38,6 +39,7 @@ private val ToolbarItem.drawable: Int?
         ToolbarItem.BOOK_DETAILS -> R.drawable.ic_info
         ToolbarItem.ROTATE -> R.drawable.ic_screen_rotation
         ToolbarItem.AUTO_SCROLL -> R.drawable.ic_auto_scroll
+        ToolbarItem.READ_ALOUD -> R.drawable.ic_text_to_speech
     }
 
 // Beside the item's name, so it says nothing itself.

@@ -1,9 +1,12 @@
 package com.mowtiie.spinebound.ui.reader
 
+import com.mowtiie.spinebound.data.readaloud.ReadAloudState
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.Bookmark
 import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.DEFAULT_AUTO_SCROLL_SPEED
+import com.mowtiie.spinebound.domain.model.DEFAULT_READ_ALOUD_PITCH
+import com.mowtiie.spinebound.domain.model.DEFAULT_READ_ALOUD_SPEED
 import com.mowtiie.spinebound.domain.model.DEFAULT_TOOLBAR
 import com.mowtiie.spinebound.domain.model.Highlight
 import com.mowtiie.spinebound.domain.model.ReaderAction
@@ -42,6 +45,9 @@ sealed interface ReaderCommand {
     data class NextPage(override val id: Long) : ReaderCommand
 
     data class PreviousPage(override val id: Long) : ReaderCommand
+
+    // The page says which words are at its top, and reading aloud starts there.
+    data class ReadAloud(override val id: Long) : ReaderCommand
 }
 
 data class AutoScrollState(val isPaused: Boolean = false)
@@ -104,6 +110,14 @@ data class ReaderUiState(
     // Null while the page is not scrolling by itself.
     val autoScroll: AutoScrollState? = null,
     val autoScrollSpeed: Int = DEFAULT_AUTO_SCROLL_SPEED,
+    // Null while this book is not being read aloud. One with an error says why it stopped, or never started.
+    val speech: ReadAloudState? = null,
+    // False once the reader has turned away from the sentence being spoken.
+    val isFollowingSpeech: Boolean = true,
+    val readAloudSpeed: Float = DEFAULT_READ_ALOUD_SPEED,
+    val readAloudPitch: Float = DEFAULT_READ_ALOUD_PITCH,
+    val readAloudVoices: Map<String, String> = emptyMap(),
+    val isVoiceSettingsOpen: Boolean = false,
     val toolbarItems: List<ToolbarItem> = DEFAULT_TOOLBAR,
     // Tells the reader that auto-scroll needs scrolled pages.
     val showAutoScrollNotice: Boolean = false,
@@ -121,4 +135,9 @@ data class ReaderUiState(
     val locateResult: RelocateResult? = null
 ) {
     val showsControls: Boolean get() = areControlsVisible || isScreenReaderOn
+
+    val isReadingAloud: Boolean get() = speech != null && speech.error == null
+
+    // The two would talk over each other, and fixed pages have no text to speak.
+    val canReadAloud: Boolean get() = !isFixedLayout && !isScreenReaderOn
 }

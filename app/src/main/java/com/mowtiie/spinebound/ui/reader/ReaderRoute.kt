@@ -46,12 +46,15 @@ import com.mowtiie.spinebound.domain.model.AUTO_SCROLL_DP_PER_STEP
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.ui.components.rememberTouchExploration
 import kotlinx.coroutines.delay
+import org.readium.navigator.media.tts.android.AndroidTtsEngine
+import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 
 private const val LARGE_SCREEN_DP = 600
 
 private const val SETTLE_MILLIS = 300L
 
+@OptIn(ExperimentalReadiumApi::class)
 @Composable
 fun ReaderRoute(
     onBackClick: () -> Unit,
@@ -82,6 +85,10 @@ fun ReaderRoute(
                 viewModel.onPageTapped(x, y, isRightToLeft, isPageDark)
 
             override fun onPageSwiped(up: Boolean) = viewModel.onPageSwiped(up, isPageDark)
+
+            override fun onReadAloudFrom(locator: Locator) = viewModel.onReadAloudFrom(locator)
+
+            override fun onPageDragged() = viewModel.stopFollowingSpeech()
 
             override fun onAutoScrollTouched() = viewModel.onAutoScrollPaused()
 
@@ -139,6 +146,12 @@ fun ReaderRoute(
             }
         )
     }
+    LaunchedEffect(host, uiState.canReadAloud) { host?.canReadAloud = uiState.canReadAloud }
+    val spokenColor = MaterialTheme.colorScheme.primary.toArgb()
+    val sentence = uiState.speech?.sentence
+    LaunchedEffect(host, sentence, uiState.isFollowingSpeech, appearance, spokenColor) {
+        host?.speak(sentence, spokenColor, uiState.isFollowingSpeech)
+    }
     val isAutoScrolling = uiState.autoScroll?.isPaused == false && appearance.isScrolling
     // After the appearance, so that a change to scrolled pages is made before the scrolling starts.
     LaunchedEffect(host, uiState.sessionId, isAutoScrolling, uiState.autoScrollSpeed) {
@@ -169,7 +182,7 @@ fun ReaderRoute(
     )
     // Not while a panel is open: it may have a field being typed in.
     val hasKeyboard = uiState.status == ReaderStatus.READING && !uiState.search.isOpen &&
-        !uiState.isContentsOpen && !uiState.isSettingsOpen
+        !uiState.isContentsOpen && !uiState.isSettingsOpen && !uiState.isVoiceSettingsOpen
     KeyboardKeys(isEnabled = hasKeyboard) { event ->
         val key = readerKey(
             keyCode = event.keyCode,
@@ -204,6 +217,20 @@ fun ReaderRoute(
             onAutoScrollStop = viewModel::stopAutoScroll,
             onAutoScrollNoticeShown = viewModel::onAutoScrollNoticeShown,
             onAutoScrollModeAccepted = viewModel::onAutoScrollModeAccepted,
+            onReadAloudClick = viewModel::onReadAloudClick,
+            onReadAloudPlayPause = viewModel::onReadAloudPlayPause,
+            onReadAloudPrevious = viewModel::onReadAloudPrevious,
+            onReadAloudNext = viewModel::onReadAloudNext,
+            onReadAloudStop = viewModel::stopReadAloud,
+            onBackToSpeech = viewModel::onBackToSpeech,
+            onVoiceSettingsClick = viewModel::onVoiceSettingsClick,
+            onVoiceSettingsDismiss = viewModel::onVoiceSettingsDismissed,
+            onReadAloudSpeedChange = viewModel::onReadAloudSpeedChanged,
+            onReadAloudPitchChange = viewModel::onReadAloudPitchChanged,
+            onReadAloudVoiceSelect = viewModel::onReadAloudVoiceSelected,
+            onSleepTimerSelect = viewModel::onSleepTimerSelected,
+            onInstallVoiceClick = { AndroidTtsEngine.requestInstallVoice(context) },
+            onReadAloudErrorShown = viewModel::onReadAloudErrorShown,
             onRotateClick = onRotateClick,
             onPageButtonClick = viewModel::onPageButtonClick,
             onContentsClick = viewModel::onContentsClick,

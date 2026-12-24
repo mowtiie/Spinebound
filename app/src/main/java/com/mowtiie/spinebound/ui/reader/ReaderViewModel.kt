@@ -32,6 +32,7 @@ import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SearchHit
 import com.mowtiie.spinebound.domain.model.SettingsGroup
+import com.mowtiie.spinebound.domain.model.SleepTimer
 import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
@@ -113,8 +114,9 @@ class ReaderViewModel @Inject constructor(
     val uiState: StateFlow<ReaderUiState> = combine(
         state,
         appPreferencesRepository.settings,
-        readerPreferencesRepository.settings
-    ) { current, app, reader ->
+        readerPreferencesRepository.settings,
+        readAloud.state
+    ) { current, app, reader, aloud ->
         settings = app
         readerSettings = reader
         current.copy(
@@ -124,6 +126,10 @@ class ReaderViewModel @Inject constructor(
             swipeUpAction = app.swipeUpAction,
             swipeDownAction = app.swipeDownAction,
             autoScrollSpeed = app.autoScrollSpeed,
+            speech = aloud.takeIf { it.sessionId != null && it.sessionId == current.sessionId },
+            readAloudSpeed = app.readAloudSpeed,
+            readAloudPitch = app.readAloudPitch,
+            readAloudVoices = app.readAloudVoices,
             toolbarItems = app.toolbarItems,
             reversedContentsTabs = app.reversedContentsTabs,
             // Said once, and only when the saved setting would have paged the book.
@@ -135,6 +141,12 @@ class ReaderViewModel @Inject constructor(
 
     init {
         open()
+        // Reading can end without the reader's doing, and the voice sheet must not stay open unseen.
+        viewModelScope.launch {
+            readAloud.state.collect {
+                if (!isReadingAloud) state.update { current -> current.copy(isVoiceSettingsOpen = false) }
+            }
+        }
         // Anything that comes over the page ends auto-scroll.
         viewModelScope.launch {
             state.collect { if (it.autoScroll != null && it.isPageCovered) stopAutoScroll() }
@@ -216,7 +228,9 @@ class ReaderViewModel @Inject constructor(
     // every rotation, so only places the reader moved to are kept.
     fun onPositionChanged(locator: Locator, byUser: Boolean) {
         // What was measured was the page before; the report for this one follows.
-        if (locator.href != shown?.href || locator.locations.progression != shown?.locations?.progression) page = null
+        val isSamePlace =
+            locator.href == shown?.href && locator.locations.progression == shown?.locations?.progression
+        if (!isSamePlace) page = null
         shown = locator
         val contents = state.value.contents
         val chapter = chapterAt(locator)
@@ -224,6 +238,14 @@ class ReaderViewModel @Inject constructor(
         state.update { it.copy(chapterTitle = title, progression = locator.progression(), currentChapter = chapter) }
         markPage()
         if (!byUser) return
+        if (isReadingAloud) {
+            // A page reported again, as on coming back to the screen, is not a move, and must not be saved over
+            // the sentence listening had reached.
+            if (isSamePlace) return
+            stopFollowingSpeech()
+            // The place kept is the one being listened to, not the page looked at meanwhile.
+            if (isSpeaking) return
+        }
         // Saved with the title, which Book details shows beside the progress.
         unsaved = locator.copy(title = title)
         // A pending save picks up the newest position, so continuous reading still saves every interval.
@@ -249,7 +271,8 @@ class ReaderViewModel @Inject constructor(
 
     // Reported with every page the reader moves to.
     fun onEndChanged(atEnd: Boolean) {
-        isAtEnd = atEnd
+        // Looking ahead while listening is not finishing; reading aloud marks the book when it gets there.
+        isAtEnd = atEnd && !isSpeaking
         confirmEnd()
     }
 
@@ -326,9 +349,87 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch { appPreferencesRepository.setAutoScrollSpeed(speed) }
     }
 
-    private fun startAutoScroll() = state.update {
-        it.copy(autoScroll = AutoScrollState(), areControlsVisible = false, isSettingsOpen = false)
+    private fun startAutoScroll() {
+        stopReadAloud()
+        state.update {
+            it.copy(autoScroll = AutoScrollState(), areControlsVisible = false, isSettingsOpen = false)
+        }
     }
+
+    private val isReadingAloud: Boolean get() = readAloud.state.value.isReading(state.value.sessionId)
+
+    private val isSpeaking: Boolean get() = isReadingAloud && readAloud.state.value.isPlaying
+
+    fun onReadAloudClick() {
+        if (isReadingAloud) {
+            stopReadAloud()
+            return
+        }
+        if (!canReadAloud) return
+        stopAutoScroll()
+        val id = ++commandCount
+        state.update {
+            it.copy(command = ReaderCommand.ReadAloud(id), areControlsVisible = false, isSettingsOpen = false)
+        }
+    }
+
+    // The words at the top of the page, or those the reader chose.
+    fun onReadAloudFrom(from: Locator?) {
+        val sessionId = state.value.sessionId ?: return
+        if (!canReadAloud) return
+        stopAutoScroll()
+        save()
+        state.update { it.copy(isFollowingSpeech = true, areControlsVisible = false) }
+        readAloud.start(bookId, sessionId, from)
+    }
+
+    private val canReadAloud: Boolean
+        get() = state.value.run { status == ReaderStatus.READING && canReadAloud }
+
+    fun stopReadAloud() {
+        state.value.sessionId?.let(readAloud::stop)
+        state.update { it.copy(isVoiceSettingsOpen = false) }
+    }
+
+    fun onReadAloudPlayPause() = readAloud.playPause()
+
+    fun onReadAloudPrevious() {
+        onBackToSpeech()
+        readAloud.previous()
+    }
+
+    fun onReadAloudNext() {
+        onBackToSpeech()
+        readAloud.next()
+    }
+
+    fun onBackToSpeech() = state.update { it.copy(isFollowingSpeech = true) }
+
+    // The reader turned the page, or dragged it.
+    fun stopFollowingSpeech() {
+        if (isReadingAloud) state.update { it.copy(isFollowingSpeech = false) }
+    }
+
+    fun onVoiceSettingsClick() = state.update { it.copy(isVoiceSettingsOpen = true) }
+
+    fun onVoiceSettingsDismissed() = state.update { it.copy(isVoiceSettingsOpen = false) }
+
+    fun onReadAloudSpeedChanged(speed: Float) {
+        viewModelScope.launch { appPreferencesRepository.setReadAloudSpeed(speed) }
+    }
+
+    fun onReadAloudPitchChanged(pitch: Float) {
+        viewModelScope.launch { appPreferencesRepository.setReadAloudPitch(pitch) }
+    }
+
+    fun onReadAloudVoiceSelected(voice: String?) {
+        val language = readAloud.state.value.language ?: return
+        viewModelScope.launch { appPreferencesRepository.setReadAloudVoice(language, voice) }
+    }
+
+    fun onSleepTimerSelected(timer: SleepTimer) = readAloud.setSleepTimer(timer)
+
+    fun onReadAloudErrorShown() = readAloud.onErrorShown()
 
     private val ReaderUiState.isPageCovered: Boolean
         get() = areControlsVisible || isContentsOpen || search.isOpen || isSettingsOpen ||
@@ -339,6 +440,7 @@ class ReaderViewModel @Inject constructor(
         if (action != ReaderAction.AUTO_SCROLL && action != ReaderAction.NOTHING) onAutoScrollPaused()
         when (action) {
             ReaderAction.AUTO_SCROLL -> onAutoScrollToggled()
+            ReaderAction.READ_ALOUD -> onReadAloudClick()
             ReaderAction.PREVIOUS_PAGE -> turnPage(forward = false)
             ReaderAction.NEXT_PAGE -> turnPage(forward = true)
             ReaderAction.CONTROLS -> state.update { it.copy(areControlsVisible = !it.areControlsVisible) }
@@ -353,9 +455,13 @@ class ReaderViewModel @Inject constructor(
 
     fun onPageButtonClick(forward: Boolean) = turnPage(forward)
 
-    fun onScreenReaderChanged(isOn: Boolean) = state.update { it.copy(isScreenReaderOn = isOn) }
+    fun onScreenReaderChanged(isOn: Boolean) {
+        if (isOn) stopReadAloud()
+        state.update { it.copy(isScreenReaderOn = isOn) }
+    }
 
     private fun turnPage(forward: Boolean) {
+        stopFollowingSpeech()
         val id = ++commandCount
         state.update {
             it.copy(
@@ -938,6 +1044,7 @@ class ReaderViewModel @Inject constructor(
     }
 
     private fun goTo(locator: Locator, toContainingPage: Boolean = false) {
+        stopFollowingSpeech()
         val id = ++commandCount
         state.update { it.copy(command = ReaderCommand.GoTo(id, locator, toContainingPage)) }
     }

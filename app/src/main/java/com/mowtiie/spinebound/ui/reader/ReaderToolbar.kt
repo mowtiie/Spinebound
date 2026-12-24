@@ -73,6 +73,8 @@ private fun ToolbarItem.isAvailable(uiState: ReaderUiState, actions: ReaderActio
     // Also offered with paginated pages, where it says what it needs.
     ToolbarItem.AUTO_SCROLL -> !uiState.isFixedLayout && !uiState.isScreenReaderOn
 
+    ToolbarItem.READ_ALOUD -> uiState.canReadAloud
+
     else -> true
 }
 
@@ -85,6 +87,8 @@ private fun ToolbarItem.label(uiState: ReaderUiState, pageTheme: PageTheme): Str
 
         ToolbarItem.DAY_NIGHT ->
             if (pageTheme == PageTheme.NIGHT) R.string.reader_switch_to_day else R.string.reader_switch_to_night
+
+        ToolbarItem.READ_ALOUD -> if (uiState.isReadingAloud) R.string.read_aloud_stop else title
 
         else -> title
     }
@@ -100,6 +104,7 @@ private fun ToolbarItem.perform(actions: ReaderActions) {
         ToolbarItem.BOOK_DETAILS -> actions.onInfoClick()
         ToolbarItem.ROTATE -> actions.onRotateClick?.invoke()
         ToolbarItem.AUTO_SCROLL -> actions.onAutoScrollClick()
+        ToolbarItem.READ_ALOUD -> actions.onReadAloudClick()
     }
 }
 

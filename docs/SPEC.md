@@ -183,6 +183,13 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 - Leaving the book, swiping the app away or the notification's stop button stops it.
 - The place is saved from the spoken sentence about once a second and on stopping, with how far into the book it is worked out from the book's positions where the sentence does not say. Reaching the end marks the book finished. The chapter title is saved with it, and stopping saves nothing that is already saved, so a page turned by hand while paused is kept.
 
+In the reader:
+
+- It starts from a Read aloud button in the toolbar (in More by default) or an assigned action, at the first sentence on screen, or from "Read from here" on selected text. It is not offered with a screen reader, which also stops it, and starting it stops auto-scroll and the other way round.
+- A floating bar has Stop, Previous and Next sentence, Voice settings and play/pause. The sentence being spoken is marked and the page follows it. Turning or dragging the page, or going elsewhere, pauses following; "Back to reading" returns. Following never counts as the reader moving. While it speaks, pages looked at by hand are not saved and do not finish the book; while paused they are.
+- Voice settings: speed (0.5–3×) and pitch (0.5–2×) in steps of 0.25, the sleep timer, and the device's voices for the book's language, numbered, offline ones first, with internet voices labeled. Speed 1×, pitch 1× and the device's voice by default. A missing voice offers to install it.
+- Sleep timer: Off, 15, 30, 45, 60 minutes or End of chapter. It counts only while reading, shows the time left above the bar, pauses at the end, and is off again for the next session. End of chapter pauses at the next contents entry, or at the end of the file.
+
 ### Crash reports
 
 - An uncaught error is written to app-private storage, replacing any earlier report, and then crashes as usual. The report is not backed up and the app sends nothing.
@@ -217,7 +224,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 
 ## 4. DataStore preferences
 
-- App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `covers_show_progress`, `library_filters` (string set), `keep_screen_on`, `tap_zones`, `swipe_up`, `swipe_down`, `volume_up`, `volume_down`, `status_hold`, `auto_scroll_speed`, `toolbar_items`, `missing_books_behavior`, and, never exported or imported, `app_lock`, `app_lock_delay`, `block_screenshots`. The `volume_keys_turn_pages` and `tap_zones_enabled` switches written up to 1.2 are read where the actions are absent, in settings and in backups.
+- App: `theme_mode`, `dynamic_color`, `contrast_level`, `library_sort`, `library_layout`, `covers_show_progress`, `library_filters` (string set), `keep_screen_on`, `tap_zones`, `swipe_up`, `swipe_down`, `volume_up`, `volume_down`, `status_hold`, `read_aloud_speed`, `read_aloud_pitch`, `read_aloud_voices` (string set, one voice per language), `auto_scroll_speed`, `toolbar_items`, `missing_books_behavior`, and, never exported or imported, `app_lock`, `app_lock_delay`, `block_screenshots`. The `volume_keys_turn_pages` and `tap_zones_enabled` switches written up to 1.2 are read where the actions are absent, in settings and in backups.
 - Automatic backup, never exported: `auto_backup_enabled`, `auto_backup_folder`, `auto_backup_frequency`, `auto_backup_kept`, `auto_backup_last_backup_at`, `auto_backup_last_hash`, `auto_backup_last_run_at`, `auto_backup_last_result`.
 - Reader defaults: `reader_theme`, `font_size`, `font_family`, `line_height`, `letter_spacing`, `paragraph_spacing`, `paragraph_indent`, `font_weight`, `side_margin`, `vertical_margin`, `hyphenation`, `custom_text_color`, `custom_page_color`, `saved_looks` (JSON), `status_bar`, `status_items`, `brightness`, `brightness_swipe`, `warmth`, `text_alignment`, `reading_mode`, `publisher_styles`. The `line_spacing` and `page_margins` names written up to 1.2 (Compact, Normal, Relaxed) are read as 1.2/1.4/1.8 and 0.5/1.0/2.0 where the numbers are absent, in settings and in backups.
 
@@ -257,7 +264,7 @@ With a physical keyboard the reader turns pages with the arrows (mirrored for ri
 - A look is a name with colors, font, size, weight, spacing, margins, hyphenation, alignment and publisher styles. Four are built in and cannot be changed. Saved ones can be updated, renamed and deleted, with names unique among all looks. They are kept by "Reset to defaults"; an import adds them, replacing any of the same name.
 - The status bar (off by default) is a strip of its own under the page, so it never covers text. Without it the page shows nothing: no percentage. Chapter at the left, page in chapter and percent in the middle, clock and battery at the right; each can be left out. Page in chapter is shown only where pages can be counted (not scrolling, vertical, right-to-left or fixed layout). It is not shown with a screen reader. Display settings has a checkbox for each item under a preview of the bar.
 - Brightness follows the system unless set, applies to the reader's window only and ends on leaving. It is not backed up. The left-edge swipe is off by default and with a screen reader; taps there still turn pages.
-- Actions: previous page, next page, show controls, bookmark, contents, search, display settings, day or night, auto-scroll, nothing. Each of nine tap zones takes one; the middle always shows the controls. Presets: Thirds, One hand, Forward, Off. Previous and next swap for taps in right-to-left books.
+- Actions: previous page, next page, show controls, bookmark, contents, search, display settings, day or night, auto-scroll, read aloud, nothing. Each of nine tap zones takes one; the middle always shows the controls. Presets: Thirds, One hand, Forward, Off. Previous and next swap for taps in right-to-left books.
 - Swipe up and down take an action on paginated reflowable books, except while text is selected: a quick, mostly vertical stroke, not starting at the very top or bottom.
 - Each volume key takes an action or goes on changing the volume. Holding it repeats page turns only.
 - A long press on the left, middle or right of the status bar takes an action.

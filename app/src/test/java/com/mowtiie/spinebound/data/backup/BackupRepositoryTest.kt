@@ -401,7 +401,10 @@ class BackupRepositoryTest : ImporterTest() {
             volumeDownAction = ReaderAction.NEXT_PAGE,
             statusHoldActions = DEFAULT_STATUS_HOLD.reversed(),
             autoScrollSpeed = 7,
-            toolbarItems = listOf(ToolbarItem.SEARCH, ToolbarItem.ROTATE),
+            readAloudSpeed = 1.5f,
+            readAloudPitch = 0.75f,
+            readAloudVoices = mapOf("en" to "en-gb-x-rjs-local"),
+            toolbarItems = listOf(ToolbarItem.SEARCH, ToolbarItem.READ_ALOUD),
             reversedContentsTabs = setOf(ContentsTab.BOOKMARKS),
             isRailExpanded = true,
             missingBooksBehavior = MissingBooksBehavior.REMOVE

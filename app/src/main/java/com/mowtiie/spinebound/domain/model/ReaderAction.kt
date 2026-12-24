@@ -11,6 +11,7 @@ enum class ReaderAction {
     DISPLAY_SETTINGS,
     DAY_NIGHT,
     AUTO_SCROLL,
+    READ_ALOUD,
     NOTHING;
 
     val isPageTurn: Boolean get() = this == PREVIOUS_PAGE || this == NEXT_PAGE

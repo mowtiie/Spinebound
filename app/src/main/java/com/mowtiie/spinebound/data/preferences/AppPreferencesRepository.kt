@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -22,6 +23,8 @@ import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.READ_ALOUD_PITCHES
+import com.mowtiie.spinebound.domain.model.READ_ALOUD_SPEEDS
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.STATUS_HOLD_COUNT
 import com.mowtiie.spinebound.domain.model.SortDirection
@@ -91,6 +94,13 @@ interface AppPreferencesRepository {
     suspend fun setStatusHoldAction(index: Int, action: ReaderAction)
 
     suspend fun setAutoScrollSpeed(speed: Int)
+
+    suspend fun setReadAloudSpeed(speed: Float)
+
+    suspend fun setReadAloudPitch(pitch: Float)
+
+    // A null voice goes back to the device's default for that language.
+    suspend fun setReadAloudVoice(language: String, voice: String?)
 
     // Changed in one step, so that quick presses do not undo each other.
     suspend fun updateToolbarItems(change: (List<ToolbarItem>) -> List<ToolbarItem>)
@@ -192,6 +202,22 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     override suspend fun setAutoScrollSpeed(speed: Int) = set(AUTO_SCROLL_SPEED, speed.coerceIn(AUTO_SCROLL_SPEEDS))
 
+    override suspend fun setReadAloudSpeed(speed: Float) = set(READ_ALOUD_SPEED, speed.coerceIn(READ_ALOUD_SPEEDS))
+
+    override suspend fun setReadAloudPitch(pitch: Float) = set(READ_ALOUD_PITCH, pitch.coerceIn(READ_ALOUD_PITCHES))
+
+    override suspend fun setReadAloudVoice(language: String, voice: String?) {
+        dataStore.edit {
+            val voices = it.readAloudVoices()
+            val changed = if (voice == null) voices - language else voices + (language to voice)
+            it[READ_ALOUD_VOICES] = changed.map { (of, id) -> "$of$VOICE_SEPARATOR$id" }.toSet()
+        }
+    }
+
+    private fun Preferences.readAloudVoices(): Map<String, String> = this[READ_ALOUD_VOICES].orEmpty()
+        .filter { VOICE_SEPARATOR in it }
+        .associate { it.substringBefore(VOICE_SEPARATOR) to it.substringAfter(VOICE_SEPARATOR) }
+
     override suspend fun updateToolbarItems(change: (List<ToolbarItem>) -> List<ToolbarItem>) {
         dataStore.edit {
             val items = toolbarOf(change(it.toolbarItems()).map(ToolbarItem::name)) ?: return@edit
@@ -258,6 +284,9 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             reversedContentsTabs = reversedContentsTabs(),
             isRailExpanded = this[RAIL_EXPANDED] ?: false,
             autoScrollSpeed = this[AUTO_SCROLL_SPEED]?.coerceIn(AUTO_SCROLL_SPEEDS) ?: defaults.autoScrollSpeed,
+            readAloudSpeed = this[READ_ALOUD_SPEED]?.coerceIn(READ_ALOUD_SPEEDS) ?: defaults.readAloudSpeed,
+            readAloudPitch = this[READ_ALOUD_PITCH]?.coerceIn(READ_ALOUD_PITCHES) ?: defaults.readAloudPitch,
+            readAloudVoices = readAloudVoices(),
             missingBooksBehavior = enum(MISSING_BOOKS_BEHAVIOR, defaults.missingBooksBehavior)
         )
     }
@@ -316,6 +345,13 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_VOLUME_DOWN = "volume_down"
         const val KEY_STATUS_HOLD = "status_hold"
         const val KEY_AUTO_SCROLL_SPEED = "auto_scroll_speed"
+        const val KEY_READ_ALOUD_SPEED = "read_aloud_speed"
+        const val KEY_READ_ALOUD_PITCH = "read_aloud_pitch"
+        const val KEY_READ_ALOUD_VOICES = "read_aloud_voices"
+        private val READ_ALOUD_SPEED = floatPreferencesKey(KEY_READ_ALOUD_SPEED)
+        private val READ_ALOUD_PITCH = floatPreferencesKey(KEY_READ_ALOUD_PITCH)
+        private val READ_ALOUD_VOICES = stringSetPreferencesKey(KEY_READ_ALOUD_VOICES)
+        private const val VOICE_SEPARATOR = "="
         const val KEY_TOOLBAR_ITEMS = "toolbar_items"
         const val KEY_REVERSED_CONTENTS_TABS = "reversed_contents_tabs"
         const val KEY_RAIL_EXPANDED = "rail_expanded"

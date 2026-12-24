@@ -75,6 +75,9 @@ fun SettingsRoute(
             onMissingBooksSelected = viewModel::onMissingBooksSelected,
             onExportClick = { exportPicker.launch(backupName) },
             onImportClick = { importPicker.launch(arrayOf(BACKUP_TYPE, "*/*")) },
+            onImportConfirmed = viewModel::onImportConfirmed,
+            onImportDismissed = viewModel::onImportDismissed,
+            onShowAllBooksClick = viewModel::onShowAllBooksClick,
             onBackupOutcomeShown = viewModel::onBackupOutcomeShown,
             onAutoBackupChanged = { enabled ->
                 if (enabled && !uiState.autoBackup.isFolderUsable) {

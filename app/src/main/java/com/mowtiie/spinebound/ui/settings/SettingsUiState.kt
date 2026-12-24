@@ -23,6 +23,10 @@ data class SettingsUiState(
     val isBackupRunning: Boolean = false,
     // How the last one went, until shown.
     val backupOutcome: BackupOutcome? = null,
+    // Some of the books just imported are hidden by the library's filters.
+    val importHidesBooks: Boolean = false,
+    // The file chosen for an import that is still to be confirmed.
+    val importUri: String? = null,
     val autoBackup: AutoBackupState = AutoBackupState(),
     // How "Back up now" or choosing a folder went, until shown.
     val backupRunResult: BackupRunResult? = null

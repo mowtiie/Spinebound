@@ -18,14 +18,21 @@ import com.mowtiie.spinebound.data.importer.COVER_PENDING
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
+import com.mowtiie.spinebound.data.preferences.BackupPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.toLook
 import com.mowtiie.spinebound.data.preferences.toStored
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.AutoBackupSettings
+import com.mowtiie.spinebound.domain.model.BACKUPS_KEPT_OPTIONS
+import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
+import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.ContrastLevel
+import com.mowtiie.spinebound.domain.model.GroupField
+import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.HistorySort
@@ -34,6 +41,7 @@ import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MAX_RATING
 import com.mowtiie.spinebound.domain.model.MIN_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MIN_RATING
+import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
@@ -71,8 +79,8 @@ interface BackupRepository {
     // What an export would write now.
     suspend fun snapshot(): BackupSnapshot
 
-    // Merges a backup into the library and takes its settings.
-    suspend fun import(uri: String): BackupOutcome
+    // Merges a backup into the library and, if asked, takes its settings.
+    suspend fun import(uri: String, restoreSettings: Boolean): BackupOutcome
 }
 
 class DefaultBackupRepository @Inject constructor(
@@ -83,6 +91,8 @@ class DefaultBackupRepository @Inject constructor(
     private val highlightDao: HighlightDao,
     private val appPreferences: AppPreferencesRepository,
     private val readerPreferences: ReaderPreferencesRepository,
+    private val backupPreferences: BackupPreferencesRepository,
+    private val scheduler: AutoBackupScheduler,
     private val documentSource: DocumentSource,
     private val files: BackupFiles,
     private val clock: Clock,
@@ -108,6 +118,7 @@ class DefaultBackupRepository @Inject constructor(
             exportedAt = clock.now(),
             app = appPreferences.settings.first().toBackup(),
             reader = readerPreferences.settings.first().toBackup(),
+            autoBackup = backupPreferences.settings.first().toChoices(),
             books = lock.withLock {
                 val bookmarks = bookmarkDao.getAll().groupBy { it.bookId }
                 val highlights = highlightDao.getAll().groupBy { it.bookId }
@@ -130,8 +141,11 @@ class DefaultBackupRepository @Inject constructor(
         .joinToString("") { "%02x".format(it) }
 
     // Not cancelled by leaving the screen: half a library merged and no settings would be worse than waiting.
-    override suspend fun import(uri: String): BackupOutcome = withContext(dispatcher + NonCancellable) {
-        val text = files.read(uri) ?: return@withContext BackupOutcome.Failed
+    override suspend fun import(uri: String, restoreSettings: Boolean): BackupOutcome =
+        withContext(dispatcher + NonCancellable) { read(uri, restoreSettings) }
+
+    private suspend fun read(uri: String, restoreSettings: Boolean): BackupOutcome {
+        val text = files.read(uri) ?: return BackupOutcome.Failed
         val backup = try {
             json.decodeFromString<LibraryBackup>(text)
         } catch (_: SerializationException) {
@@ -140,20 +154,39 @@ class DefaultBackupRepository @Inject constructor(
             null
         }
         if (backup == null || backup.format != LibraryBackup.FORMAT || backup.version > LibraryBackup.VERSION) {
-            return@withContext BackupOutcome.NotABackup
+            return BackupOutcome.NotABackup
         }
-        val (books, bookmarks) = lock.withLock {
+        val merged = lock.withLock {
             // One transaction, so the library is redrawn once and not for every book.
             database.withTransaction { merge(backup.books) }
         }
-        backup.app.applyTo(appPreferences)
-        backup.reader.applyTo(readerPreferences)
-        BackupOutcome.Imported(books, bookmarks)
+        if (restoreSettings) {
+            backup.app.applyTo(appPreferences)
+            backup.reader.applyTo(readerPreferences)
+            backup.autoBackup?.let { restore(it) }
+        }
+        return merged
     }
 
-    // Returns how many books and bookmarks were taken in.
-    private suspend fun merge(backupBooks: List<BookBackup>): Pair<Int, Int> {
+    private suspend fun restore(choices: AutoBackupChoices) {
+        enumOrNull<BackupFrequency>(choices.frequency)?.let { backupPreferences.setFrequency(it) }
+        choices.kept?.takeIf { it in BACKUPS_KEPT_OPTIONS }?.let { backupPreferences.setBackupsKept(it) }
+        val folder = backupPreferences.settings.first().folderUri
+        when (choices.enabled) {
+            // Turned on only where there is a folder to write to.
+            true -> if (folder != null && documentSource.isWritable(folder)) backupPreferences.setEnabled(true)
+
+            false -> backupPreferences.setEnabled(false)
+
+            null -> Unit
+        }
+        val restored = backupPreferences.settings.first()
+        if (restored.isEnabled) scheduler.schedule(restored.frequency, runNow = false) else scheduler.cancel()
+    }
+
+    private suspend fun merge(backupBooks: List<BookBackup>): BackupOutcome.Imported {
         var books = 0
+        val ids = mutableSetOf<Long>()
         var bookmarks = 0
         // Matched the way the importer matches files, so a book found again later relinks the same way. Removed
         // books are included, so that one waiting for Undo is not added again beside itself.
@@ -187,6 +220,7 @@ class DefaultBackupRepository @Inject constructor(
                 id
             }
             books++
+            ids += bookId
             // Edits made here are not replaced.
             if (book.edits != null && editsDao.getByBookId(bookId) == null) {
                 editsDao.upsert(book.edits.toEntity(bookId))
@@ -204,7 +238,7 @@ class DefaultBackupRepository @Inject constructor(
                     .map { it.toEntity(bookId) }
             )
         }
-        return books to bookmarks
+        return BackupOutcome.Imported(books, bookmarks, ids)
     }
 
     // The newer place wins, and a book finished in either copy stays finished.
@@ -357,8 +391,14 @@ private fun AppSettings.toBackup() = AppSettingsBackup(
     autoScrollSpeed = autoScrollSpeed,
     toolbarItems = toolbarItems.map { it.name },
     reversedContentsTabs = reversedContentsTabs.map { it.name },
-    missingBooksBehavior = missingBooksBehavior.name
+    missingBooksBehavior = missingBooksBehavior.name,
+    favoritesOnly = libraryFavoritesOnly,
+    groupField = libraryGroup?.field?.name ?: AppSettingsBackup.NO_GROUPING,
+    groupValue = libraryGroup?.value,
+    railExpanded = isRailExpanded
 )
+
+private fun AutoBackupSettings.toChoices() = AutoBackupChoices(isEnabled, frequency.name, backupsKept)
 
 private fun ReaderSettings.toBackup() = ReaderSettingsBackup(
     theme = theme.name,
@@ -381,7 +421,9 @@ private fun ReaderSettings.toBackup() = ReaderSettingsBackup(
     warmth = warmth,
     textAlignment = textAlignment.name,
     readingMode = readingMode.name,
-    publisherStyles = publisherStyles
+    publisherStyles = publisherStyles,
+    highlightColor = highlightColor.name,
+    highlightStyle = highlightStyle.name
 )
 
 // A damaged or edited file must not put an impossible value in the database.
@@ -390,9 +432,7 @@ private fun Int?.asRating(): Int? = this?.takeIf { it >= MIN_RATING }?.coerceAtM
 
 private fun Float.asProgression(): Float = if (isFinite()) coerceIn(0f, 1f) else 0f
 
-// Only what the file has and this version understands is changed. The library's filters and how missing books
-// are shown stay as they are: imported books are missing until their files are added, and either setting could
-// hide every one of them.
+// Only what the file has and this version understands is changed.
 private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesRepository) {
     enumOrNull<ThemeMode>(themeMode)?.let { preferences.setThemeMode(it) }
     dynamicColor?.let { preferences.setDynamicColor(it) }
@@ -404,6 +444,14 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
     enumOrNull<SortDirection>(historySortDirection)?.let { preferences.setHistorySortDirection(it) }
     enumOrNull<LibraryLayout>(libraryLayout)?.let { preferences.setLibraryLayout(it) }
     continueReadingCarousel?.let { preferences.setContinueReadingCarousel(it) }
+    libraryFilters?.let { names ->
+        preferences.setLibraryFilters(names.mapNotNull { enumOrNull<BookStatus>(it) }.toSet())
+    }
+    favoritesOnly?.let { preferences.setLibraryFavoritesOnly(it) }
+    enumOrNull<GroupField>(groupField)?.let { preferences.setLibraryGroup(GroupLevel(it, groupValue)) }
+    if (groupField == AppSettingsBackup.NO_GROUPING) preferences.setLibraryGroup(null)
+    enumOrNull<MissingBooksBehavior>(missingBooksBehavior)?.let { preferences.setMissingBooksBehavior(it) }
+    railExpanded?.let { preferences.setRailExpanded(it) }
     keepScreenOn?.let { preferences.setKeepScreenOn(it) }
     // A file from before 1.3 has only the switches.
     val zones = tapZones?.let(::tapZonesOf)
@@ -462,6 +510,8 @@ private suspend fun ReaderSettingsBackup.applyTo(preferences: ReaderPreferencesR
     enumOrNull<TextAlignment>(textAlignment)?.let { preferences.setTextAlignment(it) }
     enumOrNull<ReadingMode>(readingMode)?.let { preferences.setReadingMode(it) }
     publisherStyles?.let { preferences.setPublisherStyles(it) }
+    enumOrNull<HighlightColor>(highlightColor)?.let { preferences.setHighlightColor(it) }
+    enumOrNull<HighlightStyle>(highlightStyle)?.let { preferences.setHighlightStyle(it) }
 }
 
 private inline fun <reified T : Enum<T>> enumOrNull(name: String?): T? = enumValues<T>().firstOrNull { it.name == name }

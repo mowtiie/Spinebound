@@ -8,34 +8,49 @@ import com.mowtiie.spinebound.data.importer.ImporterTest
 import com.mowtiie.spinebound.data.repository.CLEARED_SERIES_INDEX
 import com.mowtiie.spinebound.data.repository.DefaultHighlightRepository
 import com.mowtiie.spinebound.domain.model.AppSettings
+import com.mowtiie.spinebound.domain.model.AutoBackupSettings
+import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.BuiltInLook
 import com.mowtiie.spinebound.domain.model.ContentsTab
+import com.mowtiie.spinebound.domain.model.ContrastLevel
+import com.mowtiie.spinebound.domain.model.DEFAULT_STATUS_HOLD
+import com.mowtiie.spinebound.domain.model.GroupField
+import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.HistorySort
+import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReaderAction
+import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
 import com.mowtiie.spinebound.domain.model.ReaderTheme
 import com.mowtiie.spinebound.domain.model.ReaderValue
+import com.mowtiie.spinebound.domain.model.ReadingMode
 import com.mowtiie.spinebound.domain.model.STATUS_HOLD_COUNT
 import com.mowtiie.spinebound.domain.model.SavedLook
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.domain.model.TapZonePreset
+import com.mowtiie.spinebound.domain.model.TextAlignment
+import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.domain.model.ToolbarItem
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
+import com.mowtiie.spinebound.fake.FakeAutoBackupScheduler
+import com.mowtiie.spinebound.fake.FakeBackupPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
+import java.lang.reflect.Modifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -63,6 +78,8 @@ class BackupRepositoryTest : ImporterTest() {
     private val files = FakeBackupFiles()
     private val appPreferences = FakeAppPreferencesRepository()
     private val readerPreferences = FakeReaderPreferencesRepository()
+    private val backupPreferences = FakeBackupPreferencesRepository()
+    private val scheduler = FakeAutoBackupScheduler()
     private lateinit var repository: BackupRepository
 
     @Before
@@ -75,6 +92,8 @@ class BackupRepositoryTest : ImporterTest() {
             database.highlightDao(),
             appPreferences,
             readerPreferences,
+            backupPreferences,
+            scheduler,
             documents,
             files,
             Clock(),
@@ -84,6 +103,11 @@ class BackupRepositoryTest : ImporterTest() {
     }
 
     private suspend fun bookmarks() = database.bookmarkDao().getAll()
+
+    private suspend fun BackupRepository.import(uri: String) = import(uri, restoreSettings = true)
+
+    // Which books were taken in is left out, as their ids are the database's choice.
+    private fun BackupOutcome.counts() = if (this is BackupOutcome.Imported) copy(bookIds = emptySet()) else this
 
     // Bookmarks go with their books.
     private suspend fun clearLibrary() = books().forEach { database.bookDao().delete(it) }
@@ -108,7 +132,7 @@ class BackupRepositoryTest : ImporterTest() {
         appPreferences.emit(AppSettings())
         readerPreferences.resetToDefaults()
 
-        assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 1), repository.import("file:backup"))
+        assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 1), repository.import("file:backup").counts())
 
         val restored = books().single()
         assertEquals("Emma", restored.title)
@@ -118,8 +142,7 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(50L, restored.lastOpenedAt)
         assertEquals("Read again", bookmarks().single().note)
         assertEquals(BookSort.TITLE, appPreferences.settings.first().librarySort)
-        // Filters are left alone, or they could hide every book just imported.
-        assertEquals(emptySet<BookStatus>(), appPreferences.settings.first().libraryFilters)
+        assertEquals(setOf(BookStatus.READING), appPreferences.settings.first().libraryFilters)
         assertEquals(ReaderTheme.SEPIA, readerPreferences.settings.value.theme)
     }
 
@@ -158,7 +181,7 @@ class BackupRepositoryTest : ImporterTest() {
         repository.import("file:backup")
         val outcome = repository.import("file:backup")
 
-        assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 0), outcome)
+        assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 0), outcome.counts())
         val book = books().single()
         assertFalse(book.isMissing)
         // The backup's place was the newer one.
@@ -306,7 +329,7 @@ class BackupRepositoryTest : ImporterTest() {
         database.bookDao().setRemoved(books().map { it.id }, true)
         files.written["file:backup"] = backupOf(emmaBackup())
 
-        assertEquals(BackupOutcome.Imported(books = 0, bookmarks = 0), repository.import("file:backup"))
+        assertEquals(BackupOutcome.Imported(books = 0, bookmarks = 0), repository.import("file:backup").counts())
 
         assertTrue(books().single().isRemoved)
     }
@@ -339,7 +362,7 @@ class BackupRepositoryTest : ImporterTest() {
     }
 
     @Test
-    fun `impossible numbers are not stored, and filters and missing books stay as set here`() = runTest {
+    fun `impossible numbers are not stored, and filters and missing books are restored`() = runTest {
         appPreferences.emit(AppSettings())
         val hiding = AppSettingsBackup(missingBooksBehavior = "REMOVE", libraryFilters = listOf("FINISHED"))
         files.written["file:backup"] = backupOf(emmaBackup(progression = 5f), app = hiding, fontSize = 50f)
@@ -349,8 +372,135 @@ class BackupRepositoryTest : ImporterTest() {
         assertEquals(1f, books().single().progression)
         assertEquals(MAX_FONT_SIZE, readerPreferences.settings.value.fontSize)
         val settings = appPreferences.settings.first()
-        assertEquals(MissingBooksBehavior.KEEP, settings.missingBooksBehavior)
-        assertEquals(emptySet<BookStatus>(), settings.libraryFilters)
+        assertEquals(MissingBooksBehavior.REMOVE, settings.missingBooksBehavior)
+        assertEquals(setOf(BookStatus.FINISHED), settings.libraryFilters)
+    }
+
+    // Every property is set away from its default, so one added later and left out of the backup fails here.
+    @Test
+    fun `every preference comes back from an export`() = runTest {
+        val app = AppSettings(
+            themeMode = ThemeMode.DARK,
+            dynamicColor = true,
+            contrastLevel = ContrastLevel.HIGH,
+            librarySort = BookSort.TITLE,
+            librarySortDirection = SortDirection.ASCENDING,
+            historySort = HistorySort.TITLE,
+            historySortDirection = SortDirection.ASCENDING,
+            libraryLayout = LibraryLayout.LIST,
+            libraryFilters = setOf(BookStatus.READING),
+            libraryFavoritesOnly = true,
+            libraryGroup = GroupLevel(GroupField.SERIES, "The Saga"),
+            continueReadingCarousel = true,
+            keepScreenOn = false,
+            tapZones = TapZonePreset.ONE_HAND.zones,
+            swipeUpAction = ReaderAction.BOOKMARK,
+            swipeDownAction = ReaderAction.CONTENTS,
+            volumeUpAction = ReaderAction.PREVIOUS_PAGE,
+            volumeDownAction = ReaderAction.NEXT_PAGE,
+            statusHoldActions = DEFAULT_STATUS_HOLD.reversed(),
+            autoScrollSpeed = 7,
+            toolbarItems = listOf(ToolbarItem.SEARCH, ToolbarItem.ROTATE),
+            reversedContentsTabs = setOf(ContentsTab.BOOKMARKS),
+            isRailExpanded = true,
+            missingBooksBehavior = MissingBooksBehavior.REMOVE
+        )
+        val reader = ReaderSettings(
+            theme = ReaderTheme.SEPIA,
+            fontSize = 1.4f,
+            font = ReaderFont.SERIF,
+            lineSpacing = 1.6f,
+            letterSpacing = 0.1f,
+            paragraphSpacing = 0.4f,
+            paragraphIndent = 0.6f,
+            fontWeight = 500f,
+            sideMargin = 1.5f,
+            verticalMargin = 24f,
+            hyphenation = true,
+            textAlignment = TextAlignment.JUSTIFIED,
+            readingMode = ReadingMode.SCROLL,
+            publisherStyles = false,
+            highlightColor = HighlightColor.entries.last(),
+            highlightStyle = HighlightStyle.entries.last(),
+            textColor = 0xFF101010.toInt(),
+            pageColor = 0xFFEEEEEE.toInt(),
+            savedLooks = listOf(SavedLook("Mine", BuiltInLook.PAPERBACK.style)),
+            statusBar = true,
+            statusItems = setOf(StatusItem.CLOCK),
+            brightness = 0.5f,
+            brightnessSwipe = true,
+            warmth = 0.5f
+        )
+        assertAllChanged(app, AppSettings(), except = emptySet())
+        assertAllChanged(reader, ReaderSettings(), except = emptySet())
+        appPreferences.emit(app)
+        readerPreferences.settings.value = reader
+        repository.export("file:backup")
+        appPreferences.emit(AppSettings())
+        readerPreferences.settings.value = ReaderSettings()
+
+        repository.import("file:backup")
+
+        assertEquals(app, appPreferences.settings.first())
+        // The brightness belongs to this device's screen.
+        assertEquals(reader.copy(brightness = null), readerPreferences.settings.value)
+    }
+
+    private fun <T : Any> assertAllChanged(changed: T, defaults: T, except: Set<String>) {
+        changed.javaClass.declaredFields
+            .filterNot { Modifier.isStatic(it.modifiers) || it.name in except }
+            .forEach {
+                it.isAccessible = true
+                assertNotEquals("${it.name} is still the default", it.get(defaults), it.get(changed))
+            }
+    }
+
+    @Test
+    fun `an import without settings takes the books and changes no preference`() = runTest {
+        appPreferences.emit(AppSettings(themeMode = ThemeMode.DARK))
+        readerPreferences.setTheme(ReaderTheme.SEPIA)
+        backupPreferences.setFrequency(BackupFrequency.DAILY)
+        importer.import(epub("picker:emma", title = "Emma"), folderId = null)
+        repository.export("file:backup")
+        clearLibrary()
+        appPreferences.emit(AppSettings())
+        readerPreferences.settings.value = ReaderSettings()
+        backupPreferences.setFrequency(BackupFrequency.WEEKLY)
+
+        repository.import("file:backup", restoreSettings = false)
+
+        assertEquals("Emma", books().single().title)
+        assertEquals(AppSettings(), appPreferences.settings.first())
+        assertEquals(ReaderSettings(), readerPreferences.settings.value)
+        assertEquals(BackupFrequency.WEEKLY, backupPreferences.settings.value.frequency)
+        assertTrue(scheduler.calls.isEmpty())
+    }
+
+    @Test
+    fun `automatic backup is restored, and turned on only with a folder this device can write to`() = runTest {
+        appPreferences.emit(AppSettings())
+        backupPreferences.setEnabled(true)
+        backupPreferences.setFrequency(BackupFrequency.DAILY)
+        backupPreferences.setBackupsKept(10)
+        repository.export("file:backup")
+        backupPreferences.settings.value = AutoBackupSettings()
+
+        repository.import("file:backup")
+
+        with(backupPreferences.settings.value) {
+            assertFalse(isEnabled)
+            assertEquals(BackupFrequency.DAILY, frequency)
+            assertEquals(10, backupsKept)
+        }
+        assertEquals(listOf("cancel"), scheduler.calls)
+
+        scheduler.calls.clear()
+        documents.takeWritePermission("tree:backups")
+        backupPreferences.setFolder("tree:backups")
+        repository.import("file:backup")
+
+        assertTrue(backupPreferences.settings.value.isEnabled)
+        assertEquals(listOf("DAILY false"), scheduler.calls)
     }
 
     @Test
@@ -373,7 +523,7 @@ class BackupRepositoryTest : ImporterTest() {
         files.written["file:old"] = files.written.getValue("file:backup")
             .replace(Regex("\\s*\"(series|seriesIndex)\": [^,\\n]+,"), "")
             .replace(Regex("\\s*\"subjects\": \\[[^\\]]*\\],"), "")
-        assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 0), repository.import("file:old"))
+        assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 0), repository.import("file:old").counts())
         assertEquals(null, books().single().series)
     }
 
@@ -393,6 +543,8 @@ class BackupRepositoryTest : ImporterTest() {
             database.highlightDao(),
             appPreferences,
             readerPreferences,
+            backupPreferences,
+            scheduler,
             documents,
             files,
             stepping,
@@ -468,7 +620,7 @@ class BackupRepositoryTest : ImporterTest() {
         files.written["file:old"] = files.written.getValue("file:backup")
             .replace(Regex(",\\s*\"(subtitle|isbn|publishedAt|translator|editor|illustrator)\": [^,\\n]+"), "")
 
-        assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 0), repository.import("file:old"))
+        assertEquals(BackupOutcome.Imported(books = 1, bookmarks = 0), repository.import("file:old").counts())
 
         assertNull(books().single().isbn)
         assertNull(database.bookEditsDao().getByBookId(books().single().id))

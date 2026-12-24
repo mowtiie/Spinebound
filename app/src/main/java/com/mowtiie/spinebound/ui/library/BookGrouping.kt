@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.ui.library
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
+import com.mowtiie.spinebound.domain.valuesFor
 import java.text.Collator
 
 // What the shelf is made of: a heading for a group, or a book in it. A book that belongs to several groups is
@@ -25,22 +26,9 @@ sealed interface ShelfEntry {
     ) : ShelfEntry
 }
 
-fun Book.valuesFor(field: GroupField): List<String> = when (field) {
-    GroupField.AUTHOR -> authors
-    GroupField.PUBLISHER -> publishers
-    GroupField.SERIES -> listOfNotNull(series)
-    GroupField.TAGS -> subjects
-}
-
 // Every value the books have for the field, in reading order, for choosing one.
 fun List<Book>.valuesFor(field: GroupField): List<String> =
     flatMap { it.valuesFor(field) }.distinct().sortedWith(collator())
-
-// A chosen value narrows the books to those that have it.
-fun List<Book>.pinnedBy(level: GroupLevel?): List<Book> {
-    val value = level?.value ?: return this
-    return filter { value in it.valuesFor(level.field) }
-}
 
 // The books under a heading for each value of the field. With none chosen, or one value, they are listed as they
 // are. The order of the books is kept, except in a series, where their numbers decide.

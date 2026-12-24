@@ -15,6 +15,9 @@ import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SortDirection
+import com.mowtiie.spinebound.domain.narrowedBy
+import com.mowtiie.spinebound.domain.statusFilters
+import com.mowtiie.spinebound.domain.withoutHidden
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -54,22 +57,17 @@ class LibraryViewModel @Inject constructor(
         importRepository.state
     ) { all, settings, interaction, importState ->
         // Hidden books keep their records, and are back as soon as their files are.
-        val books = if (settings.missingBooksBehavior == MissingBooksBehavior.REMOVE) {
-            all.filterNot { it.isMissing }
-        } else {
-            all
-        }
+        val books = all.withoutHidden(settings)
         val sorted = books.sortedFor(settings.librarySort, settings.librarySortDirection)
         // Hidden missing books cannot be asked for either.
         val availableFilters = BookStatus.entries.filterNot {
             it == BookStatus.MISSING && settings.missingBooksBehavior == MissingBooksBehavior.REMOVE
         }
-        val libraryFilters = settings.libraryFilters.intersect(availableFilters.toSet())
+        val libraryFilters = settings.statusFilters()
         val groupLevel = settings.libraryGroup
         val isNarrowed = libraryFilters.isNotEmpty() || settings.libraryFavoritesOnly || groupLevel != null ||
             interaction.query.isNotBlank()
-        val shown = sorted.withStatus(libraryFilters).favoritesIf(settings.libraryFavoritesOnly)
-            .pinnedBy(groupLevel)
+        val shown = sorted.narrowedBy(settings)
         LibraryUiState(
             isLoading = false,
             books = shown,

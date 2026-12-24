@@ -4,6 +4,7 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.SortDirection
+import com.mowtiie.spinebound.domain.status
 import java.text.Collator
 import java.util.Locale
 
@@ -52,20 +53,6 @@ fun List<Book>.matching(query: String): List<Book> {
         it.title.contains(text, ignoreCase = true) || it.author.orEmpty().contains(text, ignoreCase = true)
     }
 }
-
-val Book.status: BookStatus
-    get() = when {
-        isMissing -> BookStatus.MISSING
-        isFinished -> BookStatus.FINISHED
-        lastOpenedAt != null -> BookStatus.READING
-        else -> BookStatus.NOT_STARTED
-    }
-
-fun List<Book>.favoritesIf(favoritesOnly: Boolean): List<Book> = if (favoritesOnly) filter { it.isFavorite } else this
-
-// Several statuses widen the choice; none leaves every book.
-fun List<Book>.withStatus(statuses: Set<BookStatus>): List<Book> =
-    if (statuses.isEmpty()) this else filter { it.status in statuses }
 
 const val CONTINUE_READING_LIMIT = 8
 

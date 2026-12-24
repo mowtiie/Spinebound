@@ -5,14 +5,20 @@ package com.mowtiie.spinebound.ui.settings
 import android.content.res.Configuration
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -21,6 +27,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,11 +40,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
@@ -100,7 +111,7 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var choice by rememberSaveable { mutableStateOf(Choice.NONE) }
     ScanResultSnackbar(uiState, snackbarHostState, actions.onScanResultShown)
-    BackupSnackbar(uiState.backupOutcome, snackbarHostState, actions.onBackupOutcomeShown)
+    BackupSnackbar(uiState, snackbarHostState, actions.onShowAllBooksClick, actions.onBackupOutcomeShown)
     BackupRunSnackbar(uiState.backupRunResult, snackbarHostState, actions.onBackupRunResultShown)
 
     Scaffold(
@@ -177,6 +188,7 @@ fun SettingsScreen(
     }
 
     ChoiceDialogs(choice, uiState, actions) { choice = Choice.NONE }
+    if (uiState.importUri != null) ImportDialog(actions.onImportConfirmed, actions.onImportDismissed)
 }
 
 @Composable
@@ -564,11 +576,48 @@ private fun ScanResultSnackbar(uiState: SettingsUiState, hostState: SnackbarHost
 }
 
 @Composable
-private fun BackupSnackbar(outcome: BackupOutcome?, hostState: SnackbarHostState, onShown: () -> Unit) {
+private fun ImportDialog(onConfirm: (restoreSettings: Boolean) -> Unit, onDismiss: () -> Unit) {
+    var restoreSettings by rememberSaveable { mutableStateOf(true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_import)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.settings_import_dialog_body), Modifier.padding(bottom = 8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .toggleable(value = restoreSettings, role = Role.Checkbox) { restoreSettings = it },
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = restoreSettings, onCheckedChange = null)
+                    Text(stringResource(R.string.settings_import_restore))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(restoreSettings) }) {
+                Text(stringResource(R.string.settings_import_confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
+}
+
+@Composable
+private fun BackupSnackbar(
+    uiState: SettingsUiState,
+    hostState: SnackbarHostState,
+    onShowAll: () -> Unit,
+    onShown: () -> Unit
+) {
     val resources = LocalResources.current
+    val currentOnShowAll by rememberUpdatedState(onShowAll)
     val currentOnShown by rememberUpdatedState(onShown)
-    LaunchedEffect(outcome) {
-        val result = outcome ?: return@LaunchedEffect
+    LaunchedEffect(uiState.backupOutcome) {
+        val result = uiState.backupOutcome ?: return@LaunchedEffect
         val message = when (result) {
             BackupOutcome.Exported -> resources.getString(R.string.settings_export_done)
 
@@ -582,7 +631,16 @@ private fun BackupSnackbar(outcome: BackupOutcome?, hostState: SnackbarHostState
 
             BackupOutcome.Failed -> resources.getString(R.string.settings_backup_failed)
         }
-        hostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        if (uiState.importHidesBooks) {
+            val pressed = hostState.showSnackbar(
+                message = resources.getString(R.string.settings_import_hidden, message),
+                actionLabel = resources.getString(R.string.settings_import_show_all),
+                duration = SnackbarDuration.Long
+            )
+            if (pressed == SnackbarResult.ActionPerformed) currentOnShowAll()
+        } else {
+            hostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        }
         currentOnShown()
     }
 }

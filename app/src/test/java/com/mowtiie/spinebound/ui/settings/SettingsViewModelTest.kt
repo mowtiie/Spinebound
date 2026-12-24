@@ -5,7 +5,11 @@ import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BackupRunResult
+import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.ContrastLevel
+import com.mowtiie.spinebound.domain.model.GroupField
+import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.ImportSummary
@@ -18,6 +22,7 @@ import com.mowtiie.spinebound.domain.model.ThemeMode
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeAutoBackupRepository
 import com.mowtiie.spinebound.fake.FakeBackupRepository
+import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeFolderRepository
 import com.mowtiie.spinebound.fake.FakeImportRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
@@ -40,6 +45,7 @@ class SettingsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val app = FakeAppPreferencesRepository()
+    private val books = FakeBookRepository()
     private val reader = FakeReaderPreferencesRepository()
     private val imports = FakeImportRepository()
     private val backups = FakeBackupRepository()
@@ -47,7 +53,7 @@ class SettingsViewModelTest {
     private val folders = FakeFolderRepository().apply { folders.tryEmit(emptyList()) }
 
     private suspend fun TestScope.loadedViewModel(): SettingsViewModel {
-        val viewModel = SettingsViewModel(app, reader, imports, backups, autoBackups, folders)
+        val viewModel = SettingsViewModel(app, reader, imports, backups, autoBackups, folders, books)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         app.emit(AppSettings())
         return viewModel
@@ -55,7 +61,9 @@ class SettingsViewModelTest {
 
     @Test
     fun `is loading until the settings are read, then shows them`() = runTest {
-        assertTrue(SettingsViewModel(app, reader, imports, backups, autoBackups, folders).uiState.value.isLoading)
+        assertTrue(
+            SettingsViewModel(app, reader, imports, backups, autoBackups, folders, books).uiState.value.isLoading
+        )
 
         val state = loadedViewModel().uiState.value
 
@@ -145,12 +153,71 @@ class SettingsViewModelTest {
 
         backups.outcome = BackupOutcome.Imported(books = 2, bookmarks = 3)
         viewModel.onImportPicked("content://backup")
+        assertEquals("content://backup", viewModel.uiState.value.importUri)
+        viewModel.onImportConfirmed(restoreSettings = true)
+        assertEquals(null, viewModel.uiState.value.importUri)
 
         assertEquals(BackupOutcome.Imported(2, 3), viewModel.uiState.value.backupOutcome)
-        assertEquals(listOf("export content://backup", "import content://backup"), backups.calls)
+        assertEquals(listOf("export content://backup", "import content://backup with settings"), backups.calls)
         viewModel.onBackupOutcomeShown()
         assertEquals(null, viewModel.uiState.value.backupOutcome)
     }
+
+    @Test
+    fun `a dismissed import does nothing`() = runTest {
+        val viewModel = loadedViewModel()
+
+        viewModel.onImportPicked("content://backup")
+        viewModel.onImportDismissed()
+
+        assertEquals(null, viewModel.uiState.value.importUri)
+        assertTrue(backups.calls.isEmpty())
+    }
+
+    @Test
+    fun `an import whose books the filters hide says so, and Show all brings them back`() = runTest {
+        val viewModel = loadedViewModel()
+        app.emit(
+            AppSettings(
+                libraryFilters = setOf(BookStatus.FINISHED),
+                libraryFavoritesOnly = true,
+                libraryGroup = GroupLevel(GroupField.SERIES, "The Saga"),
+                missingBooksBehavior = MissingBooksBehavior.REMOVE
+            )
+        )
+        books.emit(listOf(book(id = 1)))
+        backups.outcome = BackupOutcome.Imported(books = 1, bookmarks = 0, bookIds = setOf(1))
+
+        viewModel.onImportPicked("content://backup")
+        viewModel.onImportConfirmed(restoreSettings = false)
+
+        assertTrue(viewModel.uiState.value.importHidesBooks)
+        viewModel.onShowAllBooksClick()
+        val settings = viewModel.uiState.value.app
+        assertEquals(emptySet<BookStatus>(), settings.libraryFilters)
+        assertEquals(false, settings.libraryFavoritesOnly)
+        assertEquals(GroupLevel(GroupField.SERIES), settings.libraryGroup)
+        assertEquals(MissingBooksBehavior.KEEP, settings.missingBooksBehavior)
+    }
+
+    private fun book(id: Long) = Book(
+        id = id,
+        uri = "content://books/$id",
+        title = "Emma",
+        author = null,
+        description = null,
+        publisher = null,
+        language = null,
+        coverPath = null,
+        fileSize = 1,
+        addedAt = 1,
+        lastOpenedAt = null,
+        progression = 0f,
+        locator = null,
+        isFinished = false,
+        isMissing = true,
+        folderId = null
+    )
 
     @Test
     fun `automatic backup changes are passed on and shown`() = runTest {

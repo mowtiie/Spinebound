@@ -15,7 +15,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-// Kept apart from the app's settings, so that none of it goes into an export.
+// Kept apart from the app's settings. An export takes how automatic backup is set, but never the folder or how the
+// runs went.
 interface BackupPreferencesRepository {
     val settings: Flow<AutoBackupSettings>
 

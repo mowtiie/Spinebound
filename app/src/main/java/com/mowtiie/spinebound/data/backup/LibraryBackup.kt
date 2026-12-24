@@ -12,7 +12,8 @@ data class LibraryBackup(
     val exportedAt: Long,
     val app: AppSettingsBackup,
     val reader: ReaderSettingsBackup,
-    val books: List<BookBackup>
+    val books: List<BookBackup>,
+    val autoBackup: AutoBackupChoices? = null
 ) {
     companion object {
         const val FORMAT = "spinebound-library"
@@ -44,8 +45,21 @@ data class AppSettingsBackup(
     val autoScrollSpeed: Int? = null,
     val toolbarItems: List<String>? = null,
     val reversedContentsTabs: List<String>? = null,
-    val missingBooksBehavior: String? = null
-)
+    val missingBooksBehavior: String? = null,
+    val favoritesOnly: Boolean? = null,
+    // NO_GROUPING when the library is not grouped; missing only in an older file.
+    val groupField: String? = null,
+    val groupValue: String? = null,
+    val railExpanded: Boolean? = null
+) {
+    companion object {
+        const val NO_GROUPING = "NONE"
+    }
+}
+
+// The automatic backup settings that can travel. Access to its folder cannot.
+@Serializable
+data class AutoBackupChoices(val enabled: Boolean? = null, val frequency: String? = null, val kept: Int? = null)
 
 @Serializable
 data class ReaderSettingsBackup(
@@ -72,7 +86,9 @@ data class ReaderSettingsBackup(
     val warmth: Float? = null,
     val textAlignment: String? = null,
     val readingMode: String? = null,
-    val publisherStyles: Boolean? = null
+    val publisherStyles: Boolean? = null,
+    val highlightColor: String? = null,
+    val highlightStyle: String? = null
 )
 
 @Serializable

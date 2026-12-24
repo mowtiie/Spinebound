@@ -455,7 +455,7 @@
     <string name="settings_rescan_nothing">No new books found</string>
     <string name="settings_missing_books">Missing books</string>
     <string name="settings_export">Export library</string>
-    <string name="settings_export_summary">Save books, places, bookmarks and settings to a file</string>
+    <string name="settings_export_summary">Save books, places, bookmarks, highlights and preferences to a file</string>
     <string name="settings_import">Import library</string>
     <string name="settings_import_summary">Add a saved library to this one. Its books show as missing until their files are added.</string>
     <string name="settings_backup_file_name" translatable="false">spinebound-library-%1$s.json</string>
@@ -464,6 +464,11 @@
         <item quantity="one">Imported %1$d book</item>
         <item quantity="other">Imported %1$d books</item>
     </plurals>
+    <string name="settings_import_dialog_body">Its books, places, bookmarks and highlights are added to this library.</string>
+    <string name="settings_import_restore">Also restore settings</string>
+    <string name="settings_import_confirm">Import</string>
+    <string name="settings_import_hidden">%1$s. Some are hidden by your filters.</string>
+    <string name="settings_import_show_all">Show all</string>
     <string name="settings_import_not_backup">This file isn\'t a Spinebound library</string>
     <string name="settings_backup_failed">Couldn\'t use that file</string>
     <string name="settings_missing_keep">Keep, shown as missing</string>

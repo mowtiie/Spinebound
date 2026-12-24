@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.ui.library
 
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
+import com.mowtiie.spinebound.domain.pinnedBy
 import com.mowtiie.spinebound.fake.testBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

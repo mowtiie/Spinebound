@@ -4,14 +4,12 @@ import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.importer.ImporterTest
 import com.mowtiie.spinebound.data.importer.PermissionResult
 import com.mowtiie.spinebound.data.importer.releaseUnusedFolderPermissions
-import com.mowtiie.spinebound.data.preferences.BackupPreferencesRepository
-import com.mowtiie.spinebound.domain.model.AutoBackupSettings
 import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.BackupRunResult
+import com.mowtiie.spinebound.fake.FakeAutoBackupScheduler
+import com.mowtiie.spinebound.fake.FakeBackupPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBackupRepository
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,30 +20,6 @@ import org.junit.Test
 private const val FOLDER = "content://docs/tree/backups"
 
 class AutoBackupRepositoryTest : ImporterTest() {
-    private class FakePreferences : BackupPreferencesRepository {
-        override val settings = MutableStateFlow(AutoBackupSettings())
-
-        override suspend fun setEnabled(enabled: Boolean) = settings.update { it.copy(isEnabled = enabled) }
-
-        override suspend fun setFolder(uri: String) = settings.update {
-            if (it.folderUri == uri) it else it.copy(folderUri = uri, lastBackupAt = null, lastHash = null)
-        }
-
-        override suspend fun setFrequency(frequency: BackupFrequency) =
-            settings.update { it.copy(frequency = frequency) }
-
-        override suspend fun setBackupsKept(count: Int) = settings.update { it.copy(backupsKept = count) }
-
-        override suspend fun recordRun(result: BackupRunResult, at: Long, hash: String?) = settings.update {
-            it.copy(
-                lastRunAt = at,
-                lastResult = result,
-                lastBackupAt = if (hash != null) at else it.lastBackupAt,
-                lastHash = hash ?: it.lastHash
-            )
-        }
-    }
-
     private class FakeFiles : BackupFiles {
         val names = mutableListOf<String>()
         var isListable = true
@@ -67,18 +41,6 @@ class AutoBackupRepositoryTest : ImporterTest() {
         }
     }
 
-    private class FakeScheduler : AutoBackupScheduler {
-        val calls = mutableListOf<String>()
-
-        override fun schedule(frequency: BackupFrequency, runNow: Boolean) {
-            calls += "$frequency $runNow"
-        }
-
-        override fun cancel() {
-            calls += "cancel"
-        }
-    }
-
     private class SteppingClock : Clock() {
         private var time = 0L
 
@@ -88,10 +50,10 @@ class AutoBackupRepositoryTest : ImporterTest() {
         }
     }
 
-    private val preferences = FakePreferences()
+    private val preferences = FakeBackupPreferencesRepository()
     private val backups = FakeBackupRepository()
     private val files = FakeFiles()
-    private val scheduler = FakeScheduler()
+    private val scheduler = FakeAutoBackupScheduler()
     private lateinit var repository: AutoBackupRepository
 
     @Before

@@ -4,6 +4,7 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.SortDirection
+import com.mowtiie.spinebound.domain.status
 import com.mowtiie.spinebound.fake.testBook
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -14,5 +14,6 @@ class FakeBackupRepository : BackupRepository {
 
     override suspend fun snapshot(): BackupSnapshot = snapshot
 
-    override suspend fun import(uri: String): BackupOutcome = outcome.also { calls += "import $uri" }
+    override suspend fun import(uri: String, restoreSettings: Boolean): BackupOutcome =
+        outcome.also { calls += "import $uri" + if (restoreSettings) " with settings" else "" }
 }

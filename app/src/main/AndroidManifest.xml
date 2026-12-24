@@ -5,6 +5,17 @@
     <!-- Only for fetching a cover in the book editor (Open Library, Apple Books or a link) when the reader asks. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Read aloud goes on with the screen off or in another app. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <!-- The device's text-to-speech engine, which read aloud speaks through. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".SpineboundApplication"
         android:allowBackup="true"
@@ -27,6 +38,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Not exported: the notification and headset buttons do not need it, and no other app is to control it. -->
+        <service
+            android:name=".data.readaloud.ReadAloudService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- WorkManager is configured by SpineboundApplication so Hilt can create workers. -->
         <provider

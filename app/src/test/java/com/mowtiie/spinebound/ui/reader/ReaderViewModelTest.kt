@@ -2,10 +2,15 @@ package com.mowtiie.spinebound.ui.reader
 
 import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.spinebound.MainDispatcherRule
+import com.mowtiie.spinebound.data.readaloud.ReadAloudController
+import com.mowtiie.spinebound.data.readaloud.ReadAloudError
+import com.mowtiie.spinebound.data.readaloud.SpeechOpening
+import com.mowtiie.spinebound.data.readium.ReaderSessionStore
 import com.mowtiie.spinebound.data.repository.OpenResult
 import com.mowtiie.spinebound.data.repository.RelocateResult
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BuiltInLook
+import com.mowtiie.spinebound.domain.model.ChapterAnchors
 import com.mowtiie.spinebound.domain.model.ContentsTab
 import com.mowtiie.spinebound.domain.model.HighlightColor
 import com.mowtiie.spinebound.domain.model.HighlightStyle
@@ -22,13 +27,16 @@ import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.domain.model.TapZonePreset
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
+import com.mowtiie.spinebound.domain.model.indexOfChapter
 import com.mowtiie.spinebound.domain.model.isShowing
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeBookmarkRepository
 import com.mowtiie.spinebound.fake.FakeHighlightRepository
+import com.mowtiie.spinebound.fake.FakeReadAloudHost
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReadingRepository
+import com.mowtiie.spinebound.fake.FakeSpeechEngine
 import com.mowtiie.spinebound.fake.testBook
 import com.mowtiie.spinebound.fake.testLocator
 import java.io.IOException
@@ -39,6 +47,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -75,11 +84,30 @@ class ReaderViewModelTest {
         TocEntry("Two", 0, testLocator("c1.xhtml", 0.5))
     )
 
+    // Nothing is being read aloud unless started.
+    private fun TestScope.readAloud() = ReadAloudController(
+        FakeSpeechEngine(SpeechOpening.Failed(ReadAloudError.NO_ENGINE)),
+        ReaderSessionStore(backgroundScope),
+        reading,
+        preferences,
+        FakeReadAloudHost(),
+        UnconfinedTestDispatcher(testScheduler)
+    )
+
     private fun TestScope.viewModel(
         settings: AppSettings = AppSettings(),
         handle: SavedStateHandle = SavedStateHandle(mapOf(ReaderViewModel.KEY_BOOK_ID to 7L))
     ): ReaderViewModel {
-        val viewModel = ReaderViewModel(handle, reading, books, preferences, readerPreferences, bookmarks, highlights)
+        val viewModel = ReaderViewModel(
+            handle,
+            reading,
+            books,
+            preferences,
+            readerPreferences,
+            bookmarks,
+            highlights,
+            readAloud()
+        )
         backgroundScope.launch { viewModel.uiState.collect {} }
         backgroundScope.launch { preferences.emit(settings) }
         runCurrent()

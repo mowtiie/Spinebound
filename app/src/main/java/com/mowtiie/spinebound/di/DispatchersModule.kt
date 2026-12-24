@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.di
 import com.mowtiie.spinebound.core.ApplicationScope
 import com.mowtiie.spinebound.core.DefaultDispatcher
 import com.mowtiie.spinebound.core.IoDispatcher
+import com.mowtiie.spinebound.core.MainDispatcher
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -23,6 +24,10 @@ object DispatchersModule {
     @Provides
     @DefaultDispatcher
     fun provideDefaultDispatcher(): CoroutineDispatcher = Dispatchers.Default
+
+    @Provides
+    @MainDispatcher
+    fun provideMainDispatcher(): CoroutineDispatcher = Dispatchers.Main.immediate
 
     @Provides
     @Singleton

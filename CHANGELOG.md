@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Search in book says what to do before anything is typed, and when nothing is found.
 - App lock: Spinebound can ask for your fingerprint, face or screen lock, at once or after a few minutes away.
 - Block screenshots, which also blocks screen recording and hides the app in recent apps.
+- Groundwork for read aloud with the device's text-to-speech. There is no way to start it from the reader yet.
 
 ### Changed
 

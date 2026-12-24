@@ -23,7 +23,8 @@ Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · 
 | Default reading mode | Paginated |
 | Reader page theme | Follows app light/dark by default ("Auto"), user can override |
 | v1.0 features | Library, reader, reader customization, bookmarks with optional notes, highlights and notes on selected text, favorites and star ratings, in-book search, library import/export |
-| Later | Text-to-speech, reading stats, PDF/CBZ, OPDS, WebDAV sync |
+| Added in 1.4 | Read aloud (the device's text-to-speech), app lock and screenshot blocking |
+| Later | Reading stats, PDF/CBZ, OPDS, WebDAV sync |
 | License | GPLv3; no proprietary dependencies (keeps F-Droid possible) |
 | Formatting | ktlint (android_studio style) via the ktlint Gradle plugin |
 | Icons | Material Symbols Rounded, outlined; filled only for a selected or on state |
@@ -68,6 +69,8 @@ com.mowtiie.spinebound
 │   ├── readium/                    ReadiumServices, CoverExtractor, PublicationMetadataReader
 │   ├── backup/                     BackupRepository, LibraryBackup (import/export file)
 │   ├── importer/                   BookImporter, FolderScanWorker
+│   ├── readaloud/                  ReadAloudController, ReadAloudService, SpeechEngine (Readium TTS)
+│   ├── security/                   AppLock, DeviceLock
 │   └── repository/                 BookRepository, BookmarkRepository, HighlightRepository, FolderRepository
 ├── domain/
 │   ├── model/                      Book, Bookmark, Highlight, WatchedFolder, ReaderSettings, enums
@@ -172,6 +175,13 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 - Debug builds use the application ID suffix `.debug`, so they install beside a release.
 - Release builds are shrunk with R8 and signed from `keystore.properties` when it exists. CI builds them unsigned.
 - Medium and high contrast darken the secondary container, so progress bars and sliders use a lighter track there.
+
+### Read aloud
+
+- The book is spoken a sentence at a time by the device's text-to-speech engine, through Readium's TTS navigator. It is not offered for fixed-layout books or books without readable text.
+- It goes on with the screen off or in another app, as a media playback foreground service with play, pause and stop in the notification and on the lock screen, and play and pause on headset buttons. The service is not exported. With app lock or Block screenshots on, the notification shows "Spinebound" instead of the title and cover.
+- Leaving the book, swiping the app away or the notification's stop button stops it.
+- The place is saved from the spoken sentence about once a second and on stopping, with how far into the book it is worked out from the book's positions where the sentence does not say. Reaching the end marks the book finished. The chapter title is saved with it, and stopping saves nothing that is already saved, so a page turned by hand while paused is kept.
 
 ### Crash reports
 

@@ -710,4 +710,6 @@
     <string name="lock_unlock">Unlock</string>
     <string name="lock_removed_title">App lock turned off</string>
     <string name="lock_removed_body">This device no longer has a screen lock. You can turn App lock on again in Settings once one is set.</string>
+    <string name="read_aloud">Read aloud</string>
+    <string name="read_aloud_stop">Stop reading</string>
 </resources>

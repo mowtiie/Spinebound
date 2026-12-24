@@ -7,6 +7,7 @@ import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
 import com.mowtiie.spinebound.core.Traces
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
+import com.mowtiie.spinebound.data.readaloud.ReadAloudController
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.BookmarkRepository
 import com.mowtiie.spinebound.data.repository.HighlightRepository
@@ -34,6 +35,10 @@ import com.mowtiie.spinebound.domain.model.SettingsGroup
 import com.mowtiie.spinebound.domain.model.StatusItem
 import com.mowtiie.spinebound.domain.model.TextAlignment
 import com.mowtiie.spinebound.domain.model.TocEntry
+import com.mowtiie.spinebound.domain.model.anchor
+import com.mowtiie.spinebound.domain.model.hasAnchorsIn
+import com.mowtiie.spinebound.domain.model.indexOfChapter
+import com.mowtiie.spinebound.domain.model.isIn
 import com.mowtiie.spinebound.domain.model.isShowing
 import com.mowtiie.spinebound.domain.model.style
 import com.mowtiie.spinebound.domain.model.withLook
@@ -71,7 +76,8 @@ class ReaderViewModel @Inject constructor(
     private val appPreferencesRepository: AppPreferencesRepository,
     private val readerPreferencesRepository: ReaderPreferencesRepository,
     private val bookmarkRepository: BookmarkRepository,
-    private val highlightRepository: HighlightRepository
+    private val highlightRepository: HighlightRepository,
+    private val readAloud: ReadAloudController
 ) : ViewModel() {
     private val bookId: Long = checkNotNull(savedStateHandle[KEY_BOOK_ID])
     private val savedState = savedStateHandle
@@ -162,7 +168,7 @@ class ReaderViewModel @Inject constructor(
     // Opening checks the file again, and says so if it is not there.
     private fun reopen() {
         save()
-        state.value.sessionId?.let { readingRepository.close(it) }
+        state.value.sessionId?.let { closeSession(it) }
         state.update { it.copy(status = ReaderStatus.LOADING, sessionId = null, isPageDrawn = false) }
         open()
     }
@@ -952,7 +958,13 @@ class ReaderViewModel @Inject constructor(
 
     public override fun onCleared() {
         save()
-        state.value.sessionId?.let { readingRepository.close(it) }
+        state.value.sessionId?.let { closeSession(it) }
+    }
+
+    // Leaving the book stops its being read aloud, which saves where it had got to.
+    private fun closeSession(sessionId: String) {
+        readAloud.stop(sessionId)
+        readingRepository.close(sessionId)
     }
 
     private fun Locator?.progression(): Float = this?.locations?.totalProgression?.toFloat()?.coerceIn(0f, 1f) ?: 0f
@@ -965,38 +977,6 @@ class ReaderViewModel @Inject constructor(
         const val KEY_HIGHLIGHT_ID = "highlightId"
     }
 }
-
-// Several entries can share a file, so the title decides between them when it matches. A file without an
-// entry of its own belongs to the chapter that started last before it in reading order, which is not always
-// the order the contents list uses.
-internal fun List<TocEntry>.indexOfChapter(
-    locator: Locator,
-    readingOrder: List<Url> = emptyList(),
-    anchors: ChapterAnchors? = null,
-    // The entry last gone to, which stays the chapter while its heading is in view.
-    chosen: Int? = null
-): Int? {
-    val inSameFile = indices.filter { this[it].isIn(locator.href) }
-    if (anchors != null && inSameFile.isNotEmpty()) {
-        fun entry(anchor: String) = inSameFile.lastOrNull { this[it].anchor == anchor }
-        val wanted = chosen?.takeIf { it in inSameFile }
-        if (wanted != null && this[wanted].anchor in anchors.onScreen) return wanted
-        anchors.onScreen.lastOrNull()?.let(::entry)?.let { return it }
-        entry(anchors.before)?.let { return it }
-        // Ahead of the file's first heading: still in what came before it.
-        inSameFile.lastOrNull { this[it].anchor == null }?.let { return it }
-    } else {
-        val own = inSameFile.lastOrNull { this[it].title == locator.title } ?: inSameFile.firstOrNull()
-        if (own != null) return own
-    }
-    val current = readingOrder.indexOf(locator.href.removeFragment())
-    val starts = indices.associateWith { readingOrder.indexOf(this[it].locator.href.removeFragment()) }
-    return indices.reversed().filter { starts.getValue(it) in 0 until current }.maxByOrNull { starts.getValue(it) }
-}
-
-private fun TocEntry.isIn(href: Url): Boolean = locator.href.removeFragment() == href.removeFragment()
-
-private fun List<TocEntry>.hasAnchorsIn(href: Url): Boolean = any { it.isIn(href) && it.anchor != null }
 
 private fun effectiveReadingMode(state: ReaderUiState, saved: ReaderSettings): ReadingMode =
     state.readingModeOverride ?: if (state.hasVeryLongChapter) ReadingMode.SCROLL else saved.readingMode

@@ -28,6 +28,10 @@ import com.mowtiie.spinebound.data.preferences.DefaultAppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.DefaultBackupPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.DefaultReaderPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
+import com.mowtiie.spinebound.data.readaloud.ReadAloudHost
+import com.mowtiie.spinebound.data.readaloud.ReadiumSpeechEngine
+import com.mowtiie.spinebound.data.readaloud.ServiceReadAloudHost
+import com.mowtiie.spinebound.data.readaloud.SpeechEngine
 import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
 import com.mowtiie.spinebound.data.readium.ReadiumMetadataReader
 import com.mowtiie.spinebound.data.repository.BookRepository
@@ -123,4 +127,10 @@ interface RepositoryModule {
 
     @Binds
     abstract fun bindDeviceLock(lock: KeyguardDeviceLock): DeviceLock
+
+    @Binds
+    abstract fun bindSpeechEngine(engine: ReadiumSpeechEngine): SpeechEngine
+
+    @Binds
+    abstract fun bindReadAloudHost(host: ServiceReadAloudHost): ReadAloudHost
 }

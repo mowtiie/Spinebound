@@ -27,9 +27,11 @@ import com.mowtiie.spinebound.core.Traces
 import com.mowtiie.spinebound.core.traced
 import com.mowtiie.spinebound.data.readium.ReaderSession
 import com.mowtiie.spinebound.data.readium.ReaderSessionStore
+import com.mowtiie.spinebound.domain.model.ChapterAnchors
 import com.mowtiie.spinebound.domain.model.HighlightStyle
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.TextAlignment
+import com.mowtiie.spinebound.domain.model.anchor
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.math.abs

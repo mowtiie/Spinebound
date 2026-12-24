@@ -1,17 +1,10 @@
 package com.mowtiie.spinebound.ui.reader
 
+import com.mowtiie.spinebound.domain.model.ChapterAnchors
 import com.mowtiie.spinebound.domain.model.TocEntry
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONTokener
-
-// Where the chapters that begin inside the file on screen are. before is the last one that starts ahead of the
-// screen, empty when none does.
-data class ChapterAnchors(val before: String, val onScreen: List<String>)
-
-// The element of the file that a contents entry points at. Null when it points at the file as a whole.
-val TocEntry.anchor: String?
-    get() = (locator.locations.fragments.firstOrNull() ?: locator.href.fragment)?.removePrefix("#")
 
 // backwards is for pages that follow one another towards the left.
 fun chapterAnchorScript(ids: List<String>, backwards: Boolean): String =

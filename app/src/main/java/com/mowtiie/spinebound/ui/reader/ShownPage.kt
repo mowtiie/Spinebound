@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.reader
 
 import com.mowtiie.spinebound.domain.model.Bookmark
+import com.mowtiie.spinebound.domain.model.ChapterAnchors
 import kotlin.math.abs
 import org.json.JSONException
 import org.json.JSONTokener

@@ -392,6 +392,7 @@ class BackupRepositoryTest : ImporterTest() {
             libraryFavoritesOnly = true,
             libraryGroup = GroupLevel(GroupField.SERIES, "The Saga"),
             continueReadingCarousel = true,
+            showsCoverProgress = false,
             keepScreenOn = false,
             tapZones = TapZonePreset.ONE_HAND.zones,
             swipeUpAction = ReaderAction.BOOKMARK,
@@ -692,6 +693,20 @@ class BackupRepositoryTest : ImporterTest() {
         repository.import("file:old")
 
         assertEquals(ReaderSettings(lineSpacing = 1.2f, sideMargin = 2f), readerPreferences.settings.value)
+    }
+
+    @Test
+    fun `a file from before the covers progress switch leaves it as it is`() = runTest {
+        appPreferences.emit(AppSettings())
+        repository.export("file:backup")
+        files.written["file:old"] = files.written.getValue("file:backup")
+            .replace(Regex(",\\s*\"coversShowProgress\": (true|false)"), "")
+        assertFalse("coversShowProgress" in files.written.getValue("file:old"))
+        appPreferences.emit(AppSettings(showsCoverProgress = false))
+
+        repository.import("file:old")
+
+        assertFalse(appPreferences.settings.first().showsCoverProgress)
     }
 
     @Test

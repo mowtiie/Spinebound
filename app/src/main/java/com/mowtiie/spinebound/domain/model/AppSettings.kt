@@ -9,6 +9,8 @@ data class AppSettings(
     val historySort: HistorySort = HistorySort.LAST_READ,
     val historySortDirection: SortDirection = historySort.defaultDirection,
     val libraryLayout: LibraryLayout = LibraryLayout.GRID,
+    // The line under each cover while the library shows only covers.
+    val showsCoverProgress: Boolean = true,
     // Statuses the library is narrowed to; none shows every book.
     val libraryFilters: Set<BookStatus> = emptySet(),
     // Narrows the library to favorites, besides any status filters.

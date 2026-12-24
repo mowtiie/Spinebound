@@ -23,7 +23,12 @@ class ReaderControlsViewModel @Inject constructor(
 ) : ViewModel() {
     val uiState: StateFlow<ReaderControlsUiState> =
         combine(appPreferencesRepository.settings, readerPreferencesRepository.settings) { app, reader ->
-            ReaderControlsUiState(isLoading = false, app = app, isBrightnessSwipeOn = reader.brightnessSwipe)
+            ReaderControlsUiState(
+                isLoading = false,
+                app = app,
+                isBrightnessSwipeOn = reader.brightnessSwipe,
+                reader = reader
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReaderControlsUiState())
 
     fun onTapZoneSelected(index: Int, action: ReaderAction) = app { setTapZone(index, action) }

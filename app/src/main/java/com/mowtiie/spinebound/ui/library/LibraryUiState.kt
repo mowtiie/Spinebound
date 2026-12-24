@@ -27,6 +27,7 @@ data class LibraryUiState(
     val sort: BookSort = BookSort.RECENTLY_READ,
     val sortDirection: SortDirection = BookSort.RECENTLY_READ.defaultDirection,
     val layout: LibraryLayout = LibraryLayout.GRID,
+    val showsCoverProgress: Boolean = true,
     val searchResults: List<Book> = emptyList(),
     // Where the search looks; none means the title and the author.
     val availableFilters: List<BookStatus> = BookStatus.entries,

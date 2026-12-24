@@ -54,6 +54,16 @@ class LibraryViewModelTest {
             .copy(isMissing = isMissing)
 
     @Test
+    fun `progress under covers is shown until switched off`() = runTest {
+        val viewModel = loadedViewModel()
+        assertTrue(viewModel.uiState.value.showsCoverProgress)
+
+        viewModel.onCoverProgressChanged(false)
+
+        assertFalse(viewModel.uiState.value.showsCoverProgress)
+    }
+
+    @Test
     fun `the continue reading shelf is empty until it is switched on`() = runTest {
         val viewModel = loadedViewModel()
         books.emit(listOf(readingBook(1, 10)))

@@ -80,6 +80,7 @@ class LibraryViewModel @Inject constructor(
             sort = settings.librarySort,
             sortDirection = settings.librarySortDirection,
             layout = settings.libraryLayout,
+            showsCoverProgress = settings.showsCoverProgress,
             // Nothing is looked for, or listed, until there is something to look for.
             searchResults = if (interaction.query.isBlank()) {
                 emptyList()
@@ -112,6 +113,10 @@ class LibraryViewModel @Inject constructor(
 
     fun onSortDirectionSelected(direction: SortDirection) {
         viewModelScope.launch { appPreferencesRepository.setLibrarySortDirection(direction) }
+    }
+
+    fun onCoverProgressChanged(shown: Boolean) {
+        viewModelScope.launch { appPreferencesRepository.setShowsCoverProgress(shown) }
     }
 
     fun onLayoutSelected(layout: LibraryLayout) {

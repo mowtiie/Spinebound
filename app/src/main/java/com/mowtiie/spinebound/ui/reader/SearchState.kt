@@ -4,6 +4,12 @@ import com.mowtiie.spinebound.domain.model.SearchHit
 
 const val SEARCH_RESULT_LIMIT = 500
 
+// A shorter query is not searched as it is typed; it waits for the keyboard's search button.
+internal const val SEARCH_MIN_LENGTH = 2
+
+// What the panel under the search field has to say. PENDING is a search about to run or running, with nothing yet.
+enum class SearchContent { PROMPT, TOO_SHORT, PENDING, NO_RESULTS, FAILED, RESULTS }
+
 // Matches of one chapter that follow each other. title is null before the first chapter in the contents.
 data class SearchGroup(val title: String?, val hits: List<SearchHit>)
 
@@ -21,6 +27,22 @@ data class SearchState(
     val hasFailed: Boolean = false
 ) {
     val count: Int get() = groups.sumOf { it.hits.size }
+
+    val content: SearchContent
+        get() = when {
+            query.isBlank() -> SearchContent.PROMPT
+
+            // Matches found before a failure stay, under a line saying it failed.
+            count > 0 -> SearchContent.RESULTS
+
+            hasFailed -> SearchContent.FAILED
+
+            isDone -> SearchContent.NO_RESULTS
+
+            !isSearching && query.trim().length < SEARCH_MIN_LENGTH -> SearchContent.TOO_SHORT
+
+            else -> SearchContent.PENDING
+        }
 }
 
 // Adds matches in reading order, extending the last group while the chapter stays the same.

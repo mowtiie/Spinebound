@@ -47,6 +47,7 @@ fun LibraryRoute(
             onSortSelected = viewModel::onSortSelected,
             onSortDirectionSelected = viewModel::onSortDirectionSelected,
             onLayoutSelected = viewModel::onLayoutSelected,
+            onCoverProgressChanged = viewModel::onCoverProgressChanged,
             onFilterToggled = viewModel::onFilterToggled,
             onFiltersCleared = viewModel::onFiltersCleared,
             onGroupFieldSelected = viewModel::onGroupFieldSelected,

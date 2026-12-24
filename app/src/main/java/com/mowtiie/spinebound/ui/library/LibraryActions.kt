@@ -18,6 +18,7 @@ data class LibraryActions(
     val onSortSelected: (BookSort) -> Unit = {},
     val onSortDirectionSelected: (SortDirection) -> Unit = {},
     val onLayoutSelected: (LibraryLayout) -> Unit = {},
+    val onCoverProgressChanged: (Boolean) -> Unit = {},
     val onFilterToggled: (BookStatus) -> Unit = {},
     val onFiltersCleared: () -> Unit = {},
     val onGroupFieldSelected: (GroupField?) -> Unit = {},

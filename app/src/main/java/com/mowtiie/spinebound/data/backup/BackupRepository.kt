@@ -395,7 +395,8 @@ private fun AppSettings.toBackup() = AppSettingsBackup(
     favoritesOnly = libraryFavoritesOnly,
     groupField = libraryGroup?.field?.name ?: AppSettingsBackup.NO_GROUPING,
     groupValue = libraryGroup?.value,
-    railExpanded = isRailExpanded
+    railExpanded = isRailExpanded,
+    coversShowProgress = showsCoverProgress
 )
 
 private fun AutoBackupSettings.toChoices() = AutoBackupChoices(isEnabled, frequency.name, backupsKept)
@@ -452,6 +453,7 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
     if (groupField == AppSettingsBackup.NO_GROUPING) preferences.setLibraryGroup(null)
     enumOrNull<MissingBooksBehavior>(missingBooksBehavior)?.let { preferences.setMissingBooksBehavior(it) }
     railExpanded?.let { preferences.setRailExpanded(it) }
+    coversShowProgress?.let { preferences.setShowsCoverProgress(it) }
     keepScreenOn?.let { preferences.setKeepScreenOn(it) }
     // A file from before 1.3 has only the switches.
     val zones = tapZones?.let(::tapZonesOf)

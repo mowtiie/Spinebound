@@ -155,6 +155,7 @@
     <string name="library_layout_list">List view</string>
     <string name="library_layout_covers">Covers only</string>
     <string name="library_layout_details">Detailed list</string>
+    <string name="library_covers_progress">Show progress</string>
     <string name="library_not_started">Not started</string>
     <string name="library_last_read">Last read %1$s</string>
     <string name="library_progress_percent">%1$d%%</string>
@@ -276,7 +277,11 @@
     <string name="reader_search">Search in book</string>
     <string name="reader_search_close">Close search</string>
     <string name="reader_search_clear">Clear search</string>
+    <string name="reader_search_prompt_title">Search this book</string>
+    <string name="reader_search_prompt_body">Look for a word or phrase.</string>
+    <string name="reader_search_prompt_more">Type another letter, or press search on the keyboard.</string>
     <string name="reader_search_no_results">No results</string>
+    <string name="reader_search_no_results_body">Check the spelling or try another word.</string>
     <string name="reader_search_failed">Couldn\'t search this book</string>
     <string name="reader_search_capped">Showing the first %d results</string>
     <plurals name="reader_search_count">
@@ -659,6 +664,7 @@
     <string name="zone_bottom_right">Bottom right</string>
     <string name="action_auto_scroll">Auto-scroll</string>
     <string name="controls_auto_scroll_speed">Auto-scroll speed</string>
+    <string name="controls_auto_scroll_sample">It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.\n\nHowever little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters.\n\n“My dear Mr. Bennet,” said his lady to him one day, “have you heard that Netherfield Park is let at last?”\n\nMr. Bennet replied that he had not.\n\n“But it is,” returned she; “for Mrs. Long has just been here, and she told me all about it.”\n\nMr. Bennet made no answer.\n\n“Do you not want to know who has taken it?” cried his wife impatiently.\n\n“You want to tell me, and I have no objection to hearing it.”</string>
     <string name="auto_scroll_start">Auto-scroll</string>
     <string name="auto_scroll_play">Resume scrolling</string>
     <string name="auto_scroll_pause">Pause scrolling</string>

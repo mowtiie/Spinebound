@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- With the Covers only layout, a "Show progress" switch in Library Filter hides the progress bars.
+- Search in book says what to do before anything is typed, and when nothing is found.
+
 ### Changed
+
+- Auto-scroll speed in Reader controls is a slider with a sample that moves at that pace.
 
 - Exports and automatic backups carry every preference, including library filters and grouping, the highlight pen and how automatic backup is set.
 - Importing asks first whether to restore settings too, and offers "Show all" if restored filters hide imported books.

@@ -68,6 +68,8 @@ interface AppPreferencesRepository {
 
     suspend fun setContinueReadingCarousel(enabled: Boolean)
 
+    suspend fun setShowsCoverProgress(shown: Boolean)
+
     suspend fun setKeepScreenOn(enabled: Boolean)
 
     suspend fun setTapZones(zones: List<ReaderAction>)
@@ -156,6 +158,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     override suspend fun setContinueReadingCarousel(enabled: Boolean) = set(CONTINUE_READING_CAROUSEL, enabled)
 
+    override suspend fun setShowsCoverProgress(shown: Boolean) = set(COVERS_SHOW_PROGRESS, shown)
+
     override suspend fun setKeepScreenOn(enabled: Boolean) = set(KEEP_SCREEN_ON, enabled)
 
     override suspend fun setTapZones(zones: List<ReaderAction>) = set(TAP_ZONES, zones.stored())
@@ -225,6 +229,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             libraryFavoritesOnly = this[LIBRARY_FAVORITES_ONLY] ?: defaults.libraryFavoritesOnly,
             libraryGroup = groupLevel(),
             continueReadingCarousel = this[CONTINUE_READING_CAROUSEL] ?: defaults.continueReadingCarousel,
+            showsCoverProgress = this[COVERS_SHOW_PROGRESS] ?: defaults.showsCoverProgress,
             keepScreenOn = this[KEEP_SCREEN_ON] ?: defaults.keepScreenOn,
             tapZones = tapZones(),
             swipeUpAction = enum(SWIPE_UP, defaults.swipeUpAction),
@@ -281,6 +286,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_LIBRARY_GROUP_VALUE = "library_group_value"
         const val KEY_CONTINUE_READING_CAROUSEL = "continue_reading_carousel"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        const val KEY_COVERS_SHOW_PROGRESS = "covers_show_progress"
         const val KEY_VOLUME_KEYS_TURN_PAGES = "volume_keys_turn_pages"
         const val KEY_TAP_ZONES_ENABLED = "tap_zones_enabled"
         const val KEY_MISSING_BOOKS_BEHAVIOR = "missing_books_behavior"
@@ -321,6 +327,7 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         private val GROUP_VALUE = stringPreferencesKey(KEY_LIBRARY_GROUP_VALUE)
         private val CONTINUE_READING_CAROUSEL = booleanPreferencesKey(KEY_CONTINUE_READING_CAROUSEL)
         private val KEEP_SCREEN_ON = booleanPreferencesKey(KEY_KEEP_SCREEN_ON)
+        private val COVERS_SHOW_PROGRESS = booleanPreferencesKey(KEY_COVERS_SHOW_PROGRESS)
         private val VOLUME_KEYS_TURN_PAGES = booleanPreferencesKey(KEY_VOLUME_KEYS_TURN_PAGES)
         private val TAP_ZONES_ENABLED = booleanPreferencesKey(KEY_TAP_ZONES_ENABLED)
         private val MISSING_BOOKS_BEHAVIOR = stringPreferencesKey(KEY_MISSING_BOOKS_BEHAVIOR)

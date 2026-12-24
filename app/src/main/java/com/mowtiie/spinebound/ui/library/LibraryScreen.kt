@@ -330,6 +330,7 @@ fun LibraryScreen(
                 sort = uiState.sort,
                 sortDirection = uiState.sortDirection,
                 layout = uiState.layout,
+                showsCoverProgress = uiState.showsCoverProgress,
                 groupLevel = uiState.groupLevel,
                 groupValues = uiState.groupValues,
                 horizontalMargin = horizontalMargin,
@@ -341,6 +342,7 @@ fun LibraryScreen(
                 onSortSelect = actions.onSortSelected,
                 onSortDirectionSelect = actions.onSortDirectionSelected,
                 onLayoutSelect = actions.onLayoutSelected,
+                onCoverProgressChange = actions.onCoverProgressChanged,
                 onDismiss = { isFilterSheetOpen = false }
             )
         }
@@ -417,6 +419,7 @@ private fun LibraryContent(
                     onClick = onClick,
                     onLongClick = actions.onSelectionToggled,
                     isCoversOnly = uiState.layout == LibraryLayout.COVERS,
+                    showsCoverProgress = uiState.showsCoverProgress,
                     isAtLeastMedium = isAtLeastMedium,
                     continueReading = uiState.continueReading,
                     state = gridState,
@@ -761,6 +764,22 @@ private fun LibraryScreenCoversPreview() {
     SpineboundTheme(dynamicColor = false) {
         LibraryScreen(
             uiState = LibraryUiState(isLoading = false, books = PREVIEW_BOOKS, layout = LibraryLayout.COVERS),
+            actions = LibraryActions()
+        )
+    }
+}
+
+@Preview(name = "Covers without progress")
+@Composable
+private fun LibraryScreenCoversNoProgressPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        LibraryScreen(
+            uiState = LibraryUiState(
+                isLoading = false,
+                books = PREVIEW_BOOKS,
+                layout = LibraryLayout.COVERS,
+                showsCoverProgress = false
+            ),
             actions = LibraryActions()
         )
     }

@@ -40,6 +40,7 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
         repository.setLibrarySort(BookSort.AUTHOR)
         repository.setLibraryLayout(LibraryLayout.LIST)
         repository.setContinueReadingCarousel(true)
+        repository.setShowsCoverProgress(false)
         repository.setKeepScreenOn(false)
         repository.setVolumeAction(down = true, ReaderAction.NEXT_PAGE)
         repository.setTapZones(TapZonePreset.OFF.zones)
@@ -53,6 +54,7 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
                 librarySort = BookSort.AUTHOR,
                 libraryLayout = LibraryLayout.LIST,
                 continueReadingCarousel = true,
+                showsCoverProgress = false,
                 keepScreenOn = false,
                 volumeDownAction = ReaderAction.NEXT_PAGE,
                 tapZones = TapZonePreset.OFF.zones,

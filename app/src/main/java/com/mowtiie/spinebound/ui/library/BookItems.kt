@@ -87,6 +87,7 @@ internal fun BookGrid(
     modifier: Modifier = Modifier,
     // Only covers, closer together: what the cover shows is all that is said about a book.
     isCoversOnly: Boolean = false,
+    showsCoverProgress: Boolean = true,
     isAtLeastMedium: Boolean = false,
     continueReading: List<Book> = emptyList(),
     state: LazyGridState = rememberLazyGridState(),
@@ -138,6 +139,7 @@ internal fun BookGrid(
                         isSelected = book.id in selectedIds,
                         isSelecting = selectedIds.isNotEmpty(),
                         isCoversOnly = isCoversOnly,
+                        showsCoverProgress = showsCoverProgress,
                         isCoverShared = entry.isFirst,
                         isOpen = book.id == openBookId,
                         modifier = Modifier.onRightClick { onLongClick(book.id) }.combinedClickable(
@@ -158,12 +160,13 @@ private fun BookGridItem(
     isSelected: Boolean,
     isSelecting: Boolean,
     isCoversOnly: Boolean,
+    showsCoverProgress: Boolean,
     isCoverShared: Boolean,
     isOpen: Boolean,
     modifier: Modifier = Modifier
 ) {
     if (isCoversOnly) {
-        CoverOnlyItem(book, isSelected, isSelecting, isCoverShared, isOpen, modifier)
+        CoverOnlyItem(book, showsCoverProgress, isSelected, isSelecting, isCoverShared, isOpen, modifier)
         return
     }
     Column(
@@ -212,6 +215,7 @@ private fun BookGridItem(
 @Composable
 private fun CoverOnlyItem(
     book: Book,
+    showsProgress: Boolean,
     isSelected: Boolean,
     isSelecting: Boolean,
     isCoverShared: Boolean,
@@ -247,11 +251,13 @@ private fun CoverOnlyItem(
             // Said with the rest of the item.
             if (book.isFavorite) FavoriteBadge(null)
         }
-        LinearProgressIndicator(
-            progress = { book.progression },
-            modifier = Modifier.fillMaxWidth(),
-            trackColor = LocalProgressTrack.current
-        )
+        if (showsProgress) {
+            LinearProgressIndicator(
+                progress = { book.progression },
+                modifier = Modifier.fillMaxWidth(),
+                trackColor = LocalProgressTrack.current
+            )
+        }
     }
 }
 

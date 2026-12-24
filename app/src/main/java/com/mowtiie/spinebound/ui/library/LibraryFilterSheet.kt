@@ -67,6 +67,7 @@ import com.mowtiie.spinebound.ui.components.SectionTitle
 import com.mowtiie.spinebound.ui.components.SortDirectionButtons
 import com.mowtiie.spinebound.ui.components.Tooltip
 import com.mowtiie.spinebound.ui.components.isAtLeastExpanded
+import com.mowtiie.spinebound.ui.reader.SwitchRow
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
 // Which books the shelf shows and in what order. Opens as tall as its content, up to the full screen height.
@@ -79,6 +80,7 @@ internal fun LibraryFilterSheet(
     sort: BookSort,
     sortDirection: SortDirection,
     layout: LibraryLayout,
+    showsCoverProgress: Boolean,
     groupLevel: GroupLevel?,
     groupValues: Map<GroupField, List<String>>,
     horizontalMargin: Dp,
@@ -90,13 +92,14 @@ internal fun LibraryFilterSheet(
     onSortSelect: (BookSort) -> Unit,
     onSortDirectionSelect: (SortDirection) -> Unit,
     onLayoutSelect: (LibraryLayout) -> Unit,
+    onCoverProgressChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val content: @Composable () -> Unit = {
         FilterSheetContent(
-            available, filters, isFavoritesOnly, sort, sortDirection, layout, groupLevel, groupValues,
-            horizontalMargin, onGroupFieldSelect, onGroupValueSelect, onFilterToggle, onFavoritesToggle,
-            onFiltersClear, onSortSelect, onSortDirectionSelect, onLayoutSelect
+            available, filters, isFavoritesOnly, sort, sortDirection, layout, showsCoverProgress, groupLevel,
+            groupValues, horizontalMargin, onGroupFieldSelect, onGroupValueSelect, onFilterToggle, onFavoritesToggle,
+            onFiltersClear, onSortSelect, onSortDirectionSelect, onLayoutSelect, onCoverProgressChange
         )
     }
     if (isAtLeastExpanded()) {
@@ -118,6 +121,7 @@ private fun FilterSheetContent(
     sort: BookSort,
     sortDirection: SortDirection,
     layout: LibraryLayout,
+    showsCoverProgress: Boolean,
     groupLevel: GroupLevel?,
     groupValues: Map<GroupField, List<String>>,
     horizontalMargin: Dp,
@@ -128,7 +132,8 @@ private fun FilterSheetContent(
     onFiltersClear: () -> Unit,
     onSortSelect: (BookSort) -> Unit,
     onSortDirectionSelect: (SortDirection) -> Unit,
-    onLayoutSelect: (LibraryLayout) -> Unit
+    onLayoutSelect: (LibraryLayout) -> Unit,
+    onCoverProgressChange: (Boolean) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -166,6 +171,9 @@ private fun FilterSheetContent(
         SortDirectionButtons(sort.defaultDirection, sortDirection, { it.label(sort) }, onSortDirectionSelect)
         SectionTitle(R.string.library_layout, Modifier.padding(top = 8.dp))
         LayoutButtons(layout, onLayoutSelect)
+        if (layout == LibraryLayout.COVERS) {
+            SwitchRow(R.string.library_covers_progress, showsCoverProgress, onCoverProgressChange)
+        }
     }
 }
 
@@ -371,6 +379,7 @@ private val CHIP_ORDER = listOf(BookStatus.NOT_STARTED, BookStatus.READING, Book
 
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Wide", showBackground = true, widthDp = 640)
 @Composable
 private fun FilterSheetContentPreview() {
     SpineboundTheme(dynamicColor = false) {
@@ -381,7 +390,8 @@ private fun FilterSheetContentPreview() {
                 isFavoritesOnly = true,
                 sort = BookSort.RECENTLY_READ,
                 sortDirection = SortDirection.DESCENDING,
-                layout = LibraryLayout.GRID,
+                layout = LibraryLayout.COVERS,
+                showsCoverProgress = true,
                 groupLevel = GroupLevel(GroupField.AUTHOR),
                 groupValues = mapOf(GroupField.AUTHOR to listOf("Jane Austen")),
                 horizontalMargin = 16.dp,
@@ -392,7 +402,8 @@ private fun FilterSheetContentPreview() {
                 onFiltersClear = {},
                 onSortSelect = {},
                 onSortDirectionSelect = {},
-                onLayoutSelect = {}
+                onLayoutSelect = {},
+                onCoverProgressChange = {}
             )
         }
     }

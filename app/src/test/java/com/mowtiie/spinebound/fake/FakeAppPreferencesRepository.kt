@@ -87,6 +87,8 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
 
     override suspend fun setKeepScreenOn(enabled: Boolean) = emit(current.copy(keepScreenOn = enabled))
 
+    override suspend fun setShowsCoverProgress(shown: Boolean) = emit(current.copy(showsCoverProgress = shown))
+
     override suspend fun setTapZones(zones: List<ReaderAction>) = emit(current.copy(tapZones = zones))
 
     override suspend fun setTapZone(index: Int, action: ReaderAction) =

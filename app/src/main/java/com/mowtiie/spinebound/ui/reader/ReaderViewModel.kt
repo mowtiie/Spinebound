@@ -59,9 +59,8 @@ private const val SAVE_INTERVAL_MILLIS = 1_000L
 // The end has to stay on screen this long, so passing it or a half laid out chapter does not finish the book.
 private const val FINISH_DELAY_MILLIS = 1_000L
 
-// Typing has to pause this long, and a shorter query waits for the keyboard's search button.
+// Typing has to pause this long.
 private const val SEARCH_DELAY_MILLIS = 500L
-private const val SEARCH_MIN_LENGTH = 2
 private const val HIGHLIGHT_MILLIS = 4_000L
 
 @HiltViewModel

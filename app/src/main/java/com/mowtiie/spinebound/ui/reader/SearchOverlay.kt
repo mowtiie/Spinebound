@@ -1,6 +1,8 @@
 package com.mowtiie.spinebound.ui.reader
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,21 +50,27 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.SearchHit
+import com.mowtiie.spinebound.ui.components.SearchHint
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.searchBottomInset
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
+import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlinx.coroutines.delay
 
 private const val PROGRESS_DELAY_MILLIS = 200L
@@ -125,7 +133,29 @@ internal fun SearchOverlay(
     }
     val bottomInset = searchBottomInset(isDocked)
     val content: @Composable () -> Unit = {
-        SearchResults(search, listState, bottomInset, isDocked, actions.onSearchResultSelect)
+        when (search.content) {
+            SearchContent.PROMPT -> Prompt(R.string.reader_search_prompt_body)
+
+            SearchContent.TOO_SHORT -> Prompt(R.string.reader_search_prompt_more)
+
+            SearchContent.NO_RESULTS -> SearchHint(
+                stringResource(R.string.reader_search_no_results),
+                stringResource(R.string.reader_search_no_results_body),
+                Modifier.fillMaxSize().imePadding().announced()
+            )
+
+            SearchContent.FAILED -> Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.reader_search_failed),
+                    modifier = Modifier.padding(horizontal = 32.dp).announced(),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            SearchContent.PENDING, SearchContent.RESULTS ->
+                SearchResults(search, listState, bottomInset, isDocked, actions.onSearchResultSelect)
+        }
     }
 
     if (isDocked) {
@@ -165,6 +195,17 @@ internal fun SearchOverlay(
     }
 }
 
+// Centered above the keyboard.
+@Composable
+private fun Prompt(@StringRes body: Int) = SearchHint(
+    stringResource(R.string.reader_search_prompt_title),
+    stringResource(body),
+    Modifier.fillMaxSize().imePadding()
+)
+
+// Read out by a screen reader when it appears.
+private fun Modifier.announced() = semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SearchResults(
@@ -185,7 +226,7 @@ private fun SearchResults(
         if (isSlow) LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = LocalProgressTrack.current)
         val message = when {
             search.hasFailed -> stringResource(R.string.reader_search_failed)
-            search.count == 0 -> if (search.isDone) stringResource(R.string.reader_search_no_results) else null
+            search.count == 0 -> null
             search.isCapped -> stringResource(R.string.reader_search_capped, search.count)
             else -> pluralStringResource(R.plurals.reader_search_count, search.count, search.count)
         }
@@ -251,4 +292,29 @@ private fun Snippet(hit: SearchHit) {
         maxLines = 3,
         overflow = TextOverflow.Ellipsis
     )
+}
+
+@Preview(name = "Prompt")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SearchPromptPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        SearchOverlay(SearchState(isOpen = true), LazyListState(), isDocked = false, ReaderActions())
+    }
+}
+
+@Preview(name = "Docked", widthDp = 360, heightDp = 600)
+@Composable
+private fun SearchDockedPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        SearchOverlay(SearchState(isOpen = true), LazyListState(), isDocked = true, ReaderActions())
+    }
+}
+
+@Preview(name = "No results")
+@Composable
+private fun SearchNoResultsPreview() {
+    SpineboundTheme(dynamicColor = false) {
+        SearchOverlay(SearchState(isOpen = true, query = "xyz", isDone = true), LazyListState(), false, ReaderActions())
+    }
 }

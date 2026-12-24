@@ -50,7 +50,8 @@ data class AppSettingsBackup(
     // NO_GROUPING when the library is not grouped; missing only in an older file.
     val groupField: String? = null,
     val groupValue: String? = null,
-    val railExpanded: Boolean? = null
+    val railExpanded: Boolean? = null,
+    val coversShowProgress: Boolean? = null
 ) {
     companion object {
         const val NO_GROUPING = "NONE"

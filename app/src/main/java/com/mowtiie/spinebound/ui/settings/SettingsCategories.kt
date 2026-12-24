@@ -29,6 +29,7 @@ enum class SettingsCategory(@param:StringRes val title: Int, @param:DrawableRes 
     READING(R.string.settings_reading, R.drawable.ic_format_align_left),
     LIBRARY(R.string.settings_library, R.drawable.ic_local_library),
     BACKUP(R.string.settings_backup, R.drawable.ic_download),
+    SECURITY(R.string.settings_security, R.drawable.ic_lock),
     ABOUT(R.string.settings_about, R.drawable.ic_info)
 }
 
@@ -62,6 +63,14 @@ internal fun categorySummaries(uiState: SettingsUiState, version: String): Map<S
         } else {
             stringResource(R.string.settings_summary_backup_off)
         },
+        SettingsCategory.SECURITY to stringResource(
+            when {
+                app.appLock && app.blockScreenshots -> R.string.settings_summary_lock_and_block
+                app.appLock -> R.string.settings_summary_lock
+                app.blockScreenshots -> R.string.settings_summary_block
+                else -> R.string.settings_summary_security_off
+            }
+        ),
         SettingsCategory.ABOUT to stringResource(R.string.settings_summary_version, version)
     )
 }

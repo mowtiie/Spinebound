@@ -432,7 +432,8 @@ class BackupRepositoryTest : ImporterTest() {
             brightnessSwipe = true,
             warmth = 0.5f
         )
-        assertAllChanged(app, AppSettings(), except = emptySet())
+        // Security settings are left out on purpose.
+        assertAllChanged(app, AppSettings(), except = setOf("appLock", "appLockDelay", "blockScreenshots"))
         assertAllChanged(reader, ReaderSettings(), except = emptySet())
         appPreferences.emit(app)
         readerPreferences.settings.value = reader
@@ -693,6 +694,19 @@ class BackupRepositoryTest : ImporterTest() {
         repository.import("file:old")
 
         assertEquals(ReaderSettings(lineSpacing = 1.2f, sideMargin = 2f), readerPreferences.settings.value)
+    }
+
+    @Test
+    fun `security settings are neither exported nor changed by an import`() = runTest {
+        appPreferences.emit(AppSettings(appLock = true, blockScreenshots = true))
+        repository.export("file:backup")
+        val file = files.written.getValue("file:backup")
+        assertFalse("appLock" in file || "blockScreenshots" in file)
+        appPreferences.emit(AppSettings())
+
+        repository.import("file:backup")
+
+        assertEquals(AppSettings(), appPreferences.settings.first())
     }
 
     @Test

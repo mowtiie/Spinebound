@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.cash.turbine.test
+import com.mowtiie.spinebound.domain.model.AppLockDelay
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.CENTER_TAP_ZONE
@@ -41,6 +42,9 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
         repository.setLibraryLayout(LibraryLayout.LIST)
         repository.setContinueReadingCarousel(true)
         repository.setShowsCoverProgress(false)
+        repository.setAppLock(true)
+        repository.setAppLockDelay(AppLockDelay.FIVE_MINUTES)
+        repository.setBlockScreenshots(true)
         repository.setKeepScreenOn(false)
         repository.setVolumeAction(down = true, ReaderAction.NEXT_PAGE)
         repository.setTapZones(TapZonePreset.OFF.zones)
@@ -55,6 +59,9 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
                 libraryLayout = LibraryLayout.LIST,
                 continueReadingCarousel = true,
                 showsCoverProgress = false,
+                appLock = true,
+                appLockDelay = AppLockDelay.FIVE_MINUTES,
+                blockScreenshots = true,
                 keepScreenOn = false,
                 volumeDownAction = ReaderAction.NEXT_PAGE,
                 tapZones = TapZonePreset.OFF.zones,

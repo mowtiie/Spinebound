@@ -11,6 +11,10 @@ data class AppSettings(
     val libraryLayout: LibraryLayout = LibraryLayout.GRID,
     // The line under each cover while the library shows only covers.
     val showsCoverProgress: Boolean = true,
+    // Security settings are this device's own: a library export does not carry them.
+    val appLock: Boolean = false,
+    val appLockDelay: AppLockDelay = AppLockDelay.IMMEDIATELY,
+    val blockScreenshots: Boolean = false,
     // Statuses the library is narrowed to; none shows every book.
     val libraryFilters: Set<BookStatus> = emptySet(),
     // Narrows the library to favorites, besides any status filters.

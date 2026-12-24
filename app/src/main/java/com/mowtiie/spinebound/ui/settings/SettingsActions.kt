@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.settings
 
+import com.mowtiie.spinebound.domain.model.AppLockDelay
 import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.ContrastLevel
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
@@ -26,6 +27,11 @@ data class SettingsActions(
     val onRescanClick: () -> Unit = {},
     val onScanResultShown: () -> Unit = {},
     val onMissingBooksSelected: (MissingBooksBehavior) -> Unit = {},
+    val onAppLockClick: () -> Unit = {},
+    val onAppLockDelaySelected: (AppLockDelay) -> Unit = {},
+    val onBlockScreenshotsChanged: (Boolean) -> Unit = {},
+    val onSecuritySettingsClick: () -> Unit = {},
+    val onScreenLockMissingDismissed: () -> Unit = {},
     val onExportClick: () -> Unit = {},
     val onImportClick: () -> Unit = {},
     val onImportConfirmed: (restoreSettings: Boolean) -> Unit = {},

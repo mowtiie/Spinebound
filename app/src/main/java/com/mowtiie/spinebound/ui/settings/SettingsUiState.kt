@@ -27,6 +27,8 @@ data class SettingsUiState(
     val importHidesBooks: Boolean = false,
     // The file chosen for an import that is still to be confirmed.
     val importUri: String? = null,
+    // The app lock was asked for on a device with no screen lock.
+    val isScreenLockMissing: Boolean = false,
     val autoBackup: AutoBackupState = AutoBackupState(),
     // How "Back up now" or choosing a folder went, until shown.
     val backupRunResult: BackupRunResult? = null

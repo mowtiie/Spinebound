@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.fake
 
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
+import com.mowtiie.spinebound.domain.model.AppLockDelay
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
@@ -88,6 +89,12 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
     override suspend fun setKeepScreenOn(enabled: Boolean) = emit(current.copy(keepScreenOn = enabled))
 
     override suspend fun setShowsCoverProgress(shown: Boolean) = emit(current.copy(showsCoverProgress = shown))
+
+    override suspend fun setAppLock(enabled: Boolean) = emit(current.copy(appLock = enabled))
+
+    override suspend fun setAppLockDelay(delay: AppLockDelay) = emit(current.copy(appLockDelay = delay))
+
+    override suspend fun setBlockScreenshots(enabled: Boolean) = emit(current.copy(blockScreenshots = enabled))
 
     override suspend fun setTapZones(zones: List<ReaderAction>) = emit(current.copy(tapZones = zones))
 

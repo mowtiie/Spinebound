@@ -42,6 +42,8 @@ import com.mowtiie.spinebound.data.repository.FolderRepository
 import com.mowtiie.spinebound.data.repository.HighlightRepository
 import com.mowtiie.spinebound.data.repository.ImportRepository
 import com.mowtiie.spinebound.data.repository.ReadingRepository
+import com.mowtiie.spinebound.data.security.DeviceLock
+import com.mowtiie.spinebound.data.security.KeyguardDeviceLock
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -118,4 +120,7 @@ interface RepositoryModule {
     @Binds
     @Singleton
     fun bindBackupPreferencesRepository(repository: DefaultBackupPreferencesRepository): BackupPreferencesRepository
+
+    @Binds
+    abstract fun bindDeviceLock(lock: KeyguardDeviceLock): DeviceLock
 }

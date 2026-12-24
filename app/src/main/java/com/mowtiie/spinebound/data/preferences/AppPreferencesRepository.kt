@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.mowtiie.spinebound.domain.model.AUTO_SCROLL_SPEEDS
+import com.mowtiie.spinebound.domain.model.AppLockDelay
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
@@ -69,6 +70,12 @@ interface AppPreferencesRepository {
     suspend fun setContinueReadingCarousel(enabled: Boolean)
 
     suspend fun setShowsCoverProgress(shown: Boolean)
+
+    suspend fun setAppLock(enabled: Boolean)
+
+    suspend fun setAppLockDelay(delay: AppLockDelay)
+
+    suspend fun setBlockScreenshots(enabled: Boolean)
 
     suspend fun setKeepScreenOn(enabled: Boolean)
 
@@ -160,6 +167,12 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     override suspend fun setShowsCoverProgress(shown: Boolean) = set(COVERS_SHOW_PROGRESS, shown)
 
+    override suspend fun setAppLock(enabled: Boolean) = set(APP_LOCK, enabled)
+
+    override suspend fun setAppLockDelay(delay: AppLockDelay) = set(APP_LOCK_DELAY, delay.name)
+
+    override suspend fun setBlockScreenshots(enabled: Boolean) = set(BLOCK_SCREENSHOTS, enabled)
+
     override suspend fun setKeepScreenOn(enabled: Boolean) = set(KEEP_SCREEN_ON, enabled)
 
     override suspend fun setTapZones(zones: List<ReaderAction>) = set(TAP_ZONES, zones.stored())
@@ -230,6 +243,9 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             libraryGroup = groupLevel(),
             continueReadingCarousel = this[CONTINUE_READING_CAROUSEL] ?: defaults.continueReadingCarousel,
             showsCoverProgress = this[COVERS_SHOW_PROGRESS] ?: defaults.showsCoverProgress,
+            appLock = this[APP_LOCK] ?: defaults.appLock,
+            appLockDelay = enum(APP_LOCK_DELAY, defaults.appLockDelay),
+            blockScreenshots = this[BLOCK_SCREENSHOTS] ?: defaults.blockScreenshots,
             keepScreenOn = this[KEEP_SCREEN_ON] ?: defaults.keepScreenOn,
             tapZones = tapZones(),
             swipeUpAction = enum(SWIPE_UP, defaults.swipeUpAction),
@@ -287,6 +303,9 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_CONTINUE_READING_CAROUSEL = "continue_reading_carousel"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_COVERS_SHOW_PROGRESS = "covers_show_progress"
+        const val KEY_APP_LOCK = "app_lock"
+        const val KEY_APP_LOCK_DELAY = "app_lock_delay"
+        const val KEY_BLOCK_SCREENSHOTS = "block_screenshots"
         const val KEY_VOLUME_KEYS_TURN_PAGES = "volume_keys_turn_pages"
         const val KEY_TAP_ZONES_ENABLED = "tap_zones_enabled"
         const val KEY_MISSING_BOOKS_BEHAVIOR = "missing_books_behavior"
@@ -328,6 +347,9 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         private val CONTINUE_READING_CAROUSEL = booleanPreferencesKey(KEY_CONTINUE_READING_CAROUSEL)
         private val KEEP_SCREEN_ON = booleanPreferencesKey(KEY_KEEP_SCREEN_ON)
         private val COVERS_SHOW_PROGRESS = booleanPreferencesKey(KEY_COVERS_SHOW_PROGRESS)
+        private val APP_LOCK = booleanPreferencesKey(KEY_APP_LOCK)
+        private val APP_LOCK_DELAY = stringPreferencesKey(KEY_APP_LOCK_DELAY)
+        private val BLOCK_SCREENSHOTS = booleanPreferencesKey(KEY_BLOCK_SCREENSHOTS)
         private val VOLUME_KEYS_TURN_PAGES = booleanPreferencesKey(KEY_VOLUME_KEYS_TURN_PAGES)
         private val TAP_ZONES_ENABLED = booleanPreferencesKey(KEY_TAP_ZONES_ENABLED)
         private val MISSING_BOOKS_BEHAVIOR = stringPreferencesKey(KEY_MISSING_BOOKS_BEHAVIOR)

@@ -1,6 +1,7 @@
 package com.mowtiie.spinebound.ui.settings
 
 import com.mowtiie.spinebound.MainDispatcherRule
+import com.mowtiie.spinebound.data.security.AppLock
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.BackupOutcome
@@ -23,6 +24,7 @@ import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeAutoBackupRepository
 import com.mowtiie.spinebound.fake.FakeBackupRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
+import com.mowtiie.spinebound.fake.FakeDeviceLock
 import com.mowtiie.spinebound.fake.FakeFolderRepository
 import com.mowtiie.spinebound.fake.FakeImportRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
@@ -52,17 +54,51 @@ class SettingsViewModelTest {
     private val autoBackups = FakeAutoBackupRepository()
     private val folders = FakeFolderRepository().apply { folders.tryEmit(emptyList()) }
 
+    private val appLock = AppLock { 0L }
+    private val deviceLock = FakeDeviceLock()
+
     private suspend fun TestScope.loadedViewModel(): SettingsViewModel {
-        val viewModel = SettingsViewModel(app, reader, imports, backups, autoBackups, folders, books)
+        val viewModel =
+            SettingsViewModel(app, reader, imports, backups, autoBackups, folders, books, appLock, deviceLock)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         app.emit(AppSettings())
         return viewModel
     }
 
     @Test
+    fun `the app lock turns on once the device is unlocked, leaving the app open`() = runTest {
+        val viewModel = loadedViewModel()
+        assertTrue(viewModel.onAppLockRequested())
+
+        viewModel.onAppLockConfirmed()
+
+        assertTrue(viewModel.uiState.value.app.appLock)
+        assertFalse(appLock.isLocked.value)
+
+        viewModel.onAppLockConfirmed()
+
+        assertFalse(viewModel.uiState.value.app.appLock)
+    }
+
+    @Test
+    fun `without a screen lock the app lock is not asked for, and it says why`() = runTest {
+        deviceLock.isSet = false
+        val viewModel = loadedViewModel()
+
+        assertFalse(viewModel.onAppLockRequested())
+        assertTrue(viewModel.uiState.value.isScreenLockMissing)
+
+        viewModel.onScreenLockMissingDismissed()
+
+        assertFalse(viewModel.uiState.value.isScreenLockMissing)
+    }
+
+    @Test
     fun `is loading until the settings are read, then shows them`() = runTest {
         assertTrue(
-            SettingsViewModel(app, reader, imports, backups, autoBackups, folders, books).uiState.value.isLoading
+            SettingsViewModel(
+                app, reader, imports, backups, autoBackups, folders, books, appLock, deviceLock
+            ).uiState.value.isLoading
         )
 
         val state = loadedViewModel().uiState.value

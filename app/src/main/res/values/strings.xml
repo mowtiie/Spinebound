@@ -6,6 +6,7 @@
     <string name="navigate_back">Back</string>
     <string name="placeholder_message">Coming soon</string>
     <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
 
     <string name="crash_title">Spinebound closed unexpectedly</string>
     <string name="crash_screen_title">Crash report</string>
@@ -686,4 +687,27 @@
     <string name="toolbar_unpin">Unpin %1$s</string>
     <string name="toolbar_move_up">Move up</string>
     <string name="toolbar_move_down">Move down</string>
+
+    <string name="settings_security">Security and privacy</string>
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_summary">Ask for this device\'s unlock to open Spinebound</string>
+    <string name="settings_app_lock_limit">App lock keeps people out of Spinebound. It does not encrypt your books, which other apps can still open, or exported backups.</string>
+    <string name="settings_lock_after">Lock after</string>
+    <string name="settings_block_screenshots">Block screenshots</string>
+    <string name="settings_block_screenshots_summary">Also blocks screen recording and hides the app in recent apps</string>
+    <string name="settings_summary_security_off">Off</string>
+    <string name="settings_summary_lock">App lock on</string>
+    <string name="settings_summary_block">Screenshots blocked</string>
+    <string name="settings_summary_lock_and_block">App lock on, screenshots blocked</string>
+    <string name="settings_no_screen_lock_title">No screen lock</string>
+    <string name="settings_no_screen_lock_body">App lock uses this device\'s screen lock. Set a PIN, pattern or password in the security settings first.</string>
+    <string name="settings_open_security">Open settings</string>
+    <string name="lock_delay_immediately">Immediately</string>
+    <string name="lock_delay_one">After 1 minute</string>
+    <string name="lock_delay_five">After 5 minutes</string>
+    <string name="lock_delay_fifteen">After 15 minutes</string>
+    <string name="lock_prompt_title">Unlock Spinebound</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_removed_title">App lock turned off</string>
+    <string name="lock_removed_body">This device no longer has a screen lock. You can turn App lock on again in Settings once one is set.</string>
 </resources>

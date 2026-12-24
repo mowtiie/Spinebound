@@ -10,6 +10,9 @@ import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.data.repository.BookRepository
 import com.mowtiie.spinebound.data.repository.FolderRepository
 import com.mowtiie.spinebound.data.repository.ImportRepository
+import com.mowtiie.spinebound.data.security.AppLock
+import com.mowtiie.spinebound.data.security.DeviceLock
+import com.mowtiie.spinebound.domain.model.AppLockDelay
 import com.mowtiie.spinebound.domain.model.BackupFrequency
 import com.mowtiie.spinebound.domain.model.BackupOutcome
 import com.mowtiie.spinebound.domain.model.BackupRunResult
@@ -41,7 +44,9 @@ class SettingsViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
     private val autoBackupRepository: AutoBackupRepository,
     folderRepository: FolderRepository,
-    private val bookRepository: BookRepository
+    private val bookRepository: BookRepository,
+    private val appLock: AppLock,
+    private val deviceLock: DeviceLock
 ) : ViewModel() {
     private data class Scan(val isRunning: Boolean = false, val result: ImportSummary? = null)
 
@@ -55,6 +60,7 @@ class SettingsViewModel @Inject constructor(
     private val backup = MutableStateFlow(Backup())
     private val backupRunResult = MutableStateFlow<BackupRunResult?>(null)
     private val importUri = MutableStateFlow<String?>(null)
+    private val isScreenLockMissing = MutableStateFlow(false)
 
     private val settingsState = combine(
         appPreferencesRepository.settings,
@@ -78,13 +84,16 @@ class SettingsViewModel @Inject constructor(
 
     private val autoBackup = combine(autoBackupRepository.state, backupRunResult, ::Pair)
 
+    private val dialogs = combine(importUri, isScreenLockMissing, ::Pair)
+
     val uiState: StateFlow<SettingsUiState> =
-        combine(settingsState, autoBackup, folderRepository.observe(), importUri) { state, auto, folders, uri ->
+        combine(settingsState, autoBackup, folderRepository.observe(), dialogs) { state, auto, folders, dialogs ->
             state.copy(
                 autoBackup = auto.first,
                 backupRunResult = auto.second,
                 folderCount = folders.size,
-                importUri = uri
+                importUri = dialogs.first,
+                isScreenLockMissing = dialogs.second
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
 
@@ -105,6 +114,28 @@ class SettingsViewModel @Inject constructor(
     fun onContinueReadingCarouselChanged(enabled: Boolean) = app { setContinueReadingCarousel(enabled) }
 
     fun onMissingBooksSelected(behavior: MissingBooksBehavior) = app { setMissingBooksBehavior(behavior) }
+
+    // Whether to ask for the device's unlock, which turning the lock on or off takes.
+    fun onAppLockRequested(): Boolean {
+        if (deviceLock.isSet) return true
+        isScreenLockMissing.value = true
+        return false
+    }
+
+    fun onAppLockConfirmed() = app {
+        val enabled = !settings.first().appLock
+        // Before it is on, so that the person who just unlocked is not asked again.
+        appLock.unlock()
+        setAppLock(enabled)
+    }
+
+    fun onScreenLockMissingDismissed() {
+        isScreenLockMissing.value = false
+    }
+
+    fun onAppLockDelaySelected(delay: AppLockDelay) = app { setAppLockDelay(delay) }
+
+    fun onBlockScreenshotsChanged(enabled: Boolean) = app { setBlockScreenshots(enabled) }
 
     fun onRescanClick() {
         if (scan.value.isRunning) return

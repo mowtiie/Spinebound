@@ -1,6 +1,8 @@
 package com.mowtiie.spinebound.ui.settings
 
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +19,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.spinebound.BuildConfig
 import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.ui.security.rememberDeviceUnlock
 import java.time.LocalDate
 
 private const val EASTER_EGG_TAPS = 7
@@ -53,6 +56,10 @@ fun SettingsRoute(
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { viewModel.onBackupFolderPicked(it.toString()) }
     }
+    val unlock = rememberDeviceUnlock(
+        title = stringResource(R.string.lock_prompt_title),
+        onSuccess = viewModel::onAppLockConfirmed
+    )
     val backupName = stringResource(R.string.settings_backup_file_name, LocalDate.now().toString())
 
     SettingsScreen(
@@ -73,6 +80,14 @@ fun SettingsRoute(
             onRescanClick = viewModel::onRescanClick,
             onScanResultShown = viewModel::onScanResultShown,
             onMissingBooksSelected = viewModel::onMissingBooksSelected,
+            onAppLockClick = { if (viewModel.onAppLockRequested()) unlock() },
+            onAppLockDelaySelected = viewModel::onAppLockDelaySelected,
+            onBlockScreenshotsChanged = viewModel::onBlockScreenshotsChanged,
+            onSecuritySettingsClick = {
+                viewModel.onScreenLockMissingDismissed()
+                runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
+            },
+            onScreenLockMissingDismissed = viewModel::onScreenLockMissingDismissed,
             onExportClick = { exportPicker.launch(backupName) },
             onImportClick = { importPicker.launch(arrayOf(BACKUP_TYPE, "*/*")) },
             onImportConfirmed = viewModel::onImportConfirmed,

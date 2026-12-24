@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
+import com.mowtiie.spinebound.domain.model.AppLockDelay
 import com.mowtiie.spinebound.domain.model.AutoBackupState
 import com.mowtiie.spinebound.domain.model.BACKUPS_KEPT_OPTIONS
 import com.mowtiie.spinebound.domain.model.BackupFrequency
@@ -72,6 +74,7 @@ import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.components.screenMargin
+import com.mowtiie.spinebound.ui.security.LocalAppLocked
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 
@@ -90,7 +93,8 @@ private enum class Choice {
     LAYOUT,
     MISSING_BOOKS,
     BACKUP_FREQUENCY,
-    BACKUPS_KEPT
+    BACKUPS_KEPT,
+    LOCK_DELAY
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -188,7 +192,15 @@ fun SettingsScreen(
     }
 
     ChoiceDialogs(choice, uiState, actions) { choice = Choice.NONE }
-    if (uiState.importUri != null) ImportDialog(actions.onImportConfirmed, actions.onImportDismissed)
+    // It opens when the file picker returns, which can be after the app has locked.
+    if (uiState.importUri != null &&
+        !LocalAppLocked.current
+    ) {
+        ImportDialog(actions.onImportConfirmed, actions.onImportDismissed)
+    }
+    if (uiState.isScreenLockMissing) {
+        ScreenLockMissingDialog(actions.onSecuritySettingsClick, actions.onScreenLockMissingDismissed)
+    }
 }
 
 @Composable
@@ -222,11 +234,21 @@ private fun CategorySettings(
             return
         }
 
+        SettingsCategory.SECURITY -> securityRows(uiState, actions, open)
+
         SettingsCategory.ABOUT -> aboutRows(actions, version)
     }
     SettingsGroup(stringResource(category.title), rows, Modifier.fillMaxWidth())
     if (category == SettingsCategory.LIBRARY && uiState.isScanning) {
         ScanProgress(uiState.scanProgress, Modifier.fillMaxWidth().padding(top = 8.dp))
+    }
+    if (category == SettingsCategory.SECURITY) {
+        Text(
+            text = stringResource(R.string.settings_app_lock_limit),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -435,6 +457,48 @@ private fun backupStatus(state: AutoBackupState, isFolderLost: Boolean): String 
 }
 
 @Composable
+private fun securityRows(uiState: SettingsUiState, actions: SettingsActions, open: (Choice) -> Unit) = listOf(
+    SettingRow.Toggle(
+        stringResource(R.string.settings_app_lock),
+        uiState.app.appLock,
+        { actions.onAppLockClick() },
+        summary = stringResource(R.string.settings_app_lock_summary)
+    ),
+    SettingRow.Entry(
+        stringResource(R.string.settings_lock_after),
+        stringResource(uiState.app.appLockDelay.label()),
+        onClick = { open(Choice.LOCK_DELAY) },
+        isEnabled = uiState.app.appLock
+    ),
+    SettingRow.Toggle(
+        stringResource(R.string.settings_block_screenshots),
+        uiState.app.blockScreenshots,
+        actions.onBlockScreenshotsChanged,
+        summary = stringResource(R.string.settings_block_screenshots_summary)
+    )
+)
+
+@Composable
+private fun ScreenLockMissingDialog(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.settings_open_security)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        title = { Text(stringResource(R.string.settings_no_screen_lock_title)) },
+        text = { Text(stringResource(R.string.settings_no_screen_lock_body)) }
+    )
+}
+
+private fun AppLockDelay.label() = when (this) {
+    AppLockDelay.IMMEDIATELY -> R.string.lock_delay_immediately
+    AppLockDelay.ONE_MINUTE -> R.string.lock_delay_one
+    AppLockDelay.FIVE_MINUTES -> R.string.lock_delay_five
+    AppLockDelay.FIFTEEN_MINUTES -> R.string.lock_delay_fifteen
+}
+
+@Composable
 private fun aboutRows(actions: SettingsActions, version: String) = listOf(
     SettingRow.Entry(
         stringResource(R.string.settings_license),
@@ -511,6 +575,15 @@ private fun ChoiceDialogs(choice: Choice, uiState: SettingsUiState, actions: Set
             uiState.reader.readingMode,
             { stringResource(it.label()) },
             actions.onReadingModeSelected,
+            onDismiss
+        )
+
+        Choice.LOCK_DELAY -> ChoiceDialog(
+            stringResource(R.string.settings_lock_after),
+            AppLockDelay.entries,
+            uiState.app.appLockDelay,
+            { stringResource(it.label()) },
+            actions.onAppLockDelaySelected,
             onDismiss
         )
 

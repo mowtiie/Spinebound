@@ -92,6 +92,17 @@ class AppLockTest {
     }
 
     @Test
+    fun `a prompt asked for by the button does not open a second one on the way back`() {
+        lock.takePrompt()
+        lock.onPromptClosed(bySystem = false)
+        lock.onPromptOpened()
+
+        away(0, 10)
+
+        assertFalse(lock.takePrompt())
+    }
+
+    @Test
     fun `leaving while the prompt shows does not open a second one, unless the system closed it`() {
         assertTrue(lock.takePrompt())
         away(0, 10)

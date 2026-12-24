@@ -62,9 +62,15 @@ class AppLock(private val elapsedRealtime: () -> Long) {
     // True once each time the lock screen should open the prompt by itself.
     fun takePrompt(): Boolean {
         if (!isPromptDue) return false
+        onPromptOpened()
+        return true
+    }
+
+    // Also from the Unlock button. Android 10 asks for the PIN on a screen that stops the app, and coming back from
+    // it must not open a second one.
+    fun onPromptOpened() {
         isPromptDue = false
         isPrompting = true
-        return true
     }
 
     // Closed by the system rather than by the reader, it opens again on the way back.

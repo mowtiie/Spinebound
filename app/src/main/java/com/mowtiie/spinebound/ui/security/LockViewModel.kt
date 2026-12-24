@@ -10,6 +10,8 @@ import javax.inject.Inject
 class LockViewModel @Inject constructor(private val appLock: AppLock) : ViewModel() {
     fun takePrompt() = appLock.takePrompt()
 
+    fun onPromptOpened() = appLock.onPromptOpened()
+
     fun onUnlocked() = appLock.unlock()
 
     fun onPromptClosed(bySystem: Boolean) = appLock.onPromptClosed(bySystem)

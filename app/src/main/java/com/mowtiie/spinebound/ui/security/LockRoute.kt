@@ -27,5 +27,9 @@ fun LockRoute(viewModel: LockViewModel = hiltViewModel()) {
             if (viewModel.takePrompt()) prompt()
         }
     }
-    LockScreen(onUnlockClick = unlock, onBack = { activity?.moveTaskToBack(true) })
+    val onUnlockClick = {
+        viewModel.onPromptOpened()
+        unlock()
+    }
+    LockScreen(onUnlockClick = onUnlockClick, onBack = { activity?.moveTaskToBack(true) })
 }

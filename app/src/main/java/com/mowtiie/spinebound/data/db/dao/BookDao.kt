@@ -93,6 +93,12 @@ interface BookDao {
     )
     suspend fun updateLocation(id: Long, uri: String, fileSize: Long, folderId: Long?)
 
+    @Query(
+        "UPDATE ${BookEntity.TABLE_NAME} SET ${BookEntity.COLUMN_COVER_PATH} = :coverPath " +
+            "WHERE ${BookEntity.COLUMN_ID} = :id"
+    )
+    suspend fun setCoverPath(id: Long, coverPath: String?)
+
     // Does nothing if the removal was undone in the meantime. Returns the number of rows deleted.
     @Query(
         "DELETE FROM ${BookEntity.TABLE_NAME} WHERE ${BookEntity.COLUMN_ID} = :id " +

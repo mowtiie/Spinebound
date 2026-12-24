@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.data.backup
 
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.entity.BookEditsEntity
+import com.mowtiie.spinebound.data.importer.COVER_PENDING
 import com.mowtiie.spinebound.data.importer.ImportOutcome
 import com.mowtiie.spinebound.data.importer.ImporterTest
 import com.mowtiie.spinebound.data.repository.CLEARED_SERIES_INDEX
@@ -112,6 +113,7 @@ class BackupRepositoryTest : ImporterTest() {
         val restored = books().single()
         assertEquals("Emma", restored.title)
         assertTrue(restored.isMissing)
+        assertEquals(COVER_PENDING, restored.coverPath)
         assertEquals(0.4f, restored.progression)
         assertEquals(50L, restored.lastOpenedAt)
         assertEquals("Read again", bookmarks().single().note)

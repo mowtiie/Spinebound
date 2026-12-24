@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.mowtiie.spinebound.domain.model.ImportProgress
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
@@ -16,22 +17,30 @@ class FolderScanWorker @AssistedInject constructor(
     private val tracker: ImportTracker
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
-        var showedProgress = false
+        var progress: ImportProgress? = null
         try {
             // Before scanning, so new files are compared with up-to-date authors.
             refresher.refreshOutdated()
             val summary = scanner.scan {
-                showedProgress = true
-                tracker.onProgress(it)
+                progress = it
+                tracker.onScanProgress(it)
             }
-            tracker.onFinished(summary)
-            // Reading covers again is not part of the import being shown.
-            if (showedProgress) tracker.onProgress(null)
-            // After the scan, which is what finds restored books readable again.
-            refresher.restoreCovers()
+            // After the scan, which is what finds restored books readable again. For a newly added folder their
+            // covers are part of the import being shown, so the message waits for them.
+            val imported = progress?.done
+            if (imported == null) {
+                tracker.onFinished(summary)
+                tracker.onScanProgress(null)
+                refresher.restoreCovers()
+            } else {
+                refresher.restoreCovers { done, total ->
+                    tracker.onScanProgress(ImportProgress(imported + done, imported + total))
+                }
+                tracker.onScanProgress(null)
+                tracker.onFinished(summary)
+            }
         } finally {
-            // Leave the progress of a file import running alongside alone.
-            if (showedProgress) tracker.onProgress(null)
+            tracker.onScanProgress(null)
         }
         return Result.success()
     }

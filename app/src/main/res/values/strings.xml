@@ -212,6 +212,7 @@
     <string name="library_continue_progress">%1$d%% read</string>
     <string name="library_refresh_up_to_date">No new books found</string>
     <string name="library_importing">Adding a book</string>
+    <string name="library_looking">Looking for books</string>
     <plurals name="library_importing_progress">
         <item quantity="one">Adding %1$d of %2$d book</item>
         <item quantity="other">Adding %1$d of %2$d books</item>
@@ -221,6 +222,8 @@
         <item quantity="one">Added %1$d book</item>
         <item quantity="other">Added %1$d books</item>
     </plurals>
+    <string name="library_summary_found">Found %1$d from your library</string>
+    <string name="library_summary_added_and_found">%1$s, found %2$d from your library</string>
     <plurals name="library_summary_skipped">
         <item quantity="one">%1$d already in library</item>
         <item quantity="other">%1$d already in library</item>

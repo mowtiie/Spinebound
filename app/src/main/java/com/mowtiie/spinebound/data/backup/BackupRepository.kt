@@ -14,6 +14,7 @@ import com.mowtiie.spinebound.data.db.entity.BookEntity
 import com.mowtiie.spinebound.data.db.entity.BookmarkEntity
 import com.mowtiie.spinebound.data.db.entity.HighlightEntity
 import com.mowtiie.spinebound.data.importer.BookIndex
+import com.mowtiie.spinebound.data.importer.COVER_PENDING
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
@@ -259,6 +260,7 @@ class DefaultBackupRepository @Inject constructor(
     )
 
     private fun BookBackup.toEntity() = BookEntity(
+        coverPath = COVER_PENDING,
         uri = uri,
         title = title,
         author = author,

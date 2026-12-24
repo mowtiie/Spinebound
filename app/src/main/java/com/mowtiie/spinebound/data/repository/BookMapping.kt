@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.data.repository
 
 import com.mowtiie.spinebound.data.db.entity.BookEditsEntity
 import com.mowtiie.spinebound.data.db.entity.BookEntity
+import com.mowtiie.spinebound.data.importer.COVER_PENDING
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookFields
 
@@ -38,7 +39,7 @@ internal fun BookEntity.toBook(edits: BookEditsEntity? = null): Book {
         description = fields.description,
         publisher = fields.publisher,
         language = fields.language,
-        coverPath = edits?.coverPath ?: coverPath,
+        coverPath = edits?.coverPath ?: coverPath.takeUnless { it == COVER_PENDING },
         fileSize = fileSize,
         addedAt = addedAt,
         lastOpenedAt = lastOpenedAt,
@@ -60,7 +61,7 @@ internal fun BookEntity.toBook(edits: BookEditsEntity? = null): Book {
         illustrator = fields.illustrator,
         original = original.takeIf { edits != null },
         hasCustomCover = edits?.coverPath != null,
-        bookCoverPath = coverPath.takeIf { edits?.coverPath != null }
+        bookCoverPath = coverPath.takeIf { edits?.coverPath != null && it != COVER_PENDING }
     )
 }
 

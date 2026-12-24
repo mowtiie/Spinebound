@@ -150,8 +150,10 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 ### Importing rules
 
 - Authors are the creators the book declares as authors (Readium lists illustrators and translators too).
+- The backup file holds no covers. An imported book is stored with its cover marked as pending, and the cover is read when the book is found again, however that happens: a picked file, a watched folder or Locate file. A book that turns out to have no cover stops waiting and is not read again on every scan. Libraries imported by 1.3 or earlier are repaired once.
+- Adding files or a folder shows progress from the moment they are chosen: "Looking for books" while a folder is listed, then a count of books, new and found again alike, until their covers are read. The message counts them apart ("Added 3 books, found 12 from your library"), leaving out whichever is zero. A rescan of folders already watched says nothing about books it found again.
 - A book that declares no cover uses an image named like one, or the picture on an image-only first page.
-- When the way details are read improves, the library is read again once in the background (`metadata_version`: 1 authors by role, 2 series and subjects). Books whose file is missing are skipped, so they get the new details only when the version next goes up.
+- When the way details are read improves, the library is read again once in the background (`metadata_version`: 1 authors by role, 2 series and subjects, 3 subtitle, ISBN, publication date and contributors, 4 covers of imported books). Books whose file is missing are skipped, so they get the new details only when the version next goes up, except that one without a cover is marked to have it read when found.
 - A file is a duplicate if it is the same document, or has the same file size, title and author as a book in the library.
 - A new file matching a missing book relinks that book, keeping its position and bookmarks.
 - Removing sets `is_removed`, so a folder rescan does not bring the book back; adding the file by hand does. Files are never deleted. Once Undo is no longer offered, a book added one by one releases its file permission, and its record is deleted only if no folder is watched.

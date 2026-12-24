@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.data.repository
 
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.DatabaseTest
+import com.mowtiie.spinebound.data.importer.COVER_PENDING
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.importer.PermissionResult
 import com.mowtiie.spinebound.data.network.FetchedCover
@@ -19,6 +20,7 @@ import com.mowtiie.spinebound.fake.FakeOnlineCoverFinder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -139,6 +141,19 @@ class BookRepositoryTest : DatabaseTest() {
 
         assertEquals(RelocateResult.RELOCATED, repository.relocate(id, "picker:b"))
         assertEquals(listOf("picker:b"), database.bookDao().getAll().map { it.uri })
+    }
+
+    @Test
+    fun `locating the file of an imported book reads its cover`() = runTest {
+        val id = database.bookDao()
+            .insert(book(uri = "picker:old").copy(isMissing = true, coverPath = COVER_PENDING))
+        documents.file("picker:new")
+        metadata.add("picker:new", cover = byteArrayOf(1))
+
+        repository.relocate(id, "picker:new")
+
+        val path = checkNotNull(database.bookDao().getById(id)?.coverPath)
+        assertArrayEquals(byteArrayOf(1), covers.read(path))
     }
 
     @Test

@@ -221,11 +221,11 @@ private fun CategorySettings(
 // How far along is only known while new folders are first read.
 @Composable
 private fun ScanProgress(progress: ImportProgress?, modifier: Modifier = Modifier) {
-    if (progress == null) {
+    if (progress == null || progress.isLooking) {
         LinearProgressIndicator(modifier, trackColor = LocalProgressTrack.current)
     } else {
         LinearProgressIndicator(
-            progress = { progress.done.toFloat() / progress.total.coerceAtLeast(1) },
+            progress = { progress.done.toFloat() / progress.total },
             modifier = modifier,
             trackColor = LocalProgressTrack.current
         )
@@ -307,8 +307,10 @@ private fun readingRows(uiState: SettingsUiState, actions: SettingsActions, open
 private fun libraryRows(uiState: SettingsUiState, actions: SettingsActions, open: (Choice) -> Unit): List<SettingRow> {
     val progress = uiState.scanProgress
     val rescanSummary = when {
+        progress != null && progress.isLooking -> stringResource(R.string.library_looking)
+
         progress != null ->
-            stringResource(R.string.settings_rescanning_count, progress.done + 1, progress.total)
+            stringResource(R.string.settings_rescanning_count, progress.current, progress.total)
 
         uiState.isScanning -> stringResource(R.string.settings_rescanning)
 

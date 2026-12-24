@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -104,7 +105,48 @@ class MetadataRefresherTest : ImporterTest() {
         refresher().restoreCovers()
 
         assertEquals("covers/full.jpg", database.bookDao().getById(full)?.coverPath)
-        assertEquals("covers/bare.jpg", database.bookDao().getById(bare)?.coverPath)
+        // With no cover in the book there is nothing to wait for.
+        assertNull(database.bookDao().getById(bare)?.coverPath)
+    }
+
+    @Test
+    fun `reads the covers of imported books once their files are there, and a book without one only once`() = runTest {
+        val covered = database.bookDao().insert(book(uri = "picker:a").copy(coverPath = COVER_PENDING))
+        val bare = database.bookDao().insert(book(uri = "picker:b").copy(coverPath = COVER_PENDING))
+        val missing = database.bookDao().insert(
+            book(uri = "picker:c").copy(coverPath = COVER_PENDING, isMissing = true)
+        )
+        metadata.add("picker:a", cover = byteArrayOf(1))
+        metadata.add("picker:b")
+        val refresher = refresher()
+        val steps = mutableListOf<Pair<Int, Int>>()
+
+        refresher.restoreCovers { done, total -> steps += done to total }
+
+        assertEquals("covers/0.jpg", database.bookDao().getById(covered)?.coverPath)
+        assertNull(database.bookDao().getById(bare)?.coverPath)
+        assertEquals(COVER_PENDING, database.bookDao().getById(missing)?.coverPath)
+        assertEquals(listOf(0 to 2, 1 to 2), steps)
+
+        steps.clear()
+        refresher.restoreCovers { done, total -> steps += done to total }
+        assertTrue(steps.isEmpty())
+    }
+
+    @Test
+    fun `repairs a library imported before covers were marked`() = runTest {
+        val found = database.bookDao().insert(book(uri = "picker:found"))
+        val missing = database.bookDao().insert(book(uri = "picker:missing").copy(isMissing = true))
+        val kept = database.bookDao().insert(
+            book(uri = "picker:kept").copy(isMissing = true, coverPath = "covers/kept.jpg")
+        )
+        metadata.add("picker:found", cover = byteArrayOf(1))
+
+        refresher().refreshOutdated()
+
+        assertEquals("covers/0.jpg", database.bookDao().getById(found)?.coverPath)
+        assertEquals(COVER_PENDING, database.bookDao().getById(missing)?.coverPath)
+        assertEquals("covers/kept.jpg", database.bookDao().getById(kept)?.coverPath)
     }
 
     @Test

@@ -443,7 +443,7 @@ private fun LibraryContent(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ImportProgressLine(progress: ImportProgress, modifier: Modifier = Modifier) {
-    if (progress.total == 1) {
+    if (progress.total <= 1) {
         LinearWavyProgressIndicator(modifier = modifier.fillMaxWidth(), trackColor = LocalProgressTrack.current)
     } else {
         LinearWavyProgressIndicator(
@@ -455,14 +455,15 @@ private fun ImportProgressLine(progress: ImportProgress, modifier: Modifier = Mo
 }
 
 @Composable
-private fun importSubtitle(progress: ImportProgress): String = if (progress.total == 1) {
-    stringResource(R.string.library_importing)
-} else {
-    // The book being read counts, so a first one shows as 1 of n.
-    pluralStringResource(
+private fun importSubtitle(progress: ImportProgress): String = when {
+    progress.isLooking -> stringResource(R.string.library_looking)
+
+    progress.total == 1 -> stringResource(R.string.library_importing)
+
+    else -> pluralStringResource(
         R.plurals.library_importing_progress,
         progress.total,
-        (progress.done + 1).coerceAtMost(progress.total),
+        progress.current,
         progress.total
     )
 }

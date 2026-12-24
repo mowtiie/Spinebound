@@ -88,6 +88,24 @@ class BookImporterTest : ImporterTest() {
     }
 
     @Test
+    fun `relinking an imported book under a new uri reads its cover`() = runTest {
+        val id = database.bookDao().insert(
+            book(uri = "picker:old").copy(
+                author = "George Eliot",
+                fileSize = 100,
+                isMissing = true,
+                coverPath = COVER_PENDING
+            )
+        )
+        metadata.add("picker:new", cover = byteArrayOf(1))
+
+        val outcome = importer.import(documents.file("picker:new"), folderId = null)
+
+        assertEquals(ImportOutcome.RELINKED, outcome)
+        assertEquals("covers/0.jpg", database.bookDao().getById(id)?.coverPath)
+    }
+
+    @Test
     fun `identical files in one batch are added once`() = runTest {
         val outcomes = importer.importAll(
             listOf(

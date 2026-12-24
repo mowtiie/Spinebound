@@ -16,7 +16,23 @@ class ImportTracker @Inject constructor() {
     private val mutableState = MutableStateFlow(ImportState())
     val state: StateFlow<ImportState> = mutableState.asStateFlow()
 
-    fun onProgress(progress: ImportProgress?) = mutableState.update { it.copy(progress = progress) }
+    // Kept apart, so that either job can finish without hiding the other's progress.
+    private var fileProgress: ImportProgress? = null
+    private var scanProgress: ImportProgress? = null
+
+    @Synchronized
+    fun onFileProgress(progress: ImportProgress?) {
+        fileProgress = progress
+        showProgress()
+    }
+
+    @Synchronized
+    fun onScanProgress(progress: ImportProgress?) {
+        scanProgress = progress
+        showProgress()
+    }
+
+    private fun showProgress() = mutableState.update { it.copy(progress = fileProgress ?: scanProgress) }
 
     fun onFinished(summary: ImportSummary) = mutableState.update {
         val combined = (it.summary ?: ImportSummary()) + summary

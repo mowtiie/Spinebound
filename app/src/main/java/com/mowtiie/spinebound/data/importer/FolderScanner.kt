@@ -19,6 +19,10 @@ class FolderScanner @Inject constructor(
     // A folder that was never scanned has just been added: it gets progress and a full summary. Later scans
     // only report new books. This is decided here, from the data, so it holds whichever job gets there first.
     suspend fun scan(onProgress: (ImportProgress) -> Unit): ImportSummary {
+        // Noted before anything is marked as found, so that a new folder can count what it brought back.
+        val missingAtStart = bookDao.getAll().filter { it.isMissing && !it.isRemoved }.map { it.id }.toSet()
+        if (folderDao.getAll().any { it.lastScannedAt == null }) onProgress(ImportProgress(0, 0))
+
         checkSingleFiles()
 
         var summary = ImportSummary()
@@ -62,7 +66,18 @@ class FolderScanner @Inject constructor(
             PendingFolder(folder, newFiles.values.toList())
         }
 
-        val total = scans.filter { it.folder.lastScannedAt == null }.sumOf { it.newFiles.size }
+        val inNewFolders = listings
+            .filter { (folder, _) -> folder.lastScannedAt == null }
+            .flatMap { (_, listed) -> listed.keys }
+            .toSet()
+        // Found by the checks above, so these never reach the importer. Only their covers are left to read.
+        val found = bookDao.getAll().count {
+            it.id in missingAtStart && !it.isRemoved && !it.isMissing &&
+                documentSource.documentKey(it.uri) in inNewFolders
+        }
+        summary += ImportSummary(found = found)
+
+        val total = found + scans.filter { it.folder.lastScannedAt == null }.sumOf { it.newFiles.size }
         var done = 0
         for ((folder, newFiles) in scans) {
             val isFirstScan = folder.lastScannedAt == null
@@ -79,6 +94,7 @@ class FolderScanner @Inject constructor(
             // Only now, so an interrupted first scan is still reported as one when it resumes.
             folderDao.update(folder.copy(lastScannedAt = clock.now()))
         }
+        if (total > 0) onProgress(ImportProgress(done, total))
         return summary
     }
 
@@ -102,7 +118,8 @@ class FolderScanner @Inject constructor(
 }
 
 fun ImportOutcome.toSummary(): ImportSummary = when (this) {
-    ImportOutcome.ADDED, ImportOutcome.RESTORED, ImportOutcome.RELINKED -> ImportSummary(added = 1)
+    ImportOutcome.ADDED, ImportOutcome.RESTORED -> ImportSummary(added = 1)
+    ImportOutcome.RELINKED -> ImportSummary(found = 1)
     ImportOutcome.DUPLICATE -> ImportSummary(skipped = 1)
     ImportOutcome.FAILED -> ImportSummary(failed = 1)
 }

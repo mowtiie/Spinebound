@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The message after adding books says how many were found again in your library, apart from the ones added.
+
+### Fixed
+
+- Covers stayed blank after importing a library and then adding its files or folders. Libraries already affected are repaired.
+- Adding a folder after importing a library showed no progress and no message.
+
 ## [1.3] - 2026-12-23
 
 ### Added

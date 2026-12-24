@@ -26,7 +26,10 @@ class FakeDocumentSource : DocumentSource {
 
     val held = mutableSetOf<String>()
 
+    var onTakePermission: () -> Unit = {}
+
     override fun takePermission(uri: String): PermissionResult {
+        onTakePermission()
         if (permissionResult == PermissionResult.GRANTED) held += uri
         return permissionResult
     }

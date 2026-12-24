@@ -1,29 +1,40 @@
 package com.mowtiie.spinebound.data.repository
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.DatabaseTest
 import com.mowtiie.spinebound.data.importer.BookImporter
+import com.mowtiie.spinebound.data.importer.COVER_PENDING
 import com.mowtiie.spinebound.data.importer.ImportTracker
 import com.mowtiie.spinebound.data.importer.LibraryLock
+import com.mowtiie.spinebound.data.importer.MetadataRefresher
 import com.mowtiie.spinebound.data.importer.PermissionResult
 import com.mowtiie.spinebound.data.importer.ScanScheduler
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.fake.FakeCoverStore
 import com.mowtiie.spinebound.fake.FakeDocumentSource
 import com.mowtiie.spinebound.fake.FakeMetadataReader
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class ImportRepositoryTest : DatabaseTest() {
     private val documents = FakeDocumentSource()
     private val metadata = FakeMetadataReader()
     private val tracker = ImportTracker()
+    private val covers = FakeCoverStore()
+
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
     private val scheduled = MutableStateFlow(emptyList<Boolean>())
 
     private val repository by lazy {
@@ -33,12 +44,13 @@ class ImportRepositoryTest : DatabaseTest() {
                 database.watchedFolderDao(),
                 documents,
                 metadata,
-                FakeCoverStore(),
+                covers,
                 Clock(),
                 LibraryLock()
             )
         DefaultImportRepository(
             importer,
+            database.bookDao(),
             documents,
             DefaultFolderRepository(
                 database.watchedFolderDao(),
@@ -48,6 +60,16 @@ class ImportRepositoryTest : DatabaseTest() {
                 Dispatchers.Unconfined
             ),
             tracker,
+            MetadataRefresher(
+                database.bookDao(),
+                database.bookEditsDao(),
+                metadata,
+                covers,
+                PreferenceDataStoreFactory.create(
+                    produceFile = { File(temporaryFolder.root, "import.preferences_pb") }
+                ),
+                LibraryLock()
+            ),
             object : ScanScheduler {
                 override fun schedule(afterRunning: Boolean) {
                     scheduled.update { it + afterRunning }
@@ -61,6 +83,29 @@ class ImportRepositoryTest : DatabaseTest() {
 
     // The import finishes on Room's threads, so wait for the summary to appear.
     private suspend fun summary(): ImportSummary? = tracker.state.first { it.summary != null }.summary
+
+    @Test
+    fun `picking the files of imported books reads their covers and counts them as found`() = runTest {
+        database.bookDao().insert(book(uri = "picker:a").copy(isMissing = true, coverPath = COVER_PENDING))
+        documents.file("picker:a")
+        metadata.add("picker:a", cover = byteArrayOf(1))
+
+        repository.importFiles(listOf("picker:a"))
+
+        assertEquals(ImportSummary(found = 1), summary())
+        assertEquals("covers/0.jpg", database.bookDao().getAll().single().coverPath)
+    }
+
+    @Test
+    fun `books a rescan found while their files were being picked still count as found`() = runTest {
+        val id = database.bookDao().insert(book(uri = "picker:a").copy(isMissing = true))
+        documents.file("picker:a")
+        documents.onTakePermission = { runBlocking { database.bookDao().setMissing(listOf(id), false) } }
+
+        repository.importFiles(listOf("picker:a"))
+
+        assertEquals(ImportSummary(found = 1), summary())
+    }
 
     @Test
     fun `releases the permission of broken files and keeps it for added books`() = runTest {

@@ -13,7 +13,9 @@ import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.importer.PermissionResult
 import com.mowtiie.spinebound.data.importer.isFolderDocument
+import com.mowtiie.spinebound.data.importer.needsCover
 import com.mowtiie.spinebound.data.importer.releaseUnusedFolderPermissions
+import com.mowtiie.spinebound.data.importer.setReadCover
 import com.mowtiie.spinebound.data.network.FetchedCover
 import com.mowtiie.spinebound.data.network.OnlineCoverFinder
 import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
@@ -276,7 +278,8 @@ class DefaultBookRepository @Inject constructor(
             PermissionResult.GRANTED -> Unit
         }
         val document = documentSource.info(uri)
-        if (document == null || metadataReader.read(uri) == null) {
+        val metadata = document?.let { metadataReader.read(uri) }
+        if (document == null || metadata == null) {
             if (uri != book.uri && sameFile.none { it.uri == uri }) documentSource.releasePermission(uri)
             return RelocateResult.FAILED
         }
@@ -289,6 +292,7 @@ class DefaultBookRepository @Inject constructor(
         }
         // The file is now one the user picked, so it no longer follows a folder.
         bookDao.updateLocation(id, uri, document.size, folderId = null)
+        if (coverStore.needsCover(book.coverPath)) bookDao.setReadCover(coverStore, id, metadata.cover)
         if (book.uri != uri) documentSource.releasePermission(book.uri)
         return RelocateResult.RELOCATED
     }

@@ -3,6 +3,7 @@ package com.mowtiie.spinebound.data.importer
 import android.content.Context
 import androidx.core.net.toUri
 import com.mowtiie.spinebound.core.IoDispatcher
+import com.mowtiie.spinebound.data.db.dao.BookDao
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -10,6 +11,17 @@ import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+
+// Stands for a cover not read yet, as after an import: the backup file carries none.
+const val COVER_PENDING = "pending"
+
+internal suspend fun CoverStore.needsCover(path: String?): Boolean =
+    path != null && (path == COVER_PENDING || !exists(path))
+
+// With no cover to read the book stops waiting for one. A cover that cannot be written is tried again later.
+internal suspend fun BookDao.setReadCover(coverStore: CoverStore, id: Long, cover: ByteArray?) {
+    if (cover == null) setCoverPath(id, null) else coverStore.save(cover)?.let { setCoverPath(id, it) }
+}
 
 interface CoverStore {
     // Returns the path of the saved file, or null if it could not be written.

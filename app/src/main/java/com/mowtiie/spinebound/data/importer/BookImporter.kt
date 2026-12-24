@@ -94,8 +94,9 @@ class BookImporter @Inject constructor(
             next = maxOf(next, position)
             while (next < documents.size && next < position + READ_AHEAD) {
                 val uri = documents[next].uri
-                // A file the library already holds is not read again.
-                if (index.findByKey(documentSource.documentKey(uri)) == null) {
+                // A file the library already holds is not read again, unless its cover is still wanted.
+                val held = index.findByKey(documentSource.documentKey(uri))
+                if (held == null || held.book.coverPath == COVER_PENDING) {
                     reads[next] = scope.async { metadataReader.read(uri) }
                 }
                 next++
@@ -122,7 +123,9 @@ class BookImporter @Inject constructor(
             if (entry.isPending) return ImportOutcome.DUPLICATE
             val current = bookDao.getById(entry.book.id)
             if (current != null && documentSource.documentKey(current.uri) == key) {
-                return reuse(current, document, folderId, isNewFolder, index)
+                return reuse(current, document, folderId, isNewFolder, index) {
+                    read?.await() ?: metadataReader.read(document.uri)
+                }
             }
             index.remove(entry)
         }
@@ -137,7 +140,7 @@ class BookImporter @Inject constructor(
             if (current != null && current.fileSize == document.size && current.title == title &&
                 current.author == metadata.author
             ) {
-                return reuse(current, document, folderId, isNewFolder, index)
+                return reuse(current, document, folderId, isNewFolder, index) { metadata }
             }
             index.remove(entry)
         }
@@ -215,7 +218,8 @@ class BookImporter @Inject constructor(
         document: DocumentInfo,
         folderId: Long?,
         isNewFolder: Boolean,
-        index: BookIndex
+        index: BookIndex,
+        readMetadata: suspend () -> PublicationMetadata?
     ): ImportOutcome {
         // The folder check is not made for every file, and a book cannot be moved into a folder that is gone.
         if (folderId != null && !isWatched(folderId)) return ImportOutcome.DUPLICATE
@@ -230,6 +234,9 @@ class BookImporter @Inject constructor(
         }
         bookDao.updateLocation(book.id, document.uri, document.size, folderId)
         if (outcome == ImportOutcome.RESTORED) bookDao.setRemoved(listOf(book.id), false)
+        if (book.coverPath == COVER_PENDING) {
+            readMetadata()?.let { bookDao.setReadCover(coverStore, book.id, it.cover) }
+        }
         if (book.uri != document.uri) documentSource.releasePermission(book.uri)
         index.add(book.copy(uri = document.uri, fileSize = document.size, folderId = folderId), isPending = false)
         return outcome

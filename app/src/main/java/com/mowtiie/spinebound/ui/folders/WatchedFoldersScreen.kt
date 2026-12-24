@@ -120,13 +120,21 @@ fun WatchedFoldersScreen(
                 .padding(innerPadding)
         ) {
             uiState.progress?.let { progress ->
-                LinearProgressIndicator(
-                    progress = { progress.done.toFloat() / progress.total.coerceAtLeast(1) },
-                    modifier = Modifier.fillMaxWidth(),
-                    trackColor = LocalProgressTrack.current
-                )
+                if (progress.isLooking) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = LocalProgressTrack.current)
+                } else {
+                    LinearProgressIndicator(
+                        progress = { progress.done.toFloat() / progress.total },
+                        modifier = Modifier.fillMaxWidth(),
+                        trackColor = LocalProgressTrack.current
+                    )
+                }
                 Text(
-                    text = stringResource(R.string.library_importing_count, progress.done + 1, progress.total),
+                    text = if (progress.isLooking) {
+                        stringResource(R.string.library_looking)
+                    } else {
+                        stringResource(R.string.library_importing_count, progress.current, progress.total)
+                    },
                     modifier = Modifier.padding(horizontal = margin, vertical = 4.dp),
                     style = MaterialTheme.typography.labelMedium
                 )

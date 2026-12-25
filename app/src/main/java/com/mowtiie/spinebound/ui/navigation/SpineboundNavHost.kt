@@ -137,6 +137,7 @@ fun SpineboundNavHost(
                     composable<Settings> { entry ->
                         SettingsPanes(
                             onOpenScreen = { navController.navigateFrom(entry, it) },
+                            onShowLibrary = { navController.navigateTo(TopLevelDestination.LIBRARY) },
                             onMenuClick = onMenuClick
                         )
                     }

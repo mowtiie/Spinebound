@@ -27,15 +27,13 @@ class FolderScanWorker @AssistedInject constructor(
             }
             // After the scan, which is what finds restored books readable again. For a newly added folder their
             // covers are part of the import being shown, so the message waits for them.
-            val imported = progress?.done
-            if (imported == null) {
+            val isNewFolder = progress != null
+            if (!isNewFolder) {
                 tracker.onFinished(summary)
                 tracker.onScanProgress(null)
-                refresher.restoreCovers()
-            } else {
-                refresher.restoreCovers { done, total ->
-                    tracker.onScanProgress(ImportProgress(imported + done, imported + total))
-                }
+            }
+            refresher.restoreCovers(counted = progress)
+            if (isNewFolder) {
                 tracker.onScanProgress(null)
                 tracker.onFinished(summary)
             }

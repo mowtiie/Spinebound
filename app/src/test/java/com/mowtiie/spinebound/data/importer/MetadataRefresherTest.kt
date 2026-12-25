@@ -2,8 +2,15 @@ package com.mowtiie.spinebound.data.importer
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.mowtiie.spinebound.data.db.entity.BookEditsEntity
+import com.mowtiie.spinebound.data.readium.PublicationMetadata
+import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
+import com.mowtiie.spinebound.domain.model.ImportProgress
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -19,16 +26,19 @@ class MetadataRefresherTest : ImporterTest() {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
 
-    private fun TestScope.refresher() = MetadataRefresher(
+    private val tracker = ImportTracker()
+
+    private fun TestScope.refresher(reader: PublicationMetadataReader = metadata) = MetadataRefresher(
         database.bookDao(),
         database.bookEditsDao(),
-        metadata,
+        reader,
         covers,
         PreferenceDataStoreFactory.create(
             scope = TestScope(UnconfinedTestDispatcher(testScheduler)).backgroundScope,
             produceFile = { File(temporaryFolder.root, "refresh.preferences_pb") }
         ),
-        lock
+        lock,
+        tracker
     )
 
     @Test
@@ -119,18 +129,70 @@ class MetadataRefresherTest : ImporterTest() {
         metadata.add("picker:a", cover = byteArrayOf(1))
         metadata.add("picker:b")
         val refresher = refresher()
-        val steps = mutableListOf<Pair<Int, Int>>()
+        val steps = mutableListOf<ImportProgress?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            tracker.state.collect { steps += it.progress }
+        }
 
-        refresher.restoreCovers { done, total -> steps += done to total }
+        refresher.restoreCovers()
 
         assertEquals("covers/0.jpg", database.bookDao().getById(covered)?.coverPath)
         assertNull(database.bookDao().getById(bare)?.coverPath)
         assertEquals(COVER_PENDING, database.bookDao().getById(missing)?.coverPath)
-        assertEquals(listOf(0 to 2, 1 to 2), steps)
+        assertEquals(
+            listOf(null, ImportProgress(0, 2), ImportProgress(1, 2), ImportProgress(2, 2), null),
+            steps
+        )
 
         steps.clear()
-        refresher.restoreCovers { done, total -> steps += done to total }
+        refresher.restoreCovers()
         assertTrue(steps.isEmpty())
+    }
+
+    @Test
+    fun `reads covers four at once, and two runs together read each book once`() = runTest {
+        var reading = 0
+        var mostAtOnce = 0
+        val reads = mutableListOf<String>()
+        val slow = object : PublicationMetadataReader by metadata {
+            override suspend fun read(uri: String): PublicationMetadata? {
+                mostAtOnce = maxOf(mostAtOnce, ++reading)
+                reads += uri
+                delay(100)
+                reading--
+                return metadata.read(uri)
+            }
+        }
+        val uris = (1..20).map { "picker:$it" }
+        uris.forEach {
+            database.bookDao().insert(book(uri = it).copy(coverPath = COVER_PENDING))
+            metadata.add(it, cover = byteArrayOf(1))
+        }
+        val refresher = refresher(slow)
+
+        listOf(async { refresher.restoreCovers() }, async { refresher.restoreCovers() }).awaitAll()
+
+        assertEquals(4, mostAtOnce)
+        assertEquals(uris.sorted(), reads.sorted())
+        assertTrue(books().none { it.coverPath == COVER_PENDING })
+    }
+
+    @Test
+    fun `a cover that cannot be read is tried again without showing progress`() = runTest {
+        val id = database.bookDao().insert(book(uri = "picker:broken").copy(coverPath = COVER_PENDING))
+        val refresher = refresher()
+        refresher.restoreCovers()
+        val shown = mutableListOf<ImportProgress?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            tracker.state.collect { shown += it.progress }
+        }
+
+        refresher.restoreCovers()
+        assertEquals(listOf(null), shown)
+
+        metadata.add("picker:broken", cover = byteArrayOf(1))
+        refresher.restoreCovers()
+        assertEquals("covers/0.jpg", database.bookDao().getById(id)?.coverPath)
     }
 
     @Test

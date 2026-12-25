@@ -68,7 +68,8 @@ class ImportRepositoryTest : DatabaseTest() {
                 PreferenceDataStoreFactory.create(
                     produceFile = { File(temporaryFolder.root, "import.preferences_pb") }
                 ),
-                LibraryLock()
+                LibraryLock(),
+                tracker
             ),
             object : ScanScheduler {
                 override fun schedule(afterRunning: Boolean) {

@@ -1,10 +1,13 @@
 package com.mowtiie.spinebound.data.backup
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.entity.BookEditsEntity
 import com.mowtiie.spinebound.data.importer.COVER_PENDING
 import com.mowtiie.spinebound.data.importer.ImportOutcome
 import com.mowtiie.spinebound.data.importer.ImporterTest
+import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
+import com.mowtiie.spinebound.data.preferences.DefaultAppPreferencesRepository
 import com.mowtiie.spinebound.data.repository.CLEARED_SERIES_INDEX
 import com.mowtiie.spinebound.data.repository.DefaultHighlightRepository
 import com.mowtiie.spinebound.domain.model.AppSettings
@@ -43,9 +46,12 @@ import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeAutoBackupScheduler
 import com.mowtiie.spinebound.fake.FakeBackupPreferencesRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
+import java.io.File
 import java.lang.reflect.Modifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -54,7 +60,9 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class BackupRepositoryTest : ImporterTest() {
     private class FakeBackupFiles : BackupFiles {
@@ -75,6 +83,9 @@ class BackupRepositoryTest : ImporterTest() {
         override suspend fun delete(uri: String) = Unit
     }
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val files = FakeBackupFiles()
     private val appPreferences = FakeAppPreferencesRepository()
     private val readerPreferences = FakeReaderPreferencesRepository()
@@ -84,23 +95,25 @@ class BackupRepositoryTest : ImporterTest() {
 
     @Before
     fun createRepository() {
-        repository = DefaultBackupRepository(
-            database,
-            database.bookDao(),
-            database.bookEditsDao(),
-            database.bookmarkDao(),
-            database.highlightDao(),
-            appPreferences,
-            readerPreferences,
-            backupPreferences,
-            scheduler,
-            documents,
-            files,
-            Clock(),
-            lock,
-            Dispatchers.Unconfined
-        )
+        repository = repositoryWith(appPreferences)
     }
+
+    private fun repositoryWith(appPreferences: AppPreferencesRepository) = DefaultBackupRepository(
+        database,
+        database.bookDao(),
+        database.bookEditsDao(),
+        database.bookmarkDao(),
+        database.highlightDao(),
+        appPreferences,
+        readerPreferences,
+        backupPreferences,
+        scheduler,
+        documents,
+        files,
+        Clock(),
+        lock,
+        Dispatchers.Unconfined
+    )
 
     private suspend fun bookmarks() = database.bookmarkDao().getAll()
 
@@ -450,6 +463,31 @@ class BackupRepositoryTest : ImporterTest() {
         // The brightness belongs to this device's screen.
         assertEquals(reader.copy(brightness = null), readerPreferences.settings.value)
     }
+
+    @Test
+    fun `the library's filters, grouping, order and layout come back into the stored preferences`() = runTest {
+        val here = storedPreferences("here")
+        here.setLibraryFilters(setOf(BookStatus.READING, BookStatus.FINISHED))
+        here.setLibraryFavoritesOnly(true)
+        here.setLibraryGroup(GroupLevel(GroupField.AUTHOR, "Jane Austen"))
+        here.setLibrarySort(BookSort.TITLE)
+        here.setLibrarySortDirection(SortDirection.DESCENDING)
+        here.setLibraryLayout(LibraryLayout.DETAILS)
+        val exported = here.settings.first()
+        repositoryWith(here).export("file:backup")
+
+        val there = storedPreferences("there")
+        repositoryWith(there).import("file:backup")
+
+        assertEquals(exported, there.settings.first())
+    }
+
+    private fun TestScope.storedPreferences(name: String) = DefaultAppPreferencesRepository(
+        PreferenceDataStoreFactory.create(
+            scope = TestScope(UnconfinedTestDispatcher(testScheduler)).backgroundScope,
+            produceFile = { File(folder.root, "$name.preferences_pb") }
+        )
+    )
 
     private fun <T : Any> assertAllChanged(changed: T, defaults: T, except: Set<String>) {
         changed.javaClass.declaredFields

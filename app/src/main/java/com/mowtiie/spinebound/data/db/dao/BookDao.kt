@@ -5,13 +5,61 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.mowtiie.spinebound.data.db.entity.BookEntity
 import kotlinx.coroutines.flow.Flow
 import org.readium.r2.shared.publication.Locator
 
+// A book found again: where it is now, and what goes with that.
+data class BookRelink(
+    val id: Long,
+    val uri: String,
+    val fileSize: Long,
+    val folderId: Long?,
+    // True for a removed book coming back, false for a missing one.
+    val restores: Boolean,
+    val coverChange: CoverChange? = null
+)
+
+// The cover to set, as long as the book still has the one it had when this one was read.
+data class CoverChange(val id: Long, val previous: String?, val coverPath: String?)
+
 @Dao
 interface BookDao {
+    // One transaction, so the library is observed once for the whole group. Returns the books changed: one that
+    // meanwhile stopped waiting to be found is left alone.
+    @Transaction
+    suspend fun relink(relinks: List<BookRelink>): Set<Long> {
+        val applied = mutableSetOf<Long>()
+        for (relink in relinks) {
+            val book = getById(relink.id) ?: continue
+            val isWaiting = if (relink.restores) book.isRemoved else !book.isRemoved && book.isMissing
+            // The address may have gone to another book since this one was matched.
+            if (!isWaiting || isUriTaken(relink.uri, relink.id)) continue
+            updateLocation(relink.id, relink.uri, relink.fileSize, relink.folderId)
+            if (relink.restores) setRemoved(listOf(relink.id), false)
+            relink.coverChange?.takeIf { it.previous == book.coverPath }?.let { setCoverPath(relink.id, it.coverPath) }
+            applied += relink.id
+        }
+        return applied
+    }
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM ${BookEntity.TABLE_NAME} WHERE ${BookEntity.COLUMN_URI} = :uri AND " +
+            "${BookEntity.COLUMN_ID} != :id)"
+    )
+    suspend fun isUriTaken(uri: String, id: Long): Boolean
+
+    // Returns the changes made, again in one transaction.
+    @Transaction
+    suspend fun setCovers(changes: List<CoverChange>): List<CoverChange> = changes.filter { change ->
+        val book = getById(change.id)
+        if (book == null || book.coverPath != change.previous) return@filter false
+        setCoverPath(change.id, change.coverPath)
+        true
+    }
+
     @Query(
         "SELECT * FROM ${BookEntity.TABLE_NAME} WHERE ${BookEntity.COLUMN_IS_REMOVED} = 0 " +
             "ORDER BY ${BookEntity.COLUMN_ADDED_AT} DESC"

@@ -66,8 +66,9 @@ class DefaultImportRepository @Inject constructor(
                         importGroup(group, missing) { tracker.onFileProgress(ImportProgress(done + it, uris.size)) }
                     done += group.size
                 }
+                tracker.onFileProgress(null)
                 // Books found again after a library import may still be waiting for their covers.
-                refresher.restoreCovers { read, total -> tracker.onFileProgress(ImportProgress(read, total)) }
+                refresher.restoreCovers()
             } finally {
                 tracker.onFileProgress(null)
                 tracker.onFinished(summary)

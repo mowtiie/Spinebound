@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.data.importer
 
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.dao.BookDao
+import com.mowtiie.spinebound.data.db.dao.BookRelink
 import com.mowtiie.spinebound.data.db.entity.BookEntity
 import com.mowtiie.spinebound.data.readium.PublicationMetadata
 import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
@@ -151,6 +152,80 @@ class BookImporterTest : ImporterTest() {
 
         assertEquals(readsForFive, reads)
         assertEquals(65, books().size)
+    }
+
+    @Test
+    fun `a book that stops waiting before it is written counts as a duplicate and keeps what it had`() = runTest {
+        val real = database.bookDao()
+        val id = real.insert(
+            BookEntity(
+                uri = "tree:old",
+                title = "Book",
+                author = "George Eliot",
+                coverPath = COVER_PENDING,
+                fileSize = 100,
+                addedAt = 1,
+                isMissing = true
+            )
+        )
+        // Found by someone else between being matched and being written.
+        val overtaken = object : BookDao by real {
+            override suspend fun relink(relinks: List<BookRelink>): Set<Long> {
+                real.updateLocation(id, "tree:elsewhere", 100, null)
+                return real.relink(relinks)
+            }
+        }
+        metadata.add("tree:new", title = "Book", cover = byteArrayOf(1))
+        documents.held += "tree:old"
+        val overtakenImporter =
+            BookImporter(overtaken, database.watchedFolderDao(), documents, metadata, covers, Clock(), lock)
+
+        val outcomes = overtakenImporter.importAll(listOf(documents.file("tree:new")), folderId = null)
+
+        assertEquals(listOf(ImportOutcome.DUPLICATE), outcomes)
+        assertEquals("tree:elsewhere", real.getById(id)?.uri)
+        assertEquals(COVER_PENDING, real.getById(id)?.coverPath)
+        assertTrue("tree:old" in documents.held)
+        assertFalse(covers.exists("covers/0.jpg"))
+    }
+
+    @Test
+    fun `books found again are written in groups, with their covers`() = runTest {
+        val groups = mutableListOf<Int>()
+        val real = database.bookDao()
+        val countingDao = object : BookDao by real {
+            override suspend fun relink(relinks: List<BookRelink>): Set<Long> {
+                groups += relinks.size
+                return real.relink(relinks)
+            }
+        }
+        (1..40).forEach {
+            real.insert(
+                BookEntity(
+                    uri = "tree:old$it",
+                    title = "Book $it",
+                    author = "George Eliot",
+                    coverPath = COVER_PENDING,
+                    fileSize = 100,
+                    addedAt = 1,
+                    isMissing = true
+                )
+            )
+        }
+        val moved = (1..40).map {
+            metadata.add("tree:new$it", title = "Book $it", cover = byteArrayOf(1))
+            documents.file("tree:new$it")
+        }
+        documents.held += (1..40).map { "tree:old$it" }
+        val countingImporter =
+            BookImporter(countingDao, database.watchedFolderDao(), documents, metadata, covers, Clock(), lock)
+
+        val outcomes = countingImporter.importAll(moved, folderId = null)
+
+        assertEquals(List(40) { ImportOutcome.RELINKED }, outcomes)
+        assertEquals(listOf(4, 25, 11), groups)
+        assertTrue(books().all { !it.isMissing && it.uri.startsWith("tree:new") && it.coverPath != COVER_PENDING })
+        assertTrue(documents.held.none { it.startsWith("tree:old") })
     }
 
     @Test

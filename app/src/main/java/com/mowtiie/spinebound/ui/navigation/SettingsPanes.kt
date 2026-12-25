@@ -29,7 +29,12 @@ private enum class SettingsPage(val route: Any) {
 
 // Beside the categories where there are two panes; a screen of its own otherwise.
 @Composable
-fun SettingsPanes(onOpenScreen: (Any) -> Unit, onMenuClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun SettingsPanes(
+    onOpenScreen: (Any) -> Unit,
+    onShowLibrary: () -> Unit,
+    onMenuClick: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
     val isWide = hasRoomForTwoPanes()
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val currentOnOpenScreen by rememberUpdatedState(onOpenScreen)
@@ -54,6 +59,7 @@ fun SettingsPanes(onOpenScreen: (Any) -> Unit, onMenuClick: (() -> Unit)?, modif
         onLicenseClick = { show(SettingsPage.LICENSE) },
         onReaderControlsClick = { show(SettingsPage.READER_CONTROLS) },
         onToolbarClick = { show(SettingsPage.TOOLBAR) },
+        onShowLibrary = onShowLibrary,
         modifier = modifier,
         onCategorySelected = close,
         page = shown?.let {

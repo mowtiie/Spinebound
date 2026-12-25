@@ -19,6 +19,7 @@ class ImportTracker @Inject constructor() {
     // Kept apart, so that either job can finish without hiding the other's progress.
     private var fileProgress: ImportProgress? = null
     private var scanProgress: ImportProgress? = null
+    private var coverProgress: ImportProgress? = null
 
     @Synchronized
     fun onFileProgress(progress: ImportProgress?) {
@@ -32,7 +33,14 @@ class ImportTracker @Inject constructor() {
         showProgress()
     }
 
-    private fun showProgress() = mutableState.update { it.copy(progress = fileProgress ?: scanProgress) }
+    @Synchronized
+    fun onCoverProgress(progress: ImportProgress?) {
+        coverProgress = progress
+        showProgress()
+    }
+
+    private fun showProgress() =
+        mutableState.update { it.copy(progress = fileProgress ?: scanProgress ?: coverProgress) }
 
     fun onFinished(summary: ImportSummary) = mutableState.update {
         val combined = (it.summary ?: ImportSummary()) + summary

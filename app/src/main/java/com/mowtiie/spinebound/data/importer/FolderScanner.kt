@@ -7,6 +7,11 @@ import com.mowtiie.spinebound.data.db.entity.WatchedFolderEntity
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import javax.inject.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class FolderScanner @Inject constructor(
     private val folderDao: WatchedFolderDao,
@@ -106,12 +111,21 @@ class FolderScanner @Inject constructor(
         bookDao.setFolder(kept.map { it.id }, folder.id)
     }
 
+    private companion object {
+        const val FILES_AT_ONCE = 4
+    }
+
     private data class PendingFolder(val folder: WatchedFolderEntity, val newFiles: List<DocumentInfo>)
 
     // Folder books are checked against their folder listing; picked files have to be checked one by one.
     private suspend fun checkSingleFiles() = lock.withLock {
         val books = bookDao.getAll().filter { it.folderId == null && !it.isRemoved }
-        val (readable, unreadable) = books.partition { documentSource.info(it.uri) != null }
+        val asking = Semaphore(FILES_AT_ONCE)
+        val found = coroutineScope {
+            books.map { async { asking.withPermit { documentSource.info(it.uri) != null } } }.awaitAll()
+        }
+        val (readable, unreadable) = books.zip(found).partition { it.second }
+            .let { (yes, no) -> yes.map { it.first } to no.map { it.first } }
         bookDao.setMissing(readable.map { it.id }, false)
         bookDao.setMissing(unreadable.map { it.id }, true)
     }

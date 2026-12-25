@@ -2,6 +2,7 @@ package com.mowtiie.spinebound.data.importer
 
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.dao.BookDao
+import com.mowtiie.spinebound.data.db.dao.BookRelink
 import com.mowtiie.spinebound.data.db.dao.WatchedFolderDao
 import com.mowtiie.spinebound.data.db.entity.BookEntity
 import com.mowtiie.spinebound.data.readium.PublicationMetadata
@@ -61,7 +62,7 @@ class BookImporter @Inject constructor(
                     }
                     // The first few books are written early, so that something shows straight away.
                     val groupSize = if (batch.hasWritten) WRITE_GROUP_SIZE else FIRST_GROUP_SIZE
-                    if (batch.pending.size >= groupSize) lock.withLock { flush(batch, folderId) }
+                    if (batch.pending.size + batch.relinks.size >= groupSize) lock.withLock { flush(batch, folderId) }
                 }
                 reads.cancel()
             }
@@ -74,9 +75,13 @@ class BookImporter @Inject constructor(
     // A new book waits here, with the place of its outcome, until the group is written.
     private class PendingBook(val slot: Int, val book: BookEntity)
 
+    // A book found again waits in the same way.
+    private class PendingRelink(val slot: Int, val previousUri: String, val relink: BookRelink)
+
     private class Batch {
         val outcomes = mutableListOf<ImportOutcome>()
         val pending = mutableListOf<PendingBook>()
+        val relinks = mutableListOf<PendingRelink>()
         var index: BookIndex? = null
 
         // How many rows the library had when last looked at, to notice another writer.
@@ -123,7 +128,7 @@ class BookImporter @Inject constructor(
             if (entry.isPending) return ImportOutcome.DUPLICATE
             val current = bookDao.getById(entry.book.id)
             if (current != null && documentSource.documentKey(current.uri) == key) {
-                return reuse(current, document, folderId, isNewFolder, index) {
+                return reuse(current, document, folderId, isNewFolder, batch) {
                     read?.await() ?: metadataReader.read(document.uri)
                 }
             }
@@ -140,7 +145,7 @@ class BookImporter @Inject constructor(
             if (current != null && current.fileSize == document.size && current.title == title &&
                 current.author == metadata.author
             ) {
-                return reuse(current, document, folderId, isNewFolder, index) { metadata }
+                return reuse(current, document, folderId, isNewFolder, batch) { metadata }
             }
             index.remove(entry)
         }
@@ -179,6 +184,7 @@ class BookImporter @Inject constructor(
 
     // Called under the lock.
     private suspend fun flush(batch: Batch, folderId: Long?) {
+        writeRelinks(batch, folderId)
         if (batch.pending.isEmpty()) return
         val waiting = batch.pending.toList()
         batch.pending.clear()
@@ -205,6 +211,30 @@ class BookImporter @Inject constructor(
         batch.hasWritten = true
     }
 
+    private suspend fun writeRelinks(batch: Batch, folderId: Long?) {
+        if (batch.relinks.isEmpty()) return
+        val waiting = batch.relinks.toList()
+        batch.relinks.clear()
+        // A book cannot be moved into a folder that is gone.
+        val applied = if (folderId != null && !isWatched(folderId)) {
+            emptySet()
+        } else {
+            bookDao.relink(waiting.map { it.relink })
+        }
+        batch.hasWritten = true
+        for (pending in waiting) {
+            if (pending.relink.id !in applied) {
+                batch.outcomes[pending.slot] = ImportOutcome.DUPLICATE
+                pending.relink.coverChange?.coverPath?.let { coverStore.delete(it) }
+            } else {
+                // The cover is not applied if the book was given another one meanwhile.
+                val saved = pending.relink.coverChange?.coverPath
+                if (saved != null && bookDao.getById(pending.relink.id)?.coverPath != saved) coverStore.delete(saved)
+                if (pending.previousUri != pending.relink.uri) documentSource.releasePermission(pending.previousUri)
+            }
+        }
+    }
+
     // What was reported as added was not, so the outcome is corrected.
     private suspend fun discard(books: List<PendingBook>, batch: Batch) {
         for (pending in books) {
@@ -218,11 +248,11 @@ class BookImporter @Inject constructor(
         document: DocumentInfo,
         folderId: Long?,
         isNewFolder: Boolean,
-        index: BookIndex,
+        batch: Batch,
         readMetadata: suspend () -> PublicationMetadata?
     ): ImportOutcome {
-        // The folder check is not made for every file, and a book cannot be moved into a folder that is gone.
-        if (folderId != null && !isWatched(folderId)) return ImportOutcome.DUPLICATE
+        // Already on its way to another file.
+        if (batch.relinks.any { it.relink.id == book.id }) return ImportOutcome.DUPLICATE
         val outcome = when {
             // Removed by hand, only adding by hand brings a book back. Removed with its folder, adding a folder
             // does too, but a later scan of one already watched must not.
@@ -232,13 +262,27 @@ class BookImporter @Inject constructor(
 
             else -> return ImportOutcome.DUPLICATE
         }
-        bookDao.updateLocation(book.id, document.uri, document.size, folderId)
-        if (outcome == ImportOutcome.RESTORED) bookDao.setRemoved(listOf(book.id), false)
-        if (book.coverPath == COVER_PENDING) {
-            readMetadata()?.let { bookDao.setReadCover(coverStore, book.id, it.cover) }
+        val coverChange = if (book.coverPath == COVER_PENDING) {
+            readMetadata()?.let { coverStore.coverChange(book.id, book.coverPath, it.cover) }
+        } else {
+            null
         }
-        if (book.uri != document.uri) documentSource.releasePermission(book.uri)
-        index.add(book.copy(uri = document.uri, fileSize = document.size, folderId = folderId), isPending = false)
+        batch.relinks += PendingRelink(
+            slot = batch.outcomes.size,
+            previousUri = book.uri,
+            relink = BookRelink(
+                id = book.id,
+                uri = document.uri,
+                fileSize = document.size,
+                folderId = folderId,
+                restores = outcome == ImportOutcome.RESTORED,
+                coverChange = coverChange
+            )
+        )
+        batch.index?.add(
+            book.copy(uri = document.uri, fileSize = document.size, folderId = folderId),
+            isPending = false
+        )
         return outcome
     }
 

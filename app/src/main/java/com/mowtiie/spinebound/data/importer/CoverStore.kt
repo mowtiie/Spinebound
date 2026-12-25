@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.net.toUri
 import com.mowtiie.spinebound.core.IoDispatcher
 import com.mowtiie.spinebound.data.db.dao.BookDao
+import com.mowtiie.spinebound.data.db.dao.CoverChange
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -17,6 +18,12 @@ const val COVER_PENDING = "pending"
 
 internal suspend fun CoverStore.needsCover(path: String?): Boolean =
     path != null && (path == COVER_PENDING || !exists(path))
+
+// As setReadCover, for a change written later with others. Null leaves the cover as it is, to be tried again.
+internal suspend fun CoverStore.coverChange(id: Long, previous: String?, cover: ByteArray?): CoverChange? {
+    if (cover == null) return CoverChange(id, previous, null)
+    return save(cover)?.let { CoverChange(id, previous, it) }
+}
 
 // With no cover to read the book stops waiting for one. A cover that cannot be written is tried again later.
 internal suspend fun BookDao.setReadCover(coverStore: CoverStore, id: Long, cover: ByteArray?) {

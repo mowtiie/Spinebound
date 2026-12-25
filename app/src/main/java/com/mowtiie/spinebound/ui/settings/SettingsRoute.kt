@@ -32,6 +32,7 @@ fun SettingsRoute(
     onLicenseClick: () -> Unit,
     onReaderControlsClick: () -> Unit,
     onToolbarClick: () -> Unit,
+    onShowLibrary: () -> Unit,
     modifier: Modifier = Modifier,
     onCategorySelected: () -> Unit = {},
     page: (@Composable () -> Unit)? = null,
@@ -92,7 +93,11 @@ fun SettingsRoute(
             onImportClick = { importPicker.launch(arrayOf(BACKUP_TYPE, "*/*")) },
             onImportConfirmed = viewModel::onImportConfirmed,
             onImportDismissed = viewModel::onImportDismissed,
-            onShowAllBooksClick = viewModel::onShowAllBooksClick,
+            // To the library, or clearing what hides the books would show nothing for it.
+            onShowAllBooksClick = {
+                viewModel.onShowAllBooksClick()
+                onShowLibrary()
+            },
             onBackupOutcomeShown = viewModel::onBackupOutcomeShown,
             onAutoBackupChanged = { enabled ->
                 if (enabled && !uiState.autoBackup.isFolderUsable) {

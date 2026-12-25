@@ -326,7 +326,7 @@ private fun DrawerItems(current: TopLevelDestination?, onSelect: (TopLevelDestin
 }
 
 // Each place keeps its own state, and Back from any of them returns to the library.
-private fun NavHostController.navigateTo(destination: TopLevelDestination) {
+internal fun NavHostController.navigateTo(destination: TopLevelDestination) {
     navigate(destination.route) {
         popUpTo(Library) { saveState = true }
         launchSingleTop = true

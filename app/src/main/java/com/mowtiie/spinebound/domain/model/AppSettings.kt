@@ -9,8 +9,9 @@ data class AppSettings(
     val historySort: HistorySort = HistorySort.LAST_READ,
     val historySortDirection: SortDirection = historySort.defaultDirection,
     val libraryLayout: LibraryLayout = LibraryLayout.GRID,
-    // The line under each cover while the library shows only covers.
-    val showsCoverProgress: Boolean = true,
+    val progressStyle: ProgressStyle = ProgressStyle.BAR,
+    // Leaves progress off books not started, finished or missing.
+    val progressOnlyReading: Boolean = false,
     // Security settings are this device's own: a library export does not carry them.
     val appLock: Boolean = false,
     val appLockDelay: AppLockDelay = AppLockDelay.IMMEDIATELY,

@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.fake.FakeAppPreferencesRepository
@@ -54,13 +55,15 @@ class LibraryViewModelTest {
             .copy(isMissing = isMissing)
 
     @Test
-    fun `progress under covers is shown until switched off`() = runTest {
+    fun `progress is a bar until another style is chosen`() = runTest {
         val viewModel = loadedViewModel()
-        assertTrue(viewModel.uiState.value.showsCoverProgress)
+        assertEquals(ProgressStyle.BAR, viewModel.uiState.value.progressStyle)
 
-        viewModel.onCoverProgressChanged(false)
+        viewModel.onProgressStyleSelected(ProgressStyle.PERCENTAGE)
+        viewModel.onProgressOnlyReadingChanged(true)
 
-        assertFalse(viewModel.uiState.value.showsCoverProgress)
+        assertEquals(ProgressStyle.PERCENTAGE, viewModel.uiState.value.progressStyle)
+        assertTrue(viewModel.uiState.value.progressOnlyReading)
     }
 
     @Test

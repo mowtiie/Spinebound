@@ -23,6 +23,7 @@ import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.READ_ALOUD_PITCHES
 import com.mowtiie.spinebound.domain.model.READ_ALOUD_SPEEDS
 import com.mowtiie.spinebound.domain.model.ReaderAction
@@ -72,7 +73,9 @@ interface AppPreferencesRepository {
 
     suspend fun setContinueReadingCarousel(enabled: Boolean)
 
-    suspend fun setShowsCoverProgress(shown: Boolean)
+    suspend fun setProgressStyle(style: ProgressStyle)
+
+    suspend fun setProgressOnlyReading(onlyReading: Boolean)
 
     suspend fun setAppLock(enabled: Boolean)
 
@@ -175,7 +178,9 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
 
     override suspend fun setContinueReadingCarousel(enabled: Boolean) = set(CONTINUE_READING_CAROUSEL, enabled)
 
-    override suspend fun setShowsCoverProgress(shown: Boolean) = set(COVERS_SHOW_PROGRESS, shown)
+    override suspend fun setProgressStyle(style: ProgressStyle) = set(PROGRESS_STYLE, style.name)
+
+    override suspend fun setProgressOnlyReading(onlyReading: Boolean) = set(PROGRESS_ONLY_READING, onlyReading)
 
     override suspend fun setAppLock(enabled: Boolean) = set(APP_LOCK, enabled)
 
@@ -268,7 +273,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
             libraryFavoritesOnly = this[LIBRARY_FAVORITES_ONLY] ?: defaults.libraryFavoritesOnly,
             libraryGroup = groupLevel(),
             continueReadingCarousel = this[CONTINUE_READING_CAROUSEL] ?: defaults.continueReadingCarousel,
-            showsCoverProgress = this[COVERS_SHOW_PROGRESS] ?: defaults.showsCoverProgress,
+            progressStyle = enum(PROGRESS_STYLE, defaults.progressStyle),
+            progressOnlyReading = this[PROGRESS_ONLY_READING] ?: defaults.progressOnlyReading,
             appLock = this[APP_LOCK] ?: defaults.appLock,
             appLockDelay = enum(APP_LOCK_DELAY, defaults.appLockDelay),
             blockScreenshots = this[BLOCK_SCREENSHOTS] ?: defaults.blockScreenshots,
@@ -331,7 +337,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         const val KEY_LIBRARY_GROUP_VALUE = "library_group_value"
         const val KEY_CONTINUE_READING_CAROUSEL = "continue_reading_carousel"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
-        const val KEY_COVERS_SHOW_PROGRESS = "covers_show_progress"
+        const val KEY_PROGRESS_STYLE = "library_progress_style"
+        const val KEY_PROGRESS_ONLY_READING = "library_progress_only_reading"
         const val KEY_APP_LOCK = "app_lock"
         const val KEY_APP_LOCK_DELAY = "app_lock_delay"
         const val KEY_BLOCK_SCREENSHOTS = "block_screenshots"
@@ -382,7 +389,8 @@ class DefaultAppPreferencesRepository @Inject constructor(private val dataStore:
         private val GROUP_VALUE = stringPreferencesKey(KEY_LIBRARY_GROUP_VALUE)
         private val CONTINUE_READING_CAROUSEL = booleanPreferencesKey(KEY_CONTINUE_READING_CAROUSEL)
         private val KEEP_SCREEN_ON = booleanPreferencesKey(KEY_KEEP_SCREEN_ON)
-        private val COVERS_SHOW_PROGRESS = booleanPreferencesKey(KEY_COVERS_SHOW_PROGRESS)
+        private val PROGRESS_STYLE = stringPreferencesKey(KEY_PROGRESS_STYLE)
+        private val PROGRESS_ONLY_READING = booleanPreferencesKey(KEY_PROGRESS_ONLY_READING)
         private val APP_LOCK = booleanPreferencesKey(KEY_APP_LOCK)
         private val APP_LOCK_DELAY = stringPreferencesKey(KEY_APP_LOCK_DELAY)
         private val BLOCK_SCREENSHOTS = booleanPreferencesKey(KEY_BLOCK_SCREENSHOTS)

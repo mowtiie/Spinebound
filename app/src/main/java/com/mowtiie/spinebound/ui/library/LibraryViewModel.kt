@@ -13,6 +13,7 @@ import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.narrowedBy
@@ -80,7 +81,8 @@ class LibraryViewModel @Inject constructor(
             sort = settings.librarySort,
             sortDirection = settings.librarySortDirection,
             layout = settings.libraryLayout,
-            showsCoverProgress = settings.showsCoverProgress,
+            progressStyle = settings.progressStyle,
+            progressOnlyReading = settings.progressOnlyReading,
             // Nothing is looked for, or listed, until there is something to look for.
             searchResults = if (interaction.query.isBlank()) {
                 emptyList()
@@ -115,8 +117,12 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { appPreferencesRepository.setLibrarySortDirection(direction) }
     }
 
-    fun onCoverProgressChanged(shown: Boolean) {
-        viewModelScope.launch { appPreferencesRepository.setShowsCoverProgress(shown) }
+    fun onProgressStyleSelected(style: ProgressStyle) {
+        viewModelScope.launch { appPreferencesRepository.setProgressStyle(style) }
+    }
+
+    fun onProgressOnlyReadingChanged(onlyReading: Boolean) {
+        viewModelScope.launch { appPreferencesRepository.setProgressOnlyReading(onlyReading) }
     }
 
     fun onLayoutSelected(layout: LibraryLayout) {

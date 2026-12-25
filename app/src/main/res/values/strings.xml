@@ -156,7 +156,12 @@
     <string name="library_layout_list">List view</string>
     <string name="library_layout_covers">Covers only</string>
     <string name="library_layout_details">Detailed list</string>
-    <string name="library_covers_progress">Show progress</string>
+    <string name="library_progress">Progress</string>
+    <string name="library_progress_none">None</string>
+    <string name="library_progress_bar">Bar</string>
+    <string name="library_progress_percentage">Percentage</string>
+    <string name="library_progress_both">Both</string>
+    <string name="library_progress_only_reading">Only books being read</string>
     <string name="library_not_started">Not started</string>
     <string name="library_last_read">Last read %1$s</string>
     <string name="library_progress_percent">%1$d%%</string>

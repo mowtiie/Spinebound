@@ -42,6 +42,7 @@ import com.mowtiie.spinebound.domain.model.MAX_RATING
 import com.mowtiie.spinebound.domain.model.MIN_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MIN_RATING
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
@@ -396,7 +397,8 @@ private fun AppSettings.toBackup() = AppSettingsBackup(
     groupField = libraryGroup?.field?.name ?: AppSettingsBackup.NO_GROUPING,
     groupValue = libraryGroup?.value,
     railExpanded = isRailExpanded,
-    coversShowProgress = showsCoverProgress,
+    progressStyle = progressStyle.name,
+    progressOnlyReading = progressOnlyReading,
     readAloudSpeed = readAloudSpeed,
     readAloudPitch = readAloudPitch,
     readAloudVoices = readAloudVoices
@@ -456,7 +458,8 @@ private suspend fun AppSettingsBackup.applyTo(preferences: AppPreferencesReposit
     if (groupField == AppSettingsBackup.NO_GROUPING) preferences.setLibraryGroup(null)
     enumOrNull<MissingBooksBehavior>(missingBooksBehavior)?.let { preferences.setMissingBooksBehavior(it) }
     railExpanded?.let { preferences.setRailExpanded(it) }
-    coversShowProgress?.let { preferences.setShowsCoverProgress(it) }
+    enumOrNull<ProgressStyle>(progressStyle)?.let { preferences.setProgressStyle(it) }
+    progressOnlyReading?.let { preferences.setProgressOnlyReading(it) }
     readAloudSpeed?.takeIf { it.isFinite() }?.let { preferences.setReadAloudSpeed(it) }
     readAloudPitch?.takeIf { it.isFinite() }?.let { preferences.setReadAloudPitch(it) }
     readAloudVoices?.forEach { (language, voice) -> preferences.setReadAloudVoice(language, voice) }

@@ -83,6 +83,7 @@ import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.ui.components.AppBarTitle
 import com.mowtiie.spinebound.ui.components.EmptyState
@@ -330,7 +331,8 @@ fun LibraryScreen(
                 sort = uiState.sort,
                 sortDirection = uiState.sortDirection,
                 layout = uiState.layout,
-                showsCoverProgress = uiState.showsCoverProgress,
+                progressStyle = uiState.progressStyle,
+                progressOnlyReading = uiState.progressOnlyReading,
                 groupLevel = uiState.groupLevel,
                 groupValues = uiState.groupValues,
                 horizontalMargin = horizontalMargin,
@@ -342,7 +344,8 @@ fun LibraryScreen(
                 onSortSelect = actions.onSortSelected,
                 onSortDirectionSelect = actions.onSortDirectionSelected,
                 onLayoutSelect = actions.onLayoutSelected,
-                onCoverProgressChange = actions.onCoverProgressChanged,
+                onProgressStyleSelect = actions.onProgressStyleSelected,
+                onProgressOnlyReadingChange = actions.onProgressOnlyReadingChanged,
                 onDismiss = { isFilterSheetOpen = false }
             )
         }
@@ -419,7 +422,8 @@ private fun LibraryContent(
                     onClick = onClick,
                     onLongClick = actions.onSelectionToggled,
                     isCoversOnly = uiState.layout == LibraryLayout.COVERS,
-                    showsCoverProgress = uiState.showsCoverProgress,
+                    progressStyle = uiState.progressStyle,
+                    progressOnlyReading = uiState.progressOnlyReading,
                     isAtLeastMedium = isAtLeastMedium,
                     continueReading = uiState.continueReading,
                     state = gridState,
@@ -778,7 +782,7 @@ private fun LibraryScreenCoversNoProgressPreview() {
                 isLoading = false,
                 books = PREVIEW_BOOKS,
                 layout = LibraryLayout.COVERS,
-                showsCoverProgress = false
+                progressStyle = ProgressStyle.NONE
             ),
             actions = LibraryActions()
         )

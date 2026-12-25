@@ -28,6 +28,7 @@ import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MAX_FONT_SIZE
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.ReaderFont
 import com.mowtiie.spinebound.domain.model.ReaderSettings
@@ -405,7 +406,8 @@ class BackupRepositoryTest : ImporterTest() {
             libraryFavoritesOnly = true,
             libraryGroup = GroupLevel(GroupField.SERIES, "The Saga"),
             continueReadingCarousel = true,
-            showsCoverProgress = false,
+            progressStyle = ProgressStyle.BOTH,
+            progressOnlyReading = true,
             keepScreenOn = false,
             tapZones = TapZonePreset.ONE_HAND.zones,
             swipeUpAction = ReaderAction.BOOKMARK,
@@ -748,20 +750,6 @@ class BackupRepositoryTest : ImporterTest() {
         repository.import("file:backup")
 
         assertEquals(AppSettings(), appPreferences.settings.first())
-    }
-
-    @Test
-    fun `a file from before the covers progress switch leaves it as it is`() = runTest {
-        appPreferences.emit(AppSettings())
-        repository.export("file:backup")
-        files.written["file:old"] = files.written.getValue("file:backup")
-            .replace(Regex(",\\s*\"coversShowProgress\": (true|false)"), "")
-        assertFalse("coversShowProgress" in files.written.getValue("file:old"))
-        appPreferences.emit(AppSettings(showsCoverProgress = false))
-
-        repository.import("file:old")
-
-        assertFalse(appPreferences.settings.first().showsCoverProgress)
     }
 
     @Test

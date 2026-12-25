@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.ThemeMode
@@ -88,7 +89,10 @@ class FakeAppPreferencesRepository : AppPreferencesRepository {
 
     override suspend fun setKeepScreenOn(enabled: Boolean) = emit(current.copy(keepScreenOn = enabled))
 
-    override suspend fun setShowsCoverProgress(shown: Boolean) = emit(current.copy(showsCoverProgress = shown))
+    override suspend fun setProgressStyle(style: ProgressStyle) = emit(current.copy(progressStyle = style))
+
+    override suspend fun setProgressOnlyReading(onlyReading: Boolean) =
+        emit(current.copy(progressOnlyReading = onlyReading))
 
     override suspend fun setAppLock(enabled: Boolean) = emit(current.copy(appLock = enabled))
 

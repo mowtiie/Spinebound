@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- With the Covers only layout, a "Show progress" switch in Library Filter hides the progress bars.
+- Progress options in Library Filter for the Grid and Covers only layouts: a bar, a percentage, both or neither, and only on books being read if you like.
 - Search in book says what to do before anything is typed, and when nothing is found.
 - App lock: Spinebound can ask for your fingerprint, face or screen lock, at once or after a few minutes away.
 - Block screenshots, which also blocks screen recording and hides the app in recent apps.

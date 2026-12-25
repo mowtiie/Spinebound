@@ -4,6 +4,7 @@ import com.mowtiie.spinebound.domain.model.BookSort
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SortDirection
 
@@ -18,7 +19,8 @@ data class LibraryActions(
     val onSortSelected: (BookSort) -> Unit = {},
     val onSortDirectionSelected: (SortDirection) -> Unit = {},
     val onLayoutSelected: (LibraryLayout) -> Unit = {},
-    val onCoverProgressChanged: (Boolean) -> Unit = {},
+    val onProgressStyleSelected: (ProgressStyle) -> Unit = {},
+    val onProgressOnlyReadingChanged: (Boolean) -> Unit = {},
     val onFilterToggled: (BookStatus) -> Unit = {},
     val onFiltersCleared: () -> Unit = {},
     val onGroupFieldSelected: (GroupField?) -> Unit = {},

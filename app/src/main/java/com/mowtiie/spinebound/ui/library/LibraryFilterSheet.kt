@@ -60,6 +60,7 @@ import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.ui.components.ModalSidePanel
 import com.mowtiie.spinebound.ui.components.OptionChip
@@ -80,7 +81,8 @@ internal fun LibraryFilterSheet(
     sort: BookSort,
     sortDirection: SortDirection,
     layout: LibraryLayout,
-    showsCoverProgress: Boolean,
+    progressStyle: ProgressStyle,
+    progressOnlyReading: Boolean,
     groupLevel: GroupLevel?,
     groupValues: Map<GroupField, List<String>>,
     horizontalMargin: Dp,
@@ -92,14 +94,17 @@ internal fun LibraryFilterSheet(
     onSortSelect: (BookSort) -> Unit,
     onSortDirectionSelect: (SortDirection) -> Unit,
     onLayoutSelect: (LibraryLayout) -> Unit,
-    onCoverProgressChange: (Boolean) -> Unit,
+    onProgressStyleSelect: (ProgressStyle) -> Unit,
+    onProgressOnlyReadingChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val content: @Composable () -> Unit = {
         FilterSheetContent(
-            available, filters, isFavoritesOnly, sort, sortDirection, layout, showsCoverProgress, groupLevel,
-            groupValues, horizontalMargin, onGroupFieldSelect, onGroupValueSelect, onFilterToggle, onFavoritesToggle,
-            onFiltersClear, onSortSelect, onSortDirectionSelect, onLayoutSelect, onCoverProgressChange
+            available, filters, isFavoritesOnly, sort, sortDirection, layout, progressStyle, progressOnlyReading,
+            groupLevel, groupValues, horizontalMargin, onGroupFieldSelect, onGroupValueSelect,
+            onFilterToggle, onFavoritesToggle,
+            onFiltersClear, onSortSelect, onSortDirectionSelect, onLayoutSelect, onProgressStyleSelect,
+            onProgressOnlyReadingChange
         )
     }
     if (isAtLeastExpanded()) {
@@ -121,7 +126,8 @@ private fun FilterSheetContent(
     sort: BookSort,
     sortDirection: SortDirection,
     layout: LibraryLayout,
-    showsCoverProgress: Boolean,
+    progressStyle: ProgressStyle,
+    progressOnlyReading: Boolean,
     groupLevel: GroupLevel?,
     groupValues: Map<GroupField, List<String>>,
     horizontalMargin: Dp,
@@ -133,7 +139,8 @@ private fun FilterSheetContent(
     onSortSelect: (BookSort) -> Unit,
     onSortDirectionSelect: (SortDirection) -> Unit,
     onLayoutSelect: (LibraryLayout) -> Unit,
-    onCoverProgressChange: (Boolean) -> Unit
+    onProgressStyleSelect: (ProgressStyle) -> Unit,
+    onProgressOnlyReadingChange: (Boolean) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -171,8 +178,18 @@ private fun FilterSheetContent(
         SortDirectionButtons(sort.defaultDirection, sortDirection, { it.label(sort) }, onSortDirectionSelect)
         SectionTitle(R.string.library_layout, Modifier.padding(top = 8.dp))
         LayoutButtons(layout, onLayoutSelect)
-        if (layout == LibraryLayout.COVERS) {
-            SwitchRow(R.string.library_covers_progress, showsCoverProgress, onCoverProgressChange)
+        if (layout.isGrid) {
+            // Progress has choices of its own, set off from the layout.
+            HorizontalDivider(Modifier.padding(top = 8.dp))
+            SectionTitle(R.string.library_progress, Modifier.padding(top = 8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProgressStyle.entries.forEach { style ->
+                    OptionChip(stringResource(style.label()), style == progressStyle) { onProgressStyleSelect(style) }
+                }
+            }
+            if (progressStyle != ProgressStyle.NONE) {
+                SwitchRow(R.string.library_progress_only_reading, progressOnlyReading, onProgressOnlyReadingChange)
+            }
         }
     }
 }
@@ -342,6 +359,14 @@ private val LayoutOptions = listOf(
 )
 
 @StringRes
+private fun ProgressStyle.label(): Int = when (this) {
+    ProgressStyle.NONE -> R.string.library_progress_none
+    ProgressStyle.BAR -> R.string.library_progress_bar
+    ProgressStyle.PERCENTAGE -> R.string.library_progress_percentage
+    ProgressStyle.BOTH -> R.string.library_progress_both
+}
+
+@StringRes
 internal fun GroupField.label(): Int = when (this) {
     GroupField.AUTHOR -> R.string.library_group_author
     GroupField.PUBLISHER -> R.string.library_group_publisher
@@ -391,7 +416,8 @@ private fun FilterSheetContentPreview() {
                 sort = BookSort.RECENTLY_READ,
                 sortDirection = SortDirection.DESCENDING,
                 layout = LibraryLayout.COVERS,
-                showsCoverProgress = true,
+                progressStyle = ProgressStyle.BOTH,
+                progressOnlyReading = true,
                 groupLevel = GroupLevel(GroupField.AUTHOR),
                 groupValues = mapOf(GroupField.AUTHOR to listOf("Jane Austen")),
                 horizontalMargin = 16.dp,
@@ -403,7 +429,8 @@ private fun FilterSheetContentPreview() {
                 onSortSelect = {},
                 onSortDirectionSelect = {},
                 onLayoutSelect = {},
-                onCoverProgressChange = {}
+                onProgressStyleSelect = {},
+                onProgressOnlyReadingChange = {}
             )
         }
     }

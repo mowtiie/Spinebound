@@ -7,6 +7,7 @@ import com.mowtiie.spinebound.domain.model.GroupField
 import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.LibraryLayout
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.SortDirection
 
@@ -27,7 +28,8 @@ data class LibraryUiState(
     val sort: BookSort = BookSort.RECENTLY_READ,
     val sortDirection: SortDirection = BookSort.RECENTLY_READ.defaultDirection,
     val layout: LibraryLayout = LibraryLayout.GRID,
-    val showsCoverProgress: Boolean = true,
+    val progressStyle: ProgressStyle = ProgressStyle.BAR,
+    val progressOnlyReading: Boolean = false,
     val searchResults: List<Book> = emptyList(),
     // Where the search looks; none means the title and the author.
     val availableFilters: List<BookStatus> = BookStatus.entries,

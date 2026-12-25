@@ -35,6 +35,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -54,7 +56,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.domain.model.Book
+import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.GroupField
+import com.mowtiie.spinebound.domain.model.ProgressStyle
+import com.mowtiie.spinebound.domain.status
 import com.mowtiie.spinebound.ui.components.BookCover
 import com.mowtiie.spinebound.ui.components.RatingLabel
 import com.mowtiie.spinebound.ui.components.isAtLeastExpanded
@@ -87,7 +92,8 @@ internal fun BookGrid(
     modifier: Modifier = Modifier,
     // Only covers, closer together: what the cover shows is all that is said about a book.
     isCoversOnly: Boolean = false,
-    showsCoverProgress: Boolean = true,
+    progressStyle: ProgressStyle = ProgressStyle.BAR,
+    progressOnlyReading: Boolean = false,
     isAtLeastMedium: Boolean = false,
     continueReading: List<Book> = emptyList(),
     state: LazyGridState = rememberLazyGridState(),
@@ -139,7 +145,9 @@ internal fun BookGrid(
                         isSelected = book.id in selectedIds,
                         isSelecting = selectedIds.isNotEmpty(),
                         isCoversOnly = isCoversOnly,
-                        showsCoverProgress = showsCoverProgress,
+                        progressStyle =
+                            progressStyle.takeIf { !progressOnlyReading || book.status == BookStatus.READING }
+                                ?: ProgressStyle.NONE,
                         isCoverShared = entry.isFirst,
                         isOpen = book.id == openBookId,
                         modifier = Modifier.onRightClick { onLongClick(book.id) }.combinedClickable(
@@ -160,13 +168,13 @@ private fun BookGridItem(
     isSelected: Boolean,
     isSelecting: Boolean,
     isCoversOnly: Boolean,
-    showsCoverProgress: Boolean,
+    progressStyle: ProgressStyle,
     isCoverShared: Boolean,
     isOpen: Boolean,
     modifier: Modifier = Modifier
 ) {
     if (isCoversOnly) {
-        CoverOnlyItem(book, showsCoverProgress, isSelected, isSelecting, isCoverShared, isOpen, modifier)
+        CoverOnlyItem(book, progressStyle, isSelected, isSelecting, isCoverShared, isOpen, modifier)
         return
     }
     Column(
@@ -188,6 +196,7 @@ private fun BookGridItem(
             )
             if (isSelected) SelectedMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
             if (book.isFavorite) FavoriteBadge(stringResource(R.string.library_book_favorite))
+            if (progressStyle.showsPercentage) PercentBadge(book.percent())
         }
         Text(
             text = book.title,
@@ -205,9 +214,13 @@ private fun BookGridItem(
             )
         }
         book.statusLabel()?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = book.statusColor()) }
-        LinearProgressIndicator(progress = {
-            book.progression
-        }, modifier = Modifier.fillMaxWidth(), trackColor = LocalProgressTrack.current)
+        if (progressStyle.showsBar) {
+            LinearProgressIndicator(
+                progress = { book.progression },
+                modifier = Modifier.fillMaxWidth(),
+                trackColor = LocalProgressTrack.current
+            )
+        }
     }
 }
 
@@ -215,7 +228,7 @@ private fun BookGridItem(
 @Composable
 private fun CoverOnlyItem(
     book: Book,
-    showsProgress: Boolean,
+    progressStyle: ProgressStyle,
     isSelected: Boolean,
     isSelecting: Boolean,
     isCoverShared: Boolean,
@@ -225,7 +238,12 @@ private fun CoverOnlyItem(
     val status = book.statusLabel()
     val favorite = stringResource(R.string.library_book_favorite).takeIf { book.isFavorite }
     val rating = book.rating?.let { stringResource(R.string.library_book_rating, it) }
-    val description = listOfNotNull(book.title, book.author, status, favorite, rating).joinToString(", ")
+    val percent = if (progressStyle.showsPercentage) {
+        stringResource(R.string.library_progress_percent, book.percent())
+    } else {
+        null
+    }
+    val description = listOfNotNull(book.title, book.author, status, percent, favorite, rating).joinToString(", ")
     Column(
         modifier = modifier.semantics(mergeDescendants = true) {
             contentDescription = description
@@ -250,8 +268,9 @@ private fun CoverOnlyItem(
             }
             // Said with the rest of the item.
             if (book.isFavorite) FavoriteBadge(null)
+            if (progressStyle.showsPercentage) PercentBadge(book.percent(), Modifier.clearAndSetSemantics {})
         }
-        if (showsProgress) {
+        if (progressStyle.showsBar) {
             LinearProgressIndicator(
                 progress = { book.progression },
                 modifier = Modifier.fillMaxWidth(),
@@ -266,6 +285,22 @@ private fun Modifier.openMark(isOpen: Boolean): Modifier = if (isOpen) {
     border(OPEN_BOOK_BORDER, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
 } else {
     this
+}
+
+// Bottom right, clear of the marks along the top.
+@Composable
+private fun BoxScope.PercentBadge(percent: Int, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.align(Alignment.BottomEnd).padding(4.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            text = stringResource(R.string.library_progress_percent, percent),
+            modifier = Modifier.padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
 }
 
 // Top left, opposite the status badge and the selection mark.

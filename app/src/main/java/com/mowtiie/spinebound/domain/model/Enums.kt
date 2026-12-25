@@ -44,6 +44,17 @@ enum class LibraryLayout {
     val isGrid: Boolean get() = this == GRID || this == COVERS
 }
 
+// How the grid and covers layouts show how far each book has been read.
+enum class ProgressStyle {
+    NONE,
+    BAR,
+    PERCENTAGE,
+    BOTH;
+
+    val showsBar: Boolean get() = this == BAR || this == BOTH
+    val showsPercentage: Boolean get() = this == PERCENTAGE || this == BOTH
+}
+
 // The colors a passage can be marked with. Names are stored.
 enum class HighlightColor { YELLOW, GREEN, BLUE, PINK }
 

@@ -14,6 +14,7 @@ import com.mowtiie.spinebound.domain.model.GroupLevel
 import com.mowtiie.spinebound.domain.model.HistorySort
 import com.mowtiie.spinebound.domain.model.LibraryLayout
 import com.mowtiie.spinebound.domain.model.MissingBooksBehavior
+import com.mowtiie.spinebound.domain.model.ProgressStyle
 import com.mowtiie.spinebound.domain.model.ReaderAction
 import com.mowtiie.spinebound.domain.model.SortDirection
 import com.mowtiie.spinebound.domain.model.TapZonePreset
@@ -41,7 +42,8 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
         repository.setLibrarySort(BookSort.AUTHOR)
         repository.setLibraryLayout(LibraryLayout.LIST)
         repository.setContinueReadingCarousel(true)
-        repository.setShowsCoverProgress(false)
+        repository.setProgressStyle(ProgressStyle.BOTH)
+        repository.setProgressOnlyReading(true)
         repository.setAppLock(true)
         repository.setAppLockDelay(AppLockDelay.FIVE_MINUTES)
         repository.setBlockScreenshots(true)
@@ -58,7 +60,8 @@ class AppPreferencesRepositoryTest : PreferencesTest() {
                 librarySort = BookSort.AUTHOR,
                 libraryLayout = LibraryLayout.LIST,
                 continueReadingCarousel = true,
-                showsCoverProgress = false,
+                progressStyle = ProgressStyle.BOTH,
+                progressOnlyReading = true,
                 appLock = true,
                 appLockDelay = AppLockDelay.FIVE_MINUTES,
                 blockScreenshots = true,

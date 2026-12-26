@@ -57,6 +57,8 @@ data class ReaderUiState(
     val sessionId: String? = null,
     // False until the navigator has put the first page on screen, which can take long for a huge chapter.
     val isPageDrawn: Boolean = false,
+    // Taps on the page so far, for what comes back into view when the page is touched.
+    val pageTaps: Int = 0,
     val isFixedLayout: Boolean = false,
     val isSearchable: Boolean = false,
     val search: SearchState = SearchState(),

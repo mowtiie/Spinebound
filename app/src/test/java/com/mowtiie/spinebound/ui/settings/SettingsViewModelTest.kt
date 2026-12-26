@@ -1,6 +1,8 @@
 package com.mowtiie.spinebound.ui.settings
 
 import com.mowtiie.spinebound.MainDispatcherRule
+import com.mowtiie.spinebound.data.backup.LibraryImportRunner
+import com.mowtiie.spinebound.data.importer.ImportTracker
 import com.mowtiie.spinebound.data.security.AppLock
 import com.mowtiie.spinebound.domain.model.AppSettings
 import com.mowtiie.spinebound.domain.model.BackupFrequency
@@ -26,9 +28,12 @@ import com.mowtiie.spinebound.fake.FakeBackupRepository
 import com.mowtiie.spinebound.fake.FakeBookRepository
 import com.mowtiie.spinebound.fake.FakeDeviceLock
 import com.mowtiie.spinebound.fake.FakeFolderRepository
+import com.mowtiie.spinebound.fake.FakeImportKeepAlive
 import com.mowtiie.spinebound.fake.FakeImportRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -56,10 +61,15 @@ class SettingsViewModelTest {
 
     private val appLock = AppLock { 0L }
     private val deviceLock = FakeDeviceLock()
+    private val libraryImport by lazy {
+        LibraryImportRunner(backups, ImportTracker(), FakeImportKeepAlive(), CoroutineScope(Dispatchers.Unconfined))
+    }
 
     private suspend fun TestScope.loadedViewModel(): SettingsViewModel {
         val viewModel =
-            SettingsViewModel(app, reader, imports, backups, autoBackups, folders, books, appLock, deviceLock)
+            SettingsViewModel(
+                app, reader, imports, backups, autoBackups, folders, books, appLock, libraryImport, deviceLock
+            )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         app.emit(AppSettings())
         return viewModel
@@ -97,7 +107,7 @@ class SettingsViewModelTest {
     fun `is loading until the settings are read, then shows them`() = runTest {
         assertTrue(
             SettingsViewModel(
-                app, reader, imports, backups, autoBackups, folders, books, appLock, deviceLock
+                app, reader, imports, backups, autoBackups, folders, books, appLock, libraryImport, deviceLock
             ).uiState.value.isLoading
         )
 
@@ -197,6 +207,17 @@ class SettingsViewModelTest {
         assertEquals(listOf("export content://backup", "import content://backup with settings"), backups.calls)
         viewModel.onBackupOutcomeShown()
         assertEquals(null, viewModel.uiState.value.backupOutcome)
+    }
+
+    @Test
+    fun `an import finished while Settings was closed is reported when it is opened`() = runTest {
+        backups.outcome = BackupOutcome.Imported(books = 2, bookmarks = 0)
+        libraryImport.start("content://backup", restoreSettings = false)
+
+        val viewModel = loadedViewModel()
+
+        assertEquals(BackupOutcome.Imported(2, 0), viewModel.uiState.value.backupOutcome)
+        assertEquals(null, libraryImport.state.value.outcome)
     }
 
     @Test

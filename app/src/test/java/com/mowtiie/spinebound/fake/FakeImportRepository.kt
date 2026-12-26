@@ -6,6 +6,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeImportRepository : ImportRepository {
+    override suspend fun resume() = Unit
+
     override val state = MutableStateFlow(ImportState())
     val calls = mutableListOf<String>()
 

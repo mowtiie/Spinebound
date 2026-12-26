@@ -1,23 +1,31 @@
 package com.mowtiie.spinebound.data.repository
 
+import android.util.Log
 import com.mowtiie.spinebound.core.ApplicationScope
 import com.mowtiie.spinebound.data.db.dao.BookDao
 import com.mowtiie.spinebound.data.importer.BookImporter
 import com.mowtiie.spinebound.data.importer.DocumentInfo
 import com.mowtiie.spinebound.data.importer.DocumentSource
+import com.mowtiie.spinebound.data.importer.ImportKeepAlive
 import com.mowtiie.spinebound.data.importer.ImportOutcome
 import com.mowtiie.spinebound.data.importer.ImportTracker
 import com.mowtiie.spinebound.data.importer.MetadataRefresher
+import com.mowtiie.spinebound.data.importer.PendingImports
 import com.mowtiie.spinebound.data.importer.PermissionResult
 import com.mowtiie.spinebound.data.importer.ScanScheduler
 import com.mowtiie.spinebound.data.importer.toSummary
 import com.mowtiie.spinebound.domain.model.ImportProgress
 import com.mowtiie.spinebound.domain.model.ImportState
 import com.mowtiie.spinebound.domain.model.ImportSummary
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 interface ImportRepository {
     val state: StateFlow<ImportState>
@@ -32,8 +40,14 @@ interface ImportRepository {
     suspend fun scanNow()
 
     fun consumeSummary()
+
+    // Finishes what was left when the app's process last ended.
+    suspend fun resume()
 }
 
+private const val TAG = "ImportRepository"
+
+@Singleton
 class DefaultImportRepository @Inject constructor(
     private val importer: BookImporter,
     private val bookDao: BookDao,
@@ -42,37 +56,93 @@ class DefaultImportRepository @Inject constructor(
     private val tracker: ImportTracker,
     private val refresher: MetadataRefresher,
     private val scanScheduler: ScanScheduler,
+    private val pending: PendingImports,
+    private val keepAlive: ImportKeepAlive,
     // Imports must finish even if the screen that started them goes away.
     @param:ApplicationScope private val scope: CoroutineScope
 ) : ImportRepository {
     override val state: StateFlow<ImportState> = tracker.state
 
+    // One set of picked files at a time.
+    private val importing = Mutex()
+
+    // Picked files this process has taken on, so that resuming does not take them on a second time.
+    private val claimed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     override fun importFiles(uris: List<String>) {
         if (uris.isEmpty()) return
+        claimed += uris
+        tracker.begin()
+        keepAlive.start()
         scope.launch {
-            var summary = ImportSummary()
+            importClaimed(uris) {
+                // Held before anything is added, or the files still to come could not be read after a restart.
+                pending.add(uris.filter { documentSource.takePermission(it) == PermissionResult.GRANTED })
+            }
+        }
+    }
+
+    override suspend fun resume() {
+        resumeFiles()
+        scanScheduler.resume()
+    }
+
+    private suspend fun resumeFiles() {
+        val left = pending.read().filter { claimed.add(it) }
+        if (left.isEmpty()) return
+        // Added just before the process ended, and counted then.
+        val added = bookDao.getAll().filter { !it.isRemoved && !it.isMissing }.map { it.uri }.toSet()
+        val (done, rest) = left.partition { it in added }
+        pending.remove(done)
+        claimed -= done.toSet()
+        if (rest.isEmpty()) return
+        tracker.begin()
+        tracker.onFileProgress(ImportProgress(0, rest.size))
+        keepAlive.start()
+        scope.launch { importClaimed(rest) }
+    }
+
+    // The caller has claimed the files and told the tracker.
+    private suspend fun importClaimed(uris: List<String>, prepare: suspend () -> Unit = {}) {
+        try {
             // Noted first: a rescan running alongside can read the picked files and mark their books as found
             // before they reach the importer, which would then take them for duplicates.
             val missing = bookDao.getAll()
                 .filter { it.isMissing && !it.isRemoved }
                 .map { documentSource.documentKey(it.uri) }
                 .toMutableSet()
-            try {
-                var done = 0
-                // In groups, so that permission is not held for many files that turn out not to be kept.
-                for (group in uris.chunked(PICKED_GROUP_SIZE)) {
-                    tracker.onFileProgress(ImportProgress(done, uris.size))
-                    summary +=
-                        importGroup(group, missing) { tracker.onFileProgress(ImportProgress(done + it, uris.size)) }
-                    done += group.size
-                }
-                tracker.onFileProgress(null)
-                // Books found again after a library import may still be waiting for their covers.
-                refresher.restoreCovers()
-            } finally {
-                tracker.onFileProgress(null)
-                tracker.onFinished(summary)
+            prepare()
+            importing.withLock { import(uris, missing) }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            // Not tried again: a file that fails the import would fail it at every start.
+            Log.e(TAG, "Import failed", exception)
+            pending.remove(uris)
+        } finally {
+            claimed -= uris.toSet()
+            tracker.end()
+        }
+    }
+
+    private suspend fun import(uris: List<String>, missing: MutableSet<String>) {
+        var summary = ImportSummary()
+        try {
+            var done = 0
+            // In groups, so that permission is not held for many files that turn out not to be kept.
+            for (group in uris.chunked(PICKED_GROUP_SIZE)) {
+                tracker.onFileProgress(ImportProgress(done, uris.size))
+                summary +=
+                    importGroup(group, missing) { tracker.onFileProgress(ImportProgress(done + it, uris.size)) }
+                done += group.size
+                pending.remove(group)
             }
+            tracker.onFileProgress(null)
+            // Books found again after a library import may still be waiting for their covers.
+            refresher.restoreCovers()
+        } finally {
+            tracker.onFileProgress(null)
+            tracker.onFinished(summary)
         }
     }
 
@@ -133,7 +203,11 @@ class DefaultImportRepository @Inject constructor(
         }
     }
 
-    override fun rescan() = scanScheduler.schedule(afterRunning = false)
+    override fun rescan() {
+        scanScheduler.schedule(afterRunning = false)
+        // Coming back to the app also picks up files that were still to be added.
+        scope.launch { resumeFiles() }
+    }
 
     override suspend fun scanNow() = scanScheduler.scanAndAwait()
 

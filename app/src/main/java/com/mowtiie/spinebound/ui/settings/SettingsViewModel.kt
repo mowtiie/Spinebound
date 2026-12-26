@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mowtiie.spinebound.core.STOP_TIMEOUT_MILLIS
 import com.mowtiie.spinebound.data.backup.AutoBackupRepository
 import com.mowtiie.spinebound.data.backup.BackupRepository
+import com.mowtiie.spinebound.data.backup.LibraryImportRunner
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
 import com.mowtiie.spinebound.data.preferences.ReaderPreferencesRepository
 import com.mowtiie.spinebound.data.repository.BookRepository
@@ -46,6 +47,7 @@ class SettingsViewModel @Inject constructor(
     folderRepository: FolderRepository,
     private val bookRepository: BookRepository,
     private val appLock: AppLock,
+    private val libraryImport: LibraryImportRunner,
     private val deviceLock: DeviceLock
 ) : ViewModel() {
     private data class Scan(val isRunning: Boolean = false, val result: ImportSummary? = null)
@@ -96,6 +98,10 @@ class SettingsViewModel @Inject constructor(
                 isScreenLockMissing = dialogs.second
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SettingsUiState())
+
+    init {
+        observeLibraryImport()
+    }
 
     fun onThemeModeSelected(mode: ThemeMode) = app { setThemeMode(mode) }
 
@@ -167,7 +173,7 @@ class SettingsViewModel @Inject constructor(
     fun onImportConfirmed(restoreSettings: Boolean) {
         val uri = importUri.value ?: return
         importUri.value = null
-        runBackup { backupRepository.import(uri, restoreSettings) }
+        if (!backup.value.isRunning) libraryImport.start(uri, restoreSettings)
     }
 
     fun onBackupOutcomeShown() = backup.update { it.copy(outcome = null) }
@@ -211,10 +217,22 @@ class SettingsViewModel @Inject constructor(
     private fun runBackup(work: suspend () -> BackupOutcome) {
         if (backup.value.isRunning) return
         backup.value = Backup(isRunning = true)
+        viewModelScope.launch { backup.value = Backup(outcome = work()) }
+    }
+
+    // Also picks up an import begun before this screen was left.
+    private fun observeLibraryImport() {
         viewModelScope.launch {
-            val outcome = work()
-            val hides = outcome is BackupOutcome.Imported && isAnyHidden(outcome.bookIds)
-            backup.value = Backup(outcome = outcome, hidesImported = hides)
+            libraryImport.state.collect { import ->
+                val outcome = import.outcome
+                if (import.isRunning) {
+                    backup.value = Backup(isRunning = true)
+                } else if (outcome != null) {
+                    val hides = outcome is BackupOutcome.Imported && isAnyHidden(outcome.bookIds)
+                    libraryImport.consumeOutcome()
+                    backup.value = Backup(outcome = outcome, hidesImported = hides)
+                }
+            }
         }
     }
 

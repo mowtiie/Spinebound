@@ -16,10 +16,12 @@ import com.mowtiie.spinebound.data.importer.CoverImageReader
 import com.mowtiie.spinebound.data.importer.CoverStore
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.FileCoverStore
+import com.mowtiie.spinebound.data.importer.ImportKeepAlive
 import com.mowtiie.spinebound.data.importer.MediaStoreCoverExporter
 import com.mowtiie.spinebound.data.importer.SafDocumentSource
+import com.mowtiie.spinebound.data.importer.ScanRunner
 import com.mowtiie.spinebound.data.importer.ScanScheduler
-import com.mowtiie.spinebound.data.importer.WorkManagerScanScheduler
+import com.mowtiie.spinebound.data.importer.WorkManagerImportKeepAlive
 import com.mowtiie.spinebound.data.network.DefaultOnlineCoverFinder
 import com.mowtiie.spinebound.data.network.OnlineCoverFinder
 import com.mowtiie.spinebound.data.preferences.AppPreferencesRepository
@@ -103,7 +105,10 @@ interface RepositoryModule {
     fun bindCrashReportStore(store: FileCrashReportStore): CrashReportStore
 
     @Binds
-    fun bindScanScheduler(scheduler: WorkManagerScanScheduler): ScanScheduler
+    fun bindScanScheduler(runner: ScanRunner): ScanScheduler
+
+    @Binds
+    fun bindImportKeepAlive(keepAlive: WorkManagerImportKeepAlive): ImportKeepAlive
 
     @Binds
     fun bindMetadataReader(reader: ReadiumMetadataReader): PublicationMetadataReader

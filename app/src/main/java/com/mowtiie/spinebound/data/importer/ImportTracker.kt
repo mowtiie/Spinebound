@@ -8,6 +8,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
 // Shared by picked-file imports and the scan worker, which run in the same process.
@@ -37,6 +38,19 @@ class ImportTracker @Inject constructor() {
     fun onCoverProgress(progress: ImportProgress?) {
         coverProgress = progress
         showProgress()
+    }
+
+    private val running = MutableStateFlow(0)
+
+    // How many imports and scans are under way, whether or not they have anything to show.
+    val runningImports: StateFlow<Int> = running.asStateFlow()
+
+    fun begin() = running.update { it + 1 }
+
+    fun end() = running.update { it - 1 }
+
+    suspend fun awaitIdle() {
+        running.first { it == 0 }
     }
 
     private fun showProgress() =

@@ -77,6 +77,10 @@ class MetadataRefresher @Inject constructor(
         if (current.isMissing && current.coverPath == null) bookDao.setCoverPath(id, COVER_PENDING)
     }
 
+    suspend fun hasWaitingCovers(): Boolean = bookDao.getAll().any {
+        !it.isRemoved && !it.isMissing && it.id !in unreadable && coverStore.needsCover(it.coverPath)
+    }
+
     // A library restored from a backup comes without its covers, which are not backed up, so they are read from
     // the books again once those can be opened. One run at a time, so that no book is read twice; progress is
     // reported from here, whoever asked. counted is the scan's progress, when the covers are to carry it on.

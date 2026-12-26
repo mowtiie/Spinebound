@@ -8,11 +8,13 @@ import com.mowtiie.spinebound.data.importer.COVER_PENDING
 import com.mowtiie.spinebound.data.importer.ImportTracker
 import com.mowtiie.spinebound.data.importer.LibraryLock
 import com.mowtiie.spinebound.data.importer.MetadataRefresher
+import com.mowtiie.spinebound.data.importer.PendingImports
 import com.mowtiie.spinebound.data.importer.PermissionResult
 import com.mowtiie.spinebound.data.importer.ScanScheduler
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.fake.FakeCoverStore
 import com.mowtiie.spinebound.fake.FakeDocumentSource
+import com.mowtiie.spinebound.fake.FakeImportKeepAlive
 import com.mowtiie.spinebound.fake.FakeMetadataReader
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,15 @@ class ImportRepositoryTest : DatabaseTest() {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
     private val scheduled = MutableStateFlow(emptyList<Boolean>())
+    private val resumedScans = MutableStateFlow(0)
+    private val keepAlive = FakeImportKeepAlive()
+    private val pending by lazy {
+        PendingImports(
+            PreferenceDataStoreFactory.create(
+                produceFile = { File(temporaryFolder.root, "pending.preferences_pb") }
+            )
+        )
+    }
 
     private val repository by lazy {
         val importer =
@@ -72,12 +83,18 @@ class ImportRepositoryTest : DatabaseTest() {
                 tracker
             ),
             object : ScanScheduler {
+                override fun resume() {
+                    resumedScans.update { it + 1 }
+                }
+
                 override fun schedule(afterRunning: Boolean) {
                     scheduled.update { it + afterRunning }
                 }
 
                 override suspend fun scanAndAwait() = Unit
             },
+            pending,
+            keepAlive,
             CoroutineScope(Dispatchers.Unconfined)
         )
     }
@@ -153,6 +170,46 @@ class ImportRepositoryTest : DatabaseTest() {
 
         assertEquals(ImportSummary(limitReached = true), summary())
         assertEquals(0, database.bookDao().getAll().size)
+    }
+
+    @Test
+    fun `files are kept until they are added, and finished when the app is next started`() = runTest {
+        documents.file("picker:a")
+        metadata.add("picker:a")
+        // As left by a process that ended before adding it.
+        pending.add(listOf("picker:a"))
+
+        repository.resume()
+
+        assertEquals(ImportSummary(added = 1), summary())
+        tracker.awaitIdle()
+        assertEquals(emptyList<String>(), pending.read())
+        assertEquals(1, keepAlive.starts)
+        assertEquals(1, resumedScans.value)
+    }
+
+    @Test
+    fun `a file added just before the process ended is not counted again`() = runTest {
+        database.bookDao().insert(book(uri = "picker:a"))
+        pending.add(listOf("picker:a"))
+
+        repository.resume()
+
+        assertEquals(emptyList<String>(), pending.read())
+        assertEquals(null, tracker.state.value.summary)
+        assertEquals(0, keepAlive.starts)
+    }
+
+    @Test
+    fun `picked files are not kept once they are done with`() = runTest {
+        documents.file("picker:a")
+        metadata.add("picker:a")
+
+        repository.importFiles(listOf("picker:a"))
+        summary()
+        tracker.awaitIdle()
+
+        assertEquals(emptyList<String>(), pending.read())
     }
 
     @Test

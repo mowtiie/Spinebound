@@ -120,7 +120,7 @@ the database next to nothing.
 - **Covers.** Stored at up to 400×600 as JPEG (quality 85) and decoded by Coil at the size they are shown, with its
   default memory cache. Nothing to fix without a measured problem; WebP would only be worth it if it saved a quarter
   of the size at no visible loss.
-- **Rescan on return to the app.** A folder scan runs in WorkManager, off the main thread, each time the app comes
+- **Rescan on return to the app.** A folder scan runs off the main thread, each time the app comes
   back to the foreground. Throttling it would delay new files showing up, so it stays until it shows in a trace.
 - The **drawer** itself: no measurement points to a cost worth a change yet.
 

@@ -16,7 +16,7 @@ Package: `com.mowtiie.spinebound` · minSdk 29 (Android 10) · target SDK 36 · 
 | Navigation | Navigation Compose with type-safe `@Serializable` routes |
 | Images | Coil (covers) |
 | Theme | Spinebound's own scheme (primary #415F91) with standard, medium and high contrast; dynamic color on Android 12+ is optional and off by default |
-| Background work | WorkManager (folder scanning) |
+| Background work | WorkManager (automatic backup, and keeping the app running during an import) |
 | Formats in v1.0 | EPUB only |
 | Importing | Both: pick files, and watched folders that are rescanned |
 | File storage | Read in place via SAF URIs with persistable permissions; no copying |
@@ -154,6 +154,7 @@ Enums (stored as names): `BookSort { TITLE, AUTHOR, RECENTLY_READ, DATE_ADDED, R
 
 - Authors are the creators the book declares as authors (Readium lists illustrators and translators too).
 - The backup file holds no covers. An imported book is stored with its cover marked as pending, and the cover is read when the book is found again, however that happens: a picked file, a watched folder or Locate file. A book that turns out to have no cover stops waiting and is not read again on every scan. Libraries imported by 1.3 or earlier are repaired once.
+- Imports and scans run in the app, not in a WorkManager job. One job only waits while any is under way, so that Android leaves the app running; no notification is shown, so how long that lasts in the background is Android's choice. Picked files still to be added are kept on the device until they are done, and are finished when the app is next opened, as are new folders and waiting covers, with the progress showing at once. Files beyond the permission limit cannot be kept. A library import and its result outlive the screen that started it.
 - Covers waiting to be read are read a few at once, one run at a time, and show their progress whichever job started it, so it is back after the app was away; books found again are saved in groups, like new ones. Adding files or a folder shows progress from the moment they are chosen: "Looking for books" while a folder is listed, then a count of books, new and found again alike, until their covers are read. The message counts them apart ("Added 3 books, found 12 from your library"), leaving out whichever is zero. A rescan of folders already watched says nothing about books it found again.
 - A book that declares no cover uses an image named like one, or the picture on an image-only first page.
 - When the way details are read improves, the library is read again once in the background (`metadata_version`: 1 authors by role, 2 series and subjects, 3 subtitle, ISBN, publication date and contributors, 4 covers of imported books). Books whose file is missing are skipped, so they get the new details only when the version next goes up, except that one without a cover is marked to have it read when found.

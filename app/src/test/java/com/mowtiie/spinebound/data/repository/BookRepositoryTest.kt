@@ -1,11 +1,17 @@
 package com.mowtiie.spinebound.data.repository
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.db.DatabaseTest
+import com.mowtiie.spinebound.data.db.entity.BookEntity
+import com.mowtiie.spinebound.data.db.entity.BookmarkEntity
+import com.mowtiie.spinebound.data.db.entity.WatchedFolderEntity
 import com.mowtiie.spinebound.data.importer.COVER_PENDING
 import com.mowtiie.spinebound.data.importer.LibraryLock
+import com.mowtiie.spinebound.data.importer.PendingImports
 import com.mowtiie.spinebound.data.importer.PermissionResult
 import com.mowtiie.spinebound.data.network.FetchedCover
+import com.mowtiie.spinebound.data.readium.ReaderSessionStore
 import com.mowtiie.spinebound.domain.model.BookStatus
 import com.mowtiie.spinebound.domain.model.CoverChange
 import com.mowtiie.spinebound.domain.model.CoverProvider
@@ -17,6 +23,8 @@ import com.mowtiie.spinebound.fake.FakeCoverStore
 import com.mowtiie.spinebound.fake.FakeDocumentSource
 import com.mowtiie.spinebound.fake.FakeMetadataReader
 import com.mowtiie.spinebound.fake.FakeOnlineCoverFinder
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -26,9 +34,23 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class BookRepositoryTest : DatabaseTest() {
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
+    private val pending by lazy {
+        PendingImports(
+            PreferenceDataStoreFactory.create(
+                produceFile = { File(temporaryFolder.root, "pending.preferences_pb") }
+            )
+        )
+    }
+    private val sessions = ReaderSessionStore(CoroutineScope(Dispatchers.Unconfined))
+
     private val documents = FakeDocumentSource()
     private val metadata = FakeMetadataReader()
     private val covers = FakeCoverStore()
@@ -48,9 +70,39 @@ class BookRepositoryTest : DatabaseTest() {
             coverImages,
             coverExporter,
             onlineCovers,
+            pending,
+            sessions,
             Clock(),
             Dispatchers.Unconfined
         )
+
+    @Test
+    fun `emptying forgets every book and folder, and gives up what was held for them`() = runTest {
+        val folder = database.watchedFolderDao().insert(WatchedFolderEntity(treeUri = "tree:a", displayName = "a"))
+        val id = database.bookDao().insert(book(uri = "picker:a").copy(coverPath = "covers/a.jpg"))
+        database.bookDao().insert(book(uri = "picker:b").copy(folderId = folder, isRemoved = true))
+        database.bookmarkDao().insert(BookmarkEntity(bookId = id, locatorJson = "{}", progression = 0f, createdAt = 1))
+        pending.add(listOf("picker:waiting"))
+        documents.held += listOf("picker:a", "picker:waiting")
+
+        repository.emptyLibrary()
+
+        assertEquals(emptyList<BookEntity>(), database.bookDao().getAll())
+        assertEquals(emptyList<WatchedFolderEntity>(), database.watchedFolderDao().getAll())
+        assertEquals(emptyList<BookmarkEntity>(), database.bookmarkDao().getAll())
+        assertEquals(listOf("covers/a.jpg"), covers.deleted)
+        assertEquals(emptySet<String>(), documents.held)
+        assertEquals(emptyList<String>(), pending.read())
+    }
+
+    @Test
+    fun `emptying keeps the folder of automatic backups`() = runTest {
+        documents.takeWritePermission("tree:backups")
+
+        repository.emptyLibrary()
+
+        assertEquals(setOf("tree:backups"), documents.held)
+    }
 
     @Test
     fun `purging deletes picked books when no folder is watched`() = runTest {

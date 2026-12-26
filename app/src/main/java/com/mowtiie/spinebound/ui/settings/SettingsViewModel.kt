@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -63,6 +65,7 @@ class SettingsViewModel @Inject constructor(
     private val backupRunResult = MutableStateFlow<BackupRunResult?>(null)
     private val importUri = MutableStateFlow<String?>(null)
     private val isScreenLockMissing = MutableStateFlow(false)
+    private val isLibraryEmptied = MutableStateFlow(false)
 
     private val settingsState = combine(
         appPreferencesRepository.settings,
@@ -88,9 +91,27 @@ class SettingsViewModel @Inject constructor(
 
     private val dialogs = combine(importUri, isScreenLockMissing, ::Pair)
 
+    private data class Library(val hasBooks: Boolean, val isBusy: Boolean, val isEmptied: Boolean)
+
+    private val library = combine(
+        // Taken as empty until read, so that the row is not offered before it is known.
+        bookRepository.observeBooks().map { it.isNotEmpty() }.onStart { emit(false) },
+        importRepository.isBusy,
+        isLibraryEmptied,
+        ::Library
+    )
+
     val uiState: StateFlow<SettingsUiState> =
-        combine(settingsState, autoBackup, folderRepository.observe(), dialogs) { state, auto, folders, dialogs ->
+        combine(settingsState, autoBackup, folderRepository.observe(), dialogs, library) {
+                state,
+                auto,
+                folders,
+                dialogs,
+                library
+            ->
             state.copy(
+                canEmptyLibrary = (library.hasBooks || folders.isNotEmpty()) && !library.isBusy,
+                isLibraryEmptied = library.isEmptied,
                 autoBackup = auto.first,
                 backupRunResult = auto.second,
                 folderCount = folders.size,
@@ -184,6 +205,24 @@ class SettingsViewModel @Inject constructor(
         setLibraryFavoritesOnly(false)
         setLibraryGroup(grouping?.copy(value = null))
         setMissingBooksBehavior(MissingBooksBehavior.KEEP)
+    }
+
+    fun onEmptyLibraryConfirmed() {
+        viewModelScope.launch {
+            // An import begun since the question was asked would fill the library again.
+            if (importRepository.isBusy.first()) return@launch
+            bookRepository.emptyLibrary()
+            // So that the books added next are not hidden by a choice made for the ones that are gone.
+            val grouping = appPreferencesRepository.settings.first().libraryGroup
+            appPreferencesRepository.setLibraryFilters(emptySet())
+            appPreferencesRepository.setLibraryFavoritesOnly(false)
+            appPreferencesRepository.setLibraryGroup(grouping?.copy(value = null))
+            isLibraryEmptied.value = true
+        }
+    }
+
+    fun onLibraryEmptiedShown() {
+        isLibraryEmptied.value = false
     }
 
     private suspend fun isAnyHidden(ids: Set<Long>): Boolean {

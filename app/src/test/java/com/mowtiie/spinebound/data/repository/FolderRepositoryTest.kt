@@ -1,15 +1,20 @@
 package com.mowtiie.spinebound.data.repository
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.mowtiie.spinebound.core.Clock
 import com.mowtiie.spinebound.data.importer.BookImporter
 import com.mowtiie.spinebound.data.importer.DocumentInfo
 import com.mowtiie.spinebound.data.importer.FolderScanner
 import com.mowtiie.spinebound.data.importer.ImportOutcome
 import com.mowtiie.spinebound.data.importer.ImporterTest
+import com.mowtiie.spinebound.data.importer.PendingImports
+import com.mowtiie.spinebound.data.readium.ReaderSessionStore
 import com.mowtiie.spinebound.domain.model.ImportSummary
 import com.mowtiie.spinebound.fake.FakeCoverExporter
 import com.mowtiie.spinebound.fake.FakeCoverImageReader
 import com.mowtiie.spinebound.fake.FakeOnlineCoverFinder
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -18,9 +23,23 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class FolderRepositoryTest : ImporterTest() {
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
+    private val pending by lazy {
+        PendingImports(
+            PreferenceDataStoreFactory.create(
+                produceFile = { File(temporaryFolder.root, "pending.preferences_pb") }
+            )
+        )
+    }
+    private val sessions = ReaderSessionStore(CoroutineScope(Dispatchers.Unconfined))
+
     private val tree = "content://docs/tree/books"
     private val repository
         get() = DefaultFolderRepository(
@@ -42,6 +61,8 @@ class FolderRepositoryTest : ImporterTest() {
             FakeCoverImageReader(),
             FakeCoverExporter(),
             FakeOnlineCoverFinder(),
+            pending,
+            sessions,
             Clock(),
             Dispatchers.Unconfined
         )

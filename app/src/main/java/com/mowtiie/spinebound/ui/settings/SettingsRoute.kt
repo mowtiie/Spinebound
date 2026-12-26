@@ -93,6 +93,8 @@ fun SettingsRoute(
             onImportClick = { importPicker.launch(arrayOf(BACKUP_TYPE, "*/*")) },
             onImportConfirmed = viewModel::onImportConfirmed,
             onImportDismissed = viewModel::onImportDismissed,
+            onEmptyLibraryConfirmed = viewModel::onEmptyLibraryConfirmed,
+            onLibraryEmptiedShown = viewModel::onLibraryEmptiedShown,
             // To the library, or clearing what hides the books would show nothing for it.
             onShowAllBooksClick = {
                 viewModel.onShowAllBooksClick()

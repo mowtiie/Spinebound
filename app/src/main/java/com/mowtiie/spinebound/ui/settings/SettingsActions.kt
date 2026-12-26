@@ -25,6 +25,8 @@ data class SettingsActions(
     val onContinueReadingCarouselChanged: (Boolean) -> Unit = {},
     val onWatchedFoldersClick: () -> Unit = {},
     val onRescanClick: () -> Unit = {},
+    val onEmptyLibraryConfirmed: () -> Unit = {},
+    val onLibraryEmptiedShown: () -> Unit = {},
     val onScanResultShown: () -> Unit = {},
     val onMissingBooksSelected: (MissingBooksBehavior) -> Unit = {},
     val onAppLockClick: () -> Unit = {},

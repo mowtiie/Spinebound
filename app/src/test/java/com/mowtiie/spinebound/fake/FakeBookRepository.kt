@@ -26,6 +26,10 @@ class FakeBookRepository : BookRepository {
 
     override fun observeBook(id: Long): Flow<Book?> = books.map { list -> list.firstOrNull { it.id == id } }
 
+    override suspend fun emptyLibrary() {
+        calls += "emptyLibrary"
+    }
+
     override fun displayLocation(uri: String): String = "path of $uri"
 
     override suspend fun remove(ids: Set<Long>) {

@@ -35,6 +35,19 @@ interface WatchedFolderDao {
     )
     suspend fun markRemovedWithFolder(ids: Collection<Long>)
 
+    @Query("DELETE FROM ${BookEntity.TABLE_NAME}")
+    suspend fun deleteAllBooks()
+
+    @Query("DELETE FROM ${WatchedFolderEntity.TABLE_NAME}")
+    suspend fun deleteAll()
+
+    // What belongs to a book goes with it.
+    @Transaction
+    suspend fun deleteLibrary() {
+        deleteAllBooks()
+        deleteAll()
+    }
+
     // Together, so books are never left hidden from a folder that is still watched.
     @Transaction
     suspend fun deleteWithBooks(folder: WatchedFolderEntity, removedIds: Collection<Long>) {

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Progress options in Library Filter for the Grid and Covers only layouts: a bar, a percentage, both or neither, and only on books being read if you like.
 - Search in book says what to do before anything is typed, and when nothing is found.
 - App lock: Spinebound can ask for your fingerprint, face or screen lock, at once or after a few minutes away.
+- "Empty library" in Settings removes all books, what was kept about them and the watched folders. Book files are not deleted.
 - With app lock on, "Lock now" in the navigation drawer or rail locks the app at once.
 - Block screenshots, which also blocks screen recording and hides the app in recent apps.
 - Read aloud with your device's text-to-speech, also with the screen off: from the reader's toolbar, an assigned tap or key, or "Read from here" on selected text. The sentence is marked and the page follows, with speed, pitch, voice and a sleep timer.

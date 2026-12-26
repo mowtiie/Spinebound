@@ -12,6 +12,10 @@ data class SettingsUiState(
     val isLoading: Boolean = true,
     val app: AppSettings = AppSettings(),
     val folderCount: Int = 0,
+    // There is something to empty, and nothing is being added.
+    val canEmptyLibrary: Boolean = false,
+    // Said once.
+    val isLibraryEmptied: Boolean = false,
     // The same values the reader's display sheet changes.
     val reader: ReaderSettings = ReaderSettings(),
     // A "Rescan now" is under way. Progress is only known while new folders are first read.

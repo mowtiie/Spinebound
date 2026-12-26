@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakeImportRepository : ImportRepository {
     override suspend fun resume() = Unit
 
+    override val isBusy = MutableStateFlow(false)
+
     override val state = MutableStateFlow(ImportState())
     val calls = mutableListOf<String>()
 

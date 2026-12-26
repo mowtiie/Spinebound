@@ -22,12 +22,17 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 interface ImportRepository {
+    // Whether any import or scan is under way.
+    val isBusy: Flow<Boolean>
+
     val state: StateFlow<ImportState>
 
     fun importFiles(uris: List<String>)
@@ -61,6 +66,8 @@ class DefaultImportRepository @Inject constructor(
     // Imports must finish even if the screen that started them goes away.
     @param:ApplicationScope private val scope: CoroutineScope
 ) : ImportRepository {
+    override val isBusy: Flow<Boolean> = tracker.runningImports.map { it > 0 }
+
     override val state: StateFlow<ImportState> = tracker.state
 
     // One set of picked files at a time.

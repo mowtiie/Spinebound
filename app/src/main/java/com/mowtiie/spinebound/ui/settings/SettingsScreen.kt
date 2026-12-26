@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -94,7 +95,8 @@ private enum class Choice {
     MISSING_BOOKS,
     BACKUP_FREQUENCY,
     BACKUPS_KEPT,
-    LOCK_DELAY
+    LOCK_DELAY,
+    EMPTY_LIBRARY
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -117,6 +119,7 @@ fun SettingsScreen(
     ScanResultSnackbar(uiState, snackbarHostState, actions.onScanResultShown)
     BackupSnackbar(uiState, snackbarHostState, actions.onShowAllBooksClick, actions.onBackupOutcomeShown)
     BackupRunSnackbar(uiState.backupRunResult, snackbarHostState, actions.onBackupRunResultShown)
+    EmptiedSnackbar(uiState.isLibraryEmptied, snackbarHostState, actions.onLibraryEmptiedShown)
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -372,6 +375,12 @@ private fun libraryRows(uiState: SettingsUiState, actions: SettingsActions, open
             stringResource(R.string.settings_missing_books),
             stringResource(uiState.app.missingBooksBehavior.label()),
             onClick = { open(Choice.MISSING_BOOKS) }
+        ),
+        SettingRow.Entry(
+            stringResource(R.string.settings_empty_library),
+            stringResource(R.string.settings_empty_library_summary),
+            onClick = { open(Choice.EMPTY_LIBRARY) },
+            isEnabled = uiState.canEmptyLibrary
         )
     )
 }
@@ -587,6 +596,11 @@ private fun ChoiceDialogs(choice: Choice, uiState: SettingsUiState, actions: Set
             onDismiss
         )
 
+        // Not over the lock screen.
+        Choice.EMPTY_LIBRARY -> if (!LocalAppLocked.current) {
+            EmptyLibraryDialog(actions.onEmptyLibraryConfirmed, actions.onExportClick, onDismiss)
+        }
+
         Choice.MISSING_BOOKS -> ChoiceDialog(
             stringResource(R.string.settings_missing_books),
             MissingBooksBehavior.entries,
@@ -613,6 +627,57 @@ private fun ChoiceDialogs(choice: Choice, uiState: SettingsUiState, actions: Set
             actions.onBackupsKeptSelected,
             onDismiss
         )
+    }
+}
+
+@Composable
+private fun EmptyLibraryDialog(onConfirm: () -> Unit, onExport: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_empty_library_title)) },
+        text = {
+            Text(
+                stringResource(R.string.settings_empty_library_body),
+                Modifier.verticalScroll(rememberScrollState())
+            )
+        },
+        // Stacked: the three do not fit in a row on a phone.
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(
+                    onClick = {
+                        onDismiss()
+                        onConfirm()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text(stringResource(R.string.settings_empty_library)) }
+                TextButton(
+                    onClick = {
+                        onDismiss()
+                        onExport()
+                    }
+                ) { Text(stringResource(R.string.settings_export)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+    )
+}
+
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EmptyLibraryDialogPreview() {
+    SpineboundTheme { EmptyLibraryDialog(onConfirm = {}, onExport = {}, onDismiss = {}) }
+}
+
+@Composable
+private fun EmptiedSnackbar(isEmptied: Boolean, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val message = stringResource(R.string.settings_library_emptied)
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(isEmptied) {
+        if (!isEmptied) return@LaunchedEffect
+        hostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        currentOnShown()
     }
 }
 

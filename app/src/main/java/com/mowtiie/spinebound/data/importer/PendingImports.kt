@@ -23,6 +23,10 @@ class PendingImports @Inject constructor(private val dataStore: DataStore<Prefer
         dataStore.edit { it[FILES] = (it[FILES].toFiles() - gone).joinToString(SEPARATOR) }
     }
 
+    suspend fun clear() {
+        dataStore.edit { it.remove(FILES) }
+    }
+
     private fun String?.toFiles() = this?.split(SEPARATOR)?.filter { it.isNotEmpty() }.orEmpty()
 
     private companion object {

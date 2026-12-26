@@ -466,6 +466,11 @@
     <string name="settings_rescanning_count">Adding books: %1$d of %2$d</string>
     <string name="settings_rescan_nothing">No new books found</string>
     <string name="settings_missing_books">Missing books</string>
+    <string name="settings_empty_library">Empty library</string>
+    <string name="settings_empty_library_summary">Remove all books and watched folders</string>
+    <string name="settings_empty_library_title">Empty library?</string>
+    <string name="settings_empty_library_body">All books leave the library, with their places, bookmarks, highlights, notes, ratings and history. Watched folders are no longer watched.\n\nYour book files are not deleted. This cannot be undone.</string>
+    <string name="settings_library_emptied">Library emptied</string>
     <string name="settings_export">Export library</string>
     <string name="settings_export_summary">Save books, places, bookmarks, highlights and preferences to a file</string>
     <string name="settings_import">Import library</string>

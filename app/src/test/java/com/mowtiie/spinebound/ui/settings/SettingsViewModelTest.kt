@@ -31,10 +31,12 @@ import com.mowtiie.spinebound.fake.FakeFolderRepository
 import com.mowtiie.spinebound.fake.FakeImportKeepAlive
 import com.mowtiie.spinebound.fake.FakeImportRepository
 import com.mowtiie.spinebound.fake.FakeReaderPreferencesRepository
+import com.mowtiie.spinebound.fake.testBook
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -218,6 +220,35 @@ class SettingsViewModelTest {
 
         assertEquals(BackupOutcome.Imported(2, 0), viewModel.uiState.value.backupOutcome)
         assertEquals(null, libraryImport.state.value.outcome)
+    }
+
+    @Test
+    fun `an empty library cannot be emptied, nor one an import is filling`() = runTest {
+        books.emit(emptyList())
+        val viewModel = loadedViewModel()
+        assertFalse(viewModel.uiState.value.canEmptyLibrary)
+
+        books.emit(listOf(testBook(1)))
+        assertTrue(viewModel.uiState.value.canEmptyLibrary)
+
+        imports.isBusy.value = true
+        assertFalse(viewModel.uiState.value.canEmptyLibrary)
+        viewModel.onEmptyLibraryConfirmed()
+        assertFalse("emptyLibrary" in books.calls)
+    }
+
+    @Test
+    fun `emptying clears what would hide the next books, and says so`() = runTest {
+        val viewModel = loadedViewModel()
+        app.setLibraryFavoritesOnly(true)
+
+        viewModel.onEmptyLibraryConfirmed()
+
+        assertTrue("emptyLibrary" in books.calls)
+        assertFalse(app.settings.first().libraryFavoritesOnly)
+        assertTrue(viewModel.uiState.value.isLibraryEmptied)
+        viewModel.onLibraryEmptiedShown()
+        assertFalse(viewModel.uiState.value.isLibraryEmptied)
     }
 
     @Test

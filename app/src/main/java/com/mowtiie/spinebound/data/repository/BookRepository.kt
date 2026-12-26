@@ -11,6 +11,7 @@ import com.mowtiie.spinebound.data.importer.CoverImageReader
 import com.mowtiie.spinebound.data.importer.CoverStore
 import com.mowtiie.spinebound.data.importer.DocumentSource
 import com.mowtiie.spinebound.data.importer.LibraryLock
+import com.mowtiie.spinebound.data.importer.PendingImports
 import com.mowtiie.spinebound.data.importer.PermissionResult
 import com.mowtiie.spinebound.data.importer.isFolderDocument
 import com.mowtiie.spinebound.data.importer.needsCover
@@ -19,6 +20,7 @@ import com.mowtiie.spinebound.data.importer.setReadCover
 import com.mowtiie.spinebound.data.network.FetchedCover
 import com.mowtiie.spinebound.data.network.OnlineCoverFinder
 import com.mowtiie.spinebound.data.readium.PublicationMetadataReader
+import com.mowtiie.spinebound.data.readium.ReaderSessionStore
 import com.mowtiie.spinebound.domain.model.Book
 import com.mowtiie.spinebound.domain.model.BookFields
 import com.mowtiie.spinebound.domain.model.BookStatus
@@ -33,6 +35,7 @@ import com.mowtiie.spinebound.domain.model.ReadingSnapshot
 import com.mowtiie.spinebound.domain.model.isImageLink
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -61,6 +64,10 @@ interface BookRepository {
 
     // Cleans up books removed by hand once they cannot be undone. All of them when ids is null.
     suspend fun purgeRemoved(ids: Set<Long>? = null)
+
+    // Forgets every book, with all that was kept about it, and stops watching every folder. Files are never
+    // touched.
+    suspend fun emptyLibrary()
 
     suspend fun setFinished(ids: Set<Long>, finished: Boolean)
 
@@ -111,6 +118,8 @@ class DefaultBookRepository @Inject constructor(
     private val coverImageReader: CoverImageReader,
     private val coverExporter: CoverExporter,
     private val onlineCoverFinder: OnlineCoverFinder,
+    private val pending: PendingImports,
+    private val sessions: ReaderSessionStore,
     private val clock: Clock,
     @param:DefaultDispatcher private val dispatcher: CoroutineDispatcher
 ) : BookRepository {
@@ -219,6 +228,23 @@ class DefaultBookRepository @Inject constructor(
                     }
                     documentSource.releasePermission(book.uri)
                 }
+            releaseUnusedFolderPermissions(folderDao, bookDao, documentSource, lock.awaitingUndo)
+        }
+    }
+
+    // Finishes even if the screen that asked is left, so nothing is half cleared.
+    override suspend fun emptyLibrary() = withContext(NonCancellable + dispatcher) {
+        lock.withLock {
+            val books = bookDao.getAll()
+            val pictures = books.mapNotNull { it.coverPath } + editsDao.getAll().mapNotNull { it.coverPath }
+            val picked = (books.map { it.uri } + pending.read()).filterNot(::isFolderDocument)
+            folderDao.deleteLibrary()
+            lock.awaitingUndo.clear()
+            pending.clear()
+            sessions.releaseKept()
+            pictures.forEach { coverStore.delete(it) }
+            // The folder of automatic backups is held for writing, and stays.
+            picked.filterNot(documentSource::isWritable).forEach { documentSource.releasePermission(it) }
             releaseUnusedFolderPermissions(folderDao, bookDao, documentSource, lock.awaitingUndo)
         }
     }

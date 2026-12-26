@@ -22,6 +22,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -80,6 +81,8 @@ class DefaultImportRepository @Inject constructor(
         if (uris.isEmpty()) return
         claimed += uris
         tracker.begin()
+        // Shown at once: taking the permissions for many files takes a moment.
+        if (!importing.isLocked) tracker.onFileProgress(ImportProgress(0, uris.size))
         keepAlive.start()
         scope.launch {
             importClaimed(uris) {
@@ -90,23 +93,39 @@ class DefaultImportRepository @Inject constructor(
     }
 
     override suspend fun resume() {
-        resumeFiles()
+        resumeFiles().join()
         scanScheduler.resume()
     }
 
-    private suspend fun resumeFiles() {
+    // In the app's scope, so that stopping the worker that asked cannot leave files claimed and never added.
+    private fun resumeFiles(): Job = scope.launch {
         val left = pending.read().filter { claimed.add(it) }
-        if (left.isEmpty()) return
-        // Added just before the process ended, and counted then.
+        if (left.isEmpty()) return@launch
+        // Added just before the process ended, and counted then. Without permission they cannot be read at all,
+        // as when the list was restored onto another device.
         val added = bookDao.getAll().filter { !it.isRemoved && !it.isMissing }.map { it.uri }.toSet()
-        val (done, rest) = left.partition { it in added }
+        val held = documentSource.heldPermissions().toSet()
+        val (rest, done) = left.partition { it !in added && it in held }
         pending.remove(done)
         claimed -= done.toSet()
-        if (rest.isEmpty()) return
+        if (rest.isEmpty()) return@launch
+        if (pending.countAttempt() > MAX_RESUME_ATTEMPTS) {
+            giveUp(rest)
+            claimed -= rest.toSet()
+            return@launch
+        }
         tracker.begin()
         tracker.onFileProgress(ImportProgress(0, rest.size))
         keepAlive.start()
         scope.launch { importClaimed(rest) }
+    }
+
+    // Drops those still waiting, says they could not be added and lets go of what was held for them.
+    private suspend fun giveUp(uris: List<String>) {
+        val waiting = pending.read().filter { it in uris }
+        pending.remove(waiting)
+        waiting.forEach { folderRepository.releaseIfUnused(it) }
+        tracker.onFinished(ImportSummary(failed = waiting.size))
     }
 
     // The caller has claimed the files and told the tracker.
@@ -125,7 +144,8 @@ class DefaultImportRepository @Inject constructor(
         } catch (exception: Exception) {
             // Not tried again: a file that fails the import would fail it at every start.
             Log.e(TAG, "Import failed", exception)
-            pending.remove(uris)
+            if (!importing.isLocked) tracker.onFileProgress(null)
+            runCatching { giveUp(uris) }.onFailure { Log.e(TAG, "Could not clear up after the import", it) }
         } finally {
             claimed -= uris.toSet()
             tracker.end()
@@ -213,7 +233,7 @@ class DefaultImportRepository @Inject constructor(
     override fun rescan() {
         scanScheduler.schedule(afterRunning = false)
         // Coming back to the app also picks up files that were still to be added.
-        scope.launch { resumeFiles() }
+        resumeFiles()
     }
 
     override suspend fun scanNow() = scanScheduler.scanAndAwait()
@@ -222,5 +242,6 @@ class DefaultImportRepository @Inject constructor(
 
     private companion object {
         const val PICKED_GROUP_SIZE = 25
+        const val MAX_RESUME_ATTEMPTS = 3
     }
 }

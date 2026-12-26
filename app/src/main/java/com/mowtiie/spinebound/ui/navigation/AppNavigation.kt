@@ -211,8 +211,10 @@ private fun ExpandingRail(
         header = { RailHeader(isExpanded, adding) { onExpandedChange(!isExpanded) } },
         arrangement = railArrangement()
     ) {
-        RailItems(current, isExpanded, onSelect)
-        onLockNow?.let { LockNowRailItem(isExpanded, it) }
+        RailPlaces(isExpanded) {
+            RailItems(current, isExpanded, onSelect)
+            onLockNow?.let { LockNowRailItem(isExpanded, it) }
+        }
     }
 }
 
@@ -232,21 +234,33 @@ private fun OverlayRail(
         header = { RailHeader(isExpanded, adding) { scope.launch { state.toggle() } } },
         arrangement = railArrangement()
     ) {
-        RailItems(current, isExpanded) { destination ->
-            scope.launch {
-                state.collapse()
-                onSelect(destination)
-            }
-        }
-        onLockNow?.let { lock ->
-            LockNowRailItem(isExpanded) {
+        RailPlaces(isExpanded) {
+            RailItems(current, isExpanded) { destination ->
                 scope.launch {
                     state.collapse()
-                    lock()
+                    onSelect(destination)
+                }
+            }
+            onLockNow?.let { lock ->
+                LockNowRailItem(isExpanded) {
+                    scope.launch {
+                        state.collapse()
+                        lock()
+                    }
                 }
             }
         }
     }
+}
+
+// Scrolls where the window is too short for them all.
+@Composable
+private fun RailPlaces(isExpanded: Boolean, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        // As the rail itself spaces its items.
+        verticalArrangement = Arrangement.spacedBy(if (isExpanded) 0.dp else 4.dp)
+    ) { content() }
 }
 
 // The menu button, and under it the button that adds books.

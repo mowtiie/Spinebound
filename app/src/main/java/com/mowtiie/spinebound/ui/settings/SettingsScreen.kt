@@ -598,7 +598,12 @@ private fun ChoiceDialogs(choice: Choice, uiState: SettingsUiState, actions: Set
 
         // Not over the lock screen.
         Choice.EMPTY_LIBRARY -> if (!LocalAppLocked.current) {
-            EmptyLibraryDialog(actions.onEmptyLibraryConfirmed, actions.onExportClick, onDismiss)
+            EmptyLibraryDialog(
+                canEmpty = uiState.canEmptyLibrary,
+                onConfirm = actions.onEmptyLibraryConfirmed,
+                onExport = actions.onExportClick,
+                onDismiss = onDismiss
+            )
         }
 
         Choice.MISSING_BOOKS -> ChoiceDialog(
@@ -631,7 +636,13 @@ private fun ChoiceDialogs(choice: Choice, uiState: SettingsUiState, actions: Set
 }
 
 @Composable
-private fun EmptyLibraryDialog(onConfirm: () -> Unit, onExport: () -> Unit, onDismiss: () -> Unit) {
+private fun EmptyLibraryDialog(
+    // False while something is being added, which can begin with the dialog open.
+    canEmpty: Boolean,
+    onConfirm: () -> Unit,
+    onExport: () -> Unit,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_empty_library_title)) },
@@ -649,6 +660,7 @@ private fun EmptyLibraryDialog(onConfirm: () -> Unit, onExport: () -> Unit, onDi
                         onDismiss()
                         onConfirm()
                     },
+                    enabled = canEmpty,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) { Text(stringResource(R.string.settings_empty_library)) }
                 TextButton(
@@ -667,7 +679,7 @@ private fun EmptyLibraryDialog(onConfirm: () -> Unit, onExport: () -> Unit, onDi
 @Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun EmptyLibraryDialogPreview() {
-    SpineboundTheme { EmptyLibraryDialog(onConfirm = {}, onExport = {}, onDismiss = {}) }
+    SpineboundTheme { EmptyLibraryDialog(canEmpty = true, onConfirm = {}, onExport = {}, onDismiss = {}) }
 }
 
 @Composable

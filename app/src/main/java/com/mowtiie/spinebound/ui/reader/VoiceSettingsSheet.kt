@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,15 +74,20 @@ import kotlin.math.roundToInt
 @Composable
 internal fun VoiceSettingsSheet(uiState: ReaderUiState, actions: ReaderActions) {
     val title = stringResource(R.string.read_aloud_voice_settings)
+    // Held here, so that they survive the change between the bottom and the side sheet.
+    val isOnVoices = rememberSaveable { mutableStateOf(false) }
+    // Kept from the opening of the page, so that choosing a voice does not move to another region. Empty is the
+    // group without a name.
+    val region = rememberSaveable { mutableStateOf<String?>(null) }
     if (isAtLeastExpanded()) {
         ModalSidePanel(actions.onVoiceSettingsDismiss, paneName = title) { panel ->
-            VoiceSheetContent(uiState, actions, header = { SidePanelHeader(title, panel::close) })
+            VoiceSheetContent(uiState, actions, isOnVoices, region, header = { SidePanelHeader(title, panel::close) })
         }
     } else {
         ModalBottomSheet(
             onDismissRequest = actions.onVoiceSettingsDismiss,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) { VoiceSheetContent(uiState, actions) }
+        ) { VoiceSheetContent(uiState, actions, isOnVoices, region) }
     }
 }
 
@@ -90,21 +96,18 @@ internal fun VoiceSettingsSheet(uiState: ReaderUiState, actions: ReaderActions) 
 private fun VoiceSheetContent(
     uiState: ReaderUiState,
     actions: ReaderActions,
+    isOnVoicesState: MutableState<Boolean>,
+    regionState: MutableState<String?>,
     modifier: Modifier = Modifier,
-    header: @Composable () -> Unit = {},
-    startsOnVoices: Boolean = false
+    header: @Composable () -> Unit = {}
 ) {
     val speech = uiState.speech ?: return
     val groups = remember(speech.voices) { voiceGroups(speech.voices) }
     // A saved voice that this device lacks reads as the default, which is what is heard.
     val chosen = uiState.readAloudVoices[speech.language]?.takeIf { id -> speech.voices.any { it.id == id } }
     val deviceRegion = LocalConfiguration.current.locales[0].displayCountry
-    var isOnVoices by rememberSaveable { mutableStateOf(startsOnVoices) }
-    // Kept from the opening of the page, so that choosing a voice does not move to another region. Empty is the
-    // group without a name.
-    var region by rememberSaveable {
-        mutableStateOf(startingGroup(groups, chosen, deviceRegion)?.region.orEmpty())
-    }
+    var isOnVoices by isOnVoicesState
+    var region by regionState
 
     if (isOnVoices && groups.isNotEmpty()) {
         BackHandler { isOnVoices = false }
@@ -357,7 +360,14 @@ private fun Heading(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun VoiceSettingsPreview() {
     SpineboundTheme {
-        Surface { VoiceSheetContent(uiState = previewState(), actions = ReaderActions()) }
+        Surface {
+            VoiceSheetContent(
+                previewState(),
+                ReaderActions(),
+                remember { mutableStateOf(false) },
+                remember { mutableStateOf(null) }
+            )
+        }
     }
 }
 
@@ -367,7 +377,14 @@ private fun VoiceSettingsPreview() {
 @Composable
 private fun VoicePagePreview() {
     SpineboundTheme {
-        Surface { VoiceSheetContent(uiState = previewState(), actions = ReaderActions(), startsOnVoices = true) }
+        Surface {
+            VoiceSheetContent(
+                previewState(),
+                ReaderActions(),
+                remember { mutableStateOf(true) },
+                remember { mutableStateOf(null) }
+            )
+        }
     }
 }
 

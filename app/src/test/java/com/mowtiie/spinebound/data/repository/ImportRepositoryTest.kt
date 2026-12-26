@@ -178,6 +178,7 @@ class ImportRepositoryTest : DatabaseTest() {
         metadata.add("picker:a")
         // As left by a process that ended before adding it.
         pending.add(listOf("picker:a"))
+        documents.held += "picker:a"
 
         repository.resume()
 
@@ -198,6 +199,44 @@ class ImportRepositoryTest : DatabaseTest() {
         assertEquals(emptyList<String>(), pending.read())
         assertEquals(null, tracker.state.value.summary)
         assertEquals(0, keepAlive.starts)
+    }
+
+    @Test
+    fun `a waiting file without permission is dropped quietly`() = runTest {
+        pending.add(listOf("picker:restored"))
+
+        repository.resume()
+
+        assertEquals(emptyList<String>(), pending.read())
+        assertEquals(null, tracker.state.value.summary)
+    }
+
+    @Test
+    fun `files that keep taking the app down are given up on`() = runTest {
+        pending.add(listOf("picker:a"))
+        documents.held += "picker:a"
+        repeat(3) { pending.countAttempt() }
+
+        repository.resume()
+
+        assertEquals(emptyList<String>(), pending.read())
+        assertEquals(emptySet<String>(), documents.held)
+        assertEquals(ImportSummary(failed = 1), tracker.state.value.summary)
+    }
+
+    @Test
+    fun `an import that fails lets go of what it held and says so`() = runTest {
+        documents.file("picker:a")
+        var calls = 0
+        documents.onTakePermission = { check(calls++ == 0) }
+
+        repository.importFiles(listOf("picker:a"))
+
+        assertEquals(ImportSummary(failed = 1), summary())
+        tracker.awaitIdle()
+        assertEquals(emptyList<String>(), pending.read())
+        assertEquals(emptySet<String>(), documents.held)
+        assertEquals(null, tracker.state.value.progress)
     }
 
     @Test

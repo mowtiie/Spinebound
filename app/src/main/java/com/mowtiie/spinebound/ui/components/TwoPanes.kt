@@ -44,7 +44,8 @@ fun TwoPanes(
                 adaptStrategies = ListDetailPaneScaffoldDefaults.adaptStrategies(),
                 currentDestination = ThreePaneScaffoldDestinationItem<Nothing>(role)
             ),
-            listPane = { AnimatedPane(Modifier.preferredWidth(listWidth)) { list() } },
+            // Alone, the list is given no width: on a narrow window the sum above leaves none, which is not allowed.
+            listPane = { AnimatedPane(if (hasDetail) Modifier.preferredWidth(listWidth) else Modifier) { list() } },
             detailPane = { AnimatedPane { detail() } }
         )
     }

@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Adding a folder after importing a library showed no progress and no message.
 - Adding files or folders after importing a library is much faster, and its progress returns if you leave the app and come back.
 - "Show all" after an import now opens the Library.
+- The app closed as soon as it opened on screens 360dp wide or narrower.
 
 ## [1.3] - 2026-12-23
 

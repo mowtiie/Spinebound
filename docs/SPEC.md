@@ -189,7 +189,7 @@ In the reader:
 
 - It starts from a Read aloud button in the toolbar (in More by default) or an assigned action, at the first sentence on screen, or from "Read from here" on selected text. It is not offered with a screen reader, which also stops it, and starting it stops auto-scroll and the other way round.
 - A floating bar has Stop, Previous and Next sentence, Voice settings and play/pause. The sentence being spoken is marked and the page follows it. Turning or dragging the page, or going elsewhere, pauses following; "Back to reading" returns. Following never counts as the reader moving. While it speaks, pages looked at by hand are not saved and do not finish the book; while paused they are.
-- Voice settings: speed (0.5–3×) and pitch (0.5–2×) in steps of 0.25, the sleep timer, and the device's voices for the book's language, numbered, offline ones first, with internet voices labeled. Speed 1×, pitch 1× and the device's voice by default. A missing voice offers to install it.
+- Voice settings: speed (0.5–3×) and pitch (0.5–2×) in steps of 0.25, the sleep timer, and the voice. The voice is one row that turns the same sheet into a page of the device's voices for the book's language, one region at a time (the chosen voice's, else the device's), numbered within the region, offline ones first, with internet voices labeled; it has its own play/pause, and Back returns to the settings. Speed 1×, pitch 1× and the device's voice by default. A missing voice offers to install it.
 - Sleep timer: Off, 15, 30, 45, 60 minutes or End of chapter. It counts only while reading, shows the time left above the bar, pauses at the end, and is off again for the next session. End of chapter pauses at the next contents entry, or at the end of the file.
 
 ### Crash reports

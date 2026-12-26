@@ -739,6 +739,8 @@
     <string name="read_aloud_minutes">%1$d min</string>
     <string name="read_aloud_end_of_chapter">End of chapter</string>
     <string name="read_aloud_voice">Voice</string>
+    <string name="read_aloud_voice_back">Back to voice settings</string>
+    <string name="read_aloud_other_region">Other</string>
     <string name="read_aloud_default_voice">Device default</string>
     <string name="read_aloud_numbered_voice">Voice %1$d</string>
     <string name="read_aloud_regional_voice">Voice %1$d, %2$s</string>

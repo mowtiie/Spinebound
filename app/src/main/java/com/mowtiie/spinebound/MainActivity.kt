@@ -117,7 +117,8 @@ class MainActivity :
                             CompositionLocalProvider(LocalAppLocked provides isLocked) {
                                 SpineboundNavHost(
                                     isRailExpanded = uiState.isRailExpanded,
-                                    onRailExpandedChange = viewModel::onRailExpandedChanged
+                                    onRailExpandedChange = viewModel::onRailExpandedChanged,
+                                    onLockNow = viewModel::onLockNow.takeIf { uiState.isAppLockOn }
                                 )
                             }
                         }

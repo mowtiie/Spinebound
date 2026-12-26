@@ -1,5 +1,6 @@
 package com.mowtiie.spinebound.ui.navigation
 
+import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -7,6 +8,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -59,6 +64,7 @@ import com.mowtiie.spinebound.ui.components.NavigationKind
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.navigationKind
 import com.mowtiie.spinebound.ui.components.windowSize
+import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import kotlin.reflect.KClass
 import kotlinx.coroutines.launch
 
@@ -98,6 +104,7 @@ fun AppNavigation(
     navController: NavHostController,
     isRailExpanded: Boolean,
     onRailExpandedChange: (Boolean) -> Unit,
+    onLockNow: (() -> Unit)?,
     modifier: Modifier = Modifier,
     content: @Composable (onMenuClick: (() -> Unit)?) -> Unit
 ) {
@@ -140,14 +147,19 @@ fun AppNavigation(
     if (kind == NavigationKind.MODAL_DRAWER) {
         ModalNavigationDrawer(
             drawerContent = {
-                ModalDrawerSheet {
-                    DrawerItems(current) { destination ->
-                        // The drawer closes first, so the new screen is not composed while it is still sliding away.
-                        scope.launch {
-                            drawerState.close()
-                            select(destination)
-                        }
+                // The drawer closes first, so nothing changes under it while it is still sliding away.
+                val closeThen: (() -> Unit) -> Unit = { action ->
+                    scope.launch {
+                        drawerState.close()
+                        action()
                     }
+                }
+                ModalDrawerSheet {
+                    DrawerContent(
+                        current = current,
+                        onSelect = { destination -> closeThen { select(destination) } },
+                        onLockNow = onLockNow?.let { lock -> { closeThen(lock) } }
+                    )
                 }
             },
             modifier = modifier,
@@ -159,9 +171,9 @@ fun AppNavigation(
         Row(modifier.fillMaxSize()) {
             if (current != null) {
                 if (kind == NavigationKind.WIDE_RAIL) {
-                    ExpandingRail(current, isRailExpanded, onRailExpandedChange, adding, select)
+                    ExpandingRail(current, isRailExpanded, onRailExpandedChange, adding, select, onLockNow)
                 } else {
-                    OverlayRail(current, adding, select)
+                    OverlayRail(current, adding, select, onLockNow)
                 }
             }
             // The rail already stands clear of what the system draws at the start edge.
@@ -188,7 +200,8 @@ private fun ExpandingRail(
     isExpanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     adding: AddActions,
-    onSelect: (TopLevelDestination) -> Unit
+    onSelect: (TopLevelDestination) -> Unit,
+    onLockNow: (() -> Unit)?
 ) {
     val value = if (isExpanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed
     val state = rememberWideNavigationRailState(value)
@@ -197,12 +210,20 @@ private fun ExpandingRail(
         state = state,
         header = { RailHeader(isExpanded, adding) { onExpandedChange(!isExpanded) } },
         arrangement = railArrangement()
-    ) { RailItems(current, isExpanded, onSelect) }
+    ) {
+        RailItems(current, isExpanded, onSelect)
+        onLockNow?.let { LockNowRailItem(isExpanded, it) }
+    }
 }
 
 // Opens over the screens, and closes once a place is picked.
 @Composable
-private fun OverlayRail(current: TopLevelDestination, adding: AddActions, onSelect: (TopLevelDestination) -> Unit) {
+private fun OverlayRail(
+    current: TopLevelDestination,
+    adding: AddActions,
+    onSelect: (TopLevelDestination) -> Unit,
+    onLockNow: (() -> Unit)?
+) {
     val state = rememberWideNavigationRailState()
     val scope = rememberCoroutineScope()
     val isExpanded = state.targetValue == WideNavigationRailValue.Expanded
@@ -215,6 +236,14 @@ private fun OverlayRail(current: TopLevelDestination, adding: AddActions, onSele
             scope.launch {
                 state.collapse()
                 onSelect(destination)
+            }
+        }
+        onLockNow?.let { lock ->
+            LockNowRailItem(isExpanded) {
+                scope.launch {
+                    state.collapse()
+                    lock()
+                }
             }
         }
     }
@@ -298,6 +327,37 @@ private fun RailItems(current: TopLevelDestination, isExpanded: Boolean, onSelec
     }
 }
 
+// Under the places, though it leads to none of them.
+@Composable
+private fun LockNowRailItem(isExpanded: Boolean, onClick: () -> Unit) {
+    WideNavigationRailItem(
+        selected = false,
+        onClick = onClick,
+        icon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+        label = { CappedFontScale(isCapped = !isExpanded) { Text(stringResource(R.string.nav_lock_now)) } },
+        railExpanded = isExpanded
+    )
+}
+
+// The places, and at the bottom the way to lock the app. The places scroll where the window is short.
+@Composable
+private fun ColumnScope.DrawerContent(
+    current: TopLevelDestination?,
+    onSelect: (TopLevelDestination) -> Unit,
+    onLockNow: (() -> Unit)?
+) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { DrawerItems(current, onSelect) }
+    if (onLockNow != null) {
+        NavigationDrawerItem(
+            label = { Text(stringResource(R.string.nav_lock_now)) },
+            selected = false,
+            onClick = onLockNow,
+            icon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).padding(bottom = 12.dp)
+        )
+    }
+}
+
 @Composable
 private fun DestinationIcon(destination: TopLevelDestination, isSelected: Boolean) {
     Icon(
@@ -322,6 +382,15 @@ private fun DrawerItems(current: TopLevelDestination?, onSelect: (TopLevelDestin
             icon = { DestinationIcon(destination, isSelected) },
             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
         )
+    }
+}
+
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun DrawerPreview() {
+    SpineboundTheme {
+        ModalDrawerSheet { DrawerContent(current = TopLevelDestination.LIBRARY, onSelect = {}, onLockNow = {}) }
     }
 }
 

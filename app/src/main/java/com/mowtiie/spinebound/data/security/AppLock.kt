@@ -53,6 +53,15 @@ class AppLock(private val elapsedRealtime: () -> Long) {
         if (elapsedRealtime() - left >= allowed) locked.value = true
     }
 
+    // Asked for by the reader, whatever the delay. The prompt waits for the button, or locking would ask at once
+    // to be undone; after leaving and coming back it opens by itself as usual.
+    fun lockNow() {
+        leftAt = null
+        isPromptDue = false
+        isPrompting = false
+        locked.value = true
+    }
+
     fun unlock() {
         leftAt = null
         isPrompting = false

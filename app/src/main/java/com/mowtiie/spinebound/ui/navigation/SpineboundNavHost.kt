@@ -35,12 +35,14 @@ private const val KEY_EDIT_SAVED = "edit_saved"
 fun SpineboundNavHost(
     isRailExpanded: Boolean,
     onRailExpandedChange: (Boolean) -> Unit,
+    // Null while the app lock is off.
+    onLockNow: (() -> Unit)?,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
     SharedTransitionLayout(modifier = modifier) {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-            AppNavigation(navController, isRailExpanded, onRailExpandedChange) { onMenuClick ->
+            AppNavigation(navController, isRailExpanded, onRailExpandedChange, onLockNow) { onMenuClick ->
                 NavHost(
                     navController = navController,
                     startDestination = Library,

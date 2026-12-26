@@ -60,6 +60,8 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun onLockNow() = appLock.lockNow()
+
     fun onAppLeft() = appLock.onLeave(uiState.value.appLockDelay.millis)
 
     fun onPickerOpened() = appLock.onPickerOpened()

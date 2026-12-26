@@ -134,6 +134,7 @@
     <string name="close">Close</string>
     <string name="nav_open">Open navigation</string>
     <string name="nav_expand">Expand navigation</string>
+    <string name="nav_lock_now">Lock now</string>
     <string name="nav_collapse">Collapse navigation</string>
     <string name="library_search">Search</string>
     <string name="library_search_hint">Search books</string>

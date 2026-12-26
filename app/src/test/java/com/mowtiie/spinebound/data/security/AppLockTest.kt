@@ -26,6 +26,28 @@ class AppLockTest {
     }
 
     @Test
+    fun `locking now works whatever the delay, and waits to be asked for the prompt`() {
+        lock.takePrompt()
+        lock.unlock()
+
+        lock.lockNow()
+
+        assertTrue(lock.isLocked.value)
+        assertFalse(lock.takePrompt())
+    }
+
+    @Test
+    fun `after locking now, leaving and coming back asks as usual`() {
+        lock.unlock()
+        lock.lockNow()
+
+        away(delay = 5 * MINUTE, time = 0)
+
+        assertTrue(lock.isLocked.value)
+        assertTrue(lock.takePrompt())
+    }
+
+    @Test
     fun `with no delay it locks as the app is left`() {
         lock.unlock()
 

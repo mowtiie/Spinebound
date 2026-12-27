@@ -302,7 +302,6 @@ private fun Reading(
                     state = it,
                     speed = uiState.autoScrollSpeed,
                     actions = actions,
-                    pageTaps = uiState.pageTaps,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -316,7 +315,6 @@ private fun Reading(
                     speech = it,
                     isFollowing = uiState.isFollowingSpeech,
                     actions = actions,
-                    pageTaps = uiState.pageTaps,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()

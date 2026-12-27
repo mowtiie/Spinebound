@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The auto-scroll bar stays solid instead of fading while the page scrolls.
 - Auto-scroll speed in Reader controls is a slider with a sample that moves at that pace.
 
 - Exports and automatic backups carry every preference, including library filters and grouping, the highlight pen and how automatic backup is set.

@@ -5,7 +5,6 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -15,10 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -39,17 +34,8 @@ internal fun ReadAloudBar(
     speech: ReadAloudState,
     isFollowing: Boolean,
     actions: ReaderActions,
-    modifier: Modifier = Modifier,
-    pageTaps: Int = 0
+    modifier: Modifier = Modifier
 ) {
-    var presses by remember { mutableIntStateOf(0) }
-    val isShrunk = rememberIsBarShrunk(speech.isPlaying && isFollowing, pageTaps, presses)
-
-    // A press on the toolbar is not leaving it alone.
-    fun pressed(action: () -> Unit): () -> Unit = {
-        presses++
-        action()
-    }
     val label = stringResource(if (speech.isPlaying) R.string.read_aloud_pause else R.string.read_aloud_play)
 
     Column(
@@ -62,14 +48,11 @@ internal fun ReadAloudBar(
                 Text(stringResource(R.string.read_aloud_back))
             }
         }
-        speech.sleepSeconds?.takeIf { !isShrunk }?.let { SleepTimeLeft(it) }
+        speech.sleepSeconds?.let { SleepTimeLeft(it) }
         HorizontalFloatingToolbar(
-            expanded = !isShrunk,
+            expanded = true,
             floatingActionButton = {
-                FloatingToolbarDefaults.VibrantFloatingActionButton(
-                    onClick = actions.onReadAloudPlayPause,
-                    modifier = Modifier.requiredSize(BarButtonSize)
-                ) {
+                FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = actions.onReadAloudPlayPause) {
                     Icon(
                         painterResource(if (speech.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow),
                         label
@@ -82,13 +65,13 @@ internal fun ReadAloudBar(
             TooltipIconButton(
                 icon = R.drawable.ic_skip_previous,
                 label = stringResource(R.string.read_aloud_previous),
-                onClick = pressed(actions.onReadAloudPrevious),
+                onClick = actions.onReadAloudPrevious,
                 enabled = !speech.isStarting
             )
             TooltipIconButton(
                 icon = R.drawable.ic_skip_next,
                 label = stringResource(R.string.read_aloud_next),
-                onClick = pressed(actions.onReadAloudNext),
+                onClick = actions.onReadAloudNext,
                 enabled = !speech.isStarting
             )
             TooltipIconButton(

@@ -294,7 +294,6 @@ class ReaderViewModel @Inject constructor(
         }
         // A screen reader taps wherever the text it is reading happens to be, which must not turn the page.
         if (state.value.isScreenReaderOn) return
-        state.update { it.copy(pageTaps = it.pageTaps + 1) }
         val action = tapAction(x, y, isRightToLeft, settings.tapZones)
         // Scrolled pages have nothing to turn, so a tap there brings up the controls instead.
         perform(if (isScrolling && action.isPageTurn) ReaderAction.CONTROLS else action, isPageDark)

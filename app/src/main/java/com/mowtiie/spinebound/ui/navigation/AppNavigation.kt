@@ -8,7 +8,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -353,22 +352,24 @@ private fun LockNowRailItem(isExpanded: Boolean, onClick: () -> Unit) {
     )
 }
 
-// The places, and at the bottom the way to lock the app. The places scroll where the window is short.
+// The places, and under them the way to lock the app. They scroll where the window is short.
 @Composable
-private fun ColumnScope.DrawerContent(
+private fun DrawerContent(
     current: TopLevelDestination?,
     onSelect: (TopLevelDestination) -> Unit,
     onLockNow: (() -> Unit)?
 ) {
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { DrawerItems(current, onSelect) }
-    if (onLockNow != null) {
-        NavigationDrawerItem(
-            label = { Text(stringResource(R.string.nav_lock_now)) },
-            selected = false,
-            onClick = onLockNow,
-            icon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
-            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).padding(bottom = 12.dp)
-        )
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        DrawerItems(current, onSelect)
+        if (onLockNow != null) {
+            NavigationDrawerItem(
+                label = { Text(stringResource(R.string.nav_lock_now)) },
+                selected = false,
+                onClick = onLockNow,
+                icon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+            )
+        }
     }
 }
 

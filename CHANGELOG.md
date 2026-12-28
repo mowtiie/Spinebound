@@ -7,36 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4] - 2026-12-28
+
 ### Added
 
-- Progress options in Library Filter for the Grid and Covers only layouts: a bar, a percentage, both or neither, and only on books being read if you like.
-- Search in book says what to do before anything is typed, and when nothing is found.
+- Read aloud with your device's text-to-speech, also with the screen off: from the reader's toolbar, an assigned tap or key, or "Read from here" on selected text. The sentence is marked and the page follows, with speed, pitch, voice and a sleep timer.
 - App lock: Spinebound can ask for your fingerprint, face or screen lock, at once or after a few minutes away.
-- "Empty library" in Settings removes all books, what was kept about them and the watched folders. Book files are not deleted.
 - With app lock on, "Lock now" in the navigation drawer or rail locks the app at once.
 - Block screenshots, which also blocks screen recording and hides the app in recent apps.
-- Read aloud with your device's text-to-speech, also with the screen off: from the reader's toolbar, an assigned tap or key, or "Read from here" on selected text. The sentence is marked and the page follows, with speed, pitch, voice and a sleep timer.
+- "Empty library" in Settings removes all books, what was kept about them and the watched folders. Book files are not deleted.
+- Progress options in Library Filter for the Grid and Covers only layouts: a bar, a percentage, both or neither, and only on books being read if you like.
+- Search in book says what to do before anything is typed, and when nothing is found.
 
 ### Changed
 
-- Security and privacy settings no longer show the note about encryption under Block screenshots.
-- The License screen's top bar lifts as the text scrolls under it.
-- Short confirmations, such as "Details saved" or "Library emptied", show as brief pop-up messages instead of bars at the bottom of the screen.
-- The auto-scroll bar stays solid instead of fading while the page scrolls.
-- Auto-scroll speed in Reader controls is a slider with a sample that moves at that pace.
-
 - Exports and automatic backups carry every preference, including library filters and grouping, the highlight pen and how automatic backup is set.
 - Importing asks first whether to restore settings too, and offers "Show all" if restored filters hide imported books.
-
 - The message after adding books says how many were found again in your library, apart from the ones added.
+- Short confirmations, such as "Details saved" or "Library emptied", show as brief pop-up messages instead of bars at the bottom of the screen.
+- Auto-scroll speed in Reader controls is a slider with a sample that moves at that pace.
+- The auto-scroll bar stays solid instead of fading while the page scrolls.
+- The License screen's top bar lifts as the text scrolls under it.
 
 ### Fixed
 
+- The app closed as soon as it opened on screens 360dp wide or narrower.
 - Covers stayed blank after importing a library and then adding its files or folders. Libraries already affected are repaired.
 - Adding a folder after importing a library showed no progress and no message.
-- Adding files or folders after importing a library is much faster, and its progress returns if you leave the app and come back.
-- "Show all" after an import now opens the Library.
-- The app closed as soon as it opened on screens 360dp wide or narrower.
+- Adding files or folders after importing a library is much faster.
 - Imports keep going when you leave the app, and are finished, with their progress, if Android closed it meanwhile.
 
 ## [1.3] - 2026-12-23

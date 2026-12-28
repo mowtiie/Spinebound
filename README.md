@@ -6,7 +6,7 @@
 
 **A quiet place to read your EPUB books.**
 
-Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expressive interface. It works offline, and your books and your reading stay on your device. The only things that go online are the optional cover lookups in the book editor, and only when you ask: "From Open Library" and "From Apple Books" send the book's ISBN, or its title and author, to that service, and "From link" fetches the address you type.
+Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expressive interface. It works offline, and your books and your reading stay on your device. The only things that go online are the optional cover lookups in the book editor, and only when you ask: "From Open Library" and "From Apple Books" send the book's ISBN, or its title and author, to that service, and "From link" fetches the address you type. Read aloud uses your device's speech engine, which may go online for voices marked "Needs internet".
 
 ![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
 
@@ -18,6 +18,7 @@ Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expr
 * **Library your way:** grid, covers-only or detailed list, with sorting either way, filtering, grouping by author, publisher, series or tags, and search. An optional shelf above it carries on the books you are reading.
 * **Your details, your covers:** correct a book's title, authors, series, ISBN and more, and change its cover from your device, Open Library, Apple Books or a link. Edits are kept apart from the file, so a rescan never undoes them.
 * **Comfortable reading:** paginated or scrolling, a table of contents, your place saved in every book, two pages side by side in wide landscape, and auto-scroll for scrolled pages.
+* **Read aloud:** listen with your device's text-to-speech, also with the screen off. The sentence is marked and the page follows, with speed, pitch, voice and a sleep timer.
 * **Controls your way:** choose what the tap zones, swipes, volume keys and a long press on the status bar do, and which buttons are on the reader's toolbar and in what order.
 * **Page themes and typography:** Auto, Day, Sepia and Night pages or your own colors, with control over font, size, weight, line, letter and paragraph spacing, indent, margins, hyphenation and alignment. Save a combination as a look and switch with one tap.
 * **Easy on the eyes:** brightness for the reader alone, a warmth filter, and an optional status bar with the chapter, page, percent, clock and battery.
@@ -29,7 +30,7 @@ Spinebound is a free, open-source EPUB reader for Android with a Material 3 Expr
 * **Backup:** export your library, places, bookmarks, settings and saved looks to a file and import them again, by hand or with automatic backups to a folder you choose.
 * **Made for tablets too:** a navigation rail, a list and its details side by side, a Notebook that reads like an annotated page, and keyboard and mouse support.
 * **Accessibility:** screen reader support while reading.
-* **Themes and privacy:** light and dark, three contrast levels and optional dynamic color. Crash reports are never sent automatically.
+* **Themes and privacy:** light and dark, three contrast levels and optional dynamic color. Lock the app with your fingerprint, face or screen lock, and block screenshots. Crash reports are never sent automatically.
 
 ## Screenshots
 

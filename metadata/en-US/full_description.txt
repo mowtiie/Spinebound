@@ -8,6 +8,7 @@ YOUR LIBRARY
 
 COMFORTABLE READING
 • Turn pages or scroll, with auto-scroll for scrolled pages.
+• Listen with your device's text-to-speech, also with the screen off.
 • Day, Sepia and Night pages, or your own colors.
 • Adjust font, size, weight, spacing, indent, margins, hyphenation and alignment, and save a combination as a look.
 • Set what the tap zones, swipes and volume keys do, and choose your toolbar buttons.
@@ -27,6 +28,6 @@ TABLETS AND ACCESSIBILITY
 • Screen reader support while reading, three contrast levels and optional dynamic color.
 
 PRIVACY
-Spinebound goes online only when you ask it to fetch a book cover: from Open Library or Apple Books, which receive the book's ISBN or its title and author, or from a link you type. Crash reports are never sent automatically.
+Lock the app with your fingerprint, face or screen lock, and block screenshots. Spinebound goes online only when you ask it to fetch a book cover: from Open Library or Apple Books, which receive the book's ISBN or its title and author, or from a link you type. Read aloud uses your device's speech engine, which may go online for some voices. Crash reports are never sent automatically.
 
 Spinebound reads EPUB files and needs Android 10 or later. It is free software under the GNU GPL v3.

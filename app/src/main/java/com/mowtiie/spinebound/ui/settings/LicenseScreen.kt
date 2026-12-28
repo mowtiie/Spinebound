@@ -12,10 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,8 +61,9 @@ internal fun String.toParagraphs(): List<String> = replace("\r\n", "\n")
 @Composable
 fun LicenseScreen(paragraphs: List<String>, onBackClick: () -> Unit, modifier: Modifier = Modifier) {
     val margin = screenMargin()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = { AppBarTitle(stringResource(R.string.settings_license)) },
@@ -70,7 +73,8 @@ fun LicenseScreen(paragraphs: List<String>, onBackClick: () -> Unit, modifier: M
                         stringResource(R.string.navigate_back),
                         onClick = onBackClick
                     )
-                }
+                },
+                scrollBehavior = scrollBehavior
             )
         }
     ) { innerPadding ->

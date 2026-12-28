@@ -23,6 +23,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -362,6 +363,8 @@ private fun DrawerContent(
     Column(Modifier.verticalScroll(rememberScrollState())) {
         DrawerItems(current, onSelect)
         if (onLockNow != null) {
+            // Apart from the places, since it goes nowhere.
+            HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
             NavigationDrawerItem(
                 label = { Text(stringResource(R.string.nav_lock_now)) },
                 selected = false,

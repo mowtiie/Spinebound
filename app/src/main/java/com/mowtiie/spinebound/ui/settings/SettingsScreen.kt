@@ -75,6 +75,7 @@ import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.components.screenMargin
+import com.mowtiie.spinebound.ui.components.toast
 import com.mowtiie.spinebound.ui.security.LocalAppLocked
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -116,10 +117,10 @@ fun SettingsScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     var choice by rememberSaveable { mutableStateOf(Choice.NONE) }
-    ScanResultSnackbar(uiState, snackbarHostState, actions.onScanResultShown)
+    ScanResultToast(uiState, actions.onScanResultShown)
     BackupSnackbar(uiState, snackbarHostState, actions.onShowAllBooksClick, actions.onBackupOutcomeShown)
-    BackupRunSnackbar(uiState.backupRunResult, snackbarHostState, actions.onBackupRunResultShown)
-    EmptiedSnackbar(uiState.isLibraryEmptied, snackbarHostState, actions.onLibraryEmptiedShown)
+    BackupRunNotice(uiState.backupRunResult, snackbarHostState, actions.onBackupRunResultShown)
+    EmptiedToast(uiState.isLibraryEmptied, actions.onLibraryEmptiedShown)
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -683,34 +684,38 @@ private fun EmptyLibraryDialogPreview() {
 }
 
 @Composable
-private fun EmptiedSnackbar(isEmptied: Boolean, hostState: SnackbarHostState, onShown: () -> Unit) {
-    val message = stringResource(R.string.settings_library_emptied)
+private fun EmptiedToast(isEmptied: Boolean, onShown: () -> Unit) {
+    val context = LocalContext.current
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(isEmptied) {
         if (!isEmptied) return@LaunchedEffect
-        hostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        context.toast(R.string.settings_library_emptied)
         currentOnShown()
     }
 }
 
 @Composable
-private fun BackupRunSnackbar(result: BackupRunResult?, hostState: SnackbarHostState, onShown: () -> Unit) {
+private fun BackupRunNotice(result: BackupRunResult?, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val context = LocalContext.current
     val resources = LocalResources.current
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(result) {
-        val message = when (result ?: return@LaunchedEffect) {
-            BackupRunResult.BACKED_UP -> R.string.settings_backup_done
-            BackupRunResult.NOTHING_TO_BACK_UP -> R.string.settings_backup_nothing
-            BackupRunResult.FOLDER_UNAVAILABLE -> R.string.settings_backup_folder_lost
-            BackupRunResult.FAILED -> R.string.settings_backup_run_failed
+        suspend fun failed(@StringRes message: Int) {
+            hostState.showSnackbar(resources.getString(message), duration = SnackbarDuration.Short)
         }
-        hostState.showSnackbar(resources.getString(message), duration = SnackbarDuration.Short)
+        when (result ?: return@LaunchedEffect) {
+            BackupRunResult.BACKED_UP -> context.toast(R.string.settings_backup_done)
+            BackupRunResult.NOTHING_TO_BACK_UP -> context.toast(R.string.settings_backup_nothing)
+            BackupRunResult.FOLDER_UNAVAILABLE -> failed(R.string.settings_backup_folder_lost)
+            BackupRunResult.FAILED -> failed(R.string.settings_backup_run_failed)
+        }
         currentOnShown()
     }
 }
 
 @Composable
-private fun ScanResultSnackbar(uiState: SettingsUiState, hostState: SnackbarHostState, onShown: () -> Unit) {
+private fun ScanResultToast(uiState: SettingsUiState, onShown: () -> Unit) {
+    val context = LocalContext.current
     val resources = LocalResources.current
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(uiState.scanResult) {
@@ -720,7 +725,7 @@ private fun ScanResultSnackbar(uiState: SettingsUiState, hostState: SnackbarHost
         } else {
             result.message(resources)
         }
-        hostState.showSnackbar(message, duration = SnackbarDuration.Short)
+        context.toast(message)
         currentOnShown()
     }
 }

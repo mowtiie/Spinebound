@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -44,6 +45,7 @@ import coil3.compose.AsyncImage
 import com.mowtiie.spinebound.R
 import com.mowtiie.spinebound.ui.components.TooltipIconButton
 import com.mowtiie.spinebound.ui.components.TooltipIconButtonStyle
+import com.mowtiie.spinebound.ui.components.toast
 import java.io.File
 
 private const val MIN_ZOOM = 1f
@@ -84,7 +86,7 @@ internal fun CoverViewer(
         val description = stringResource(R.string.details_cover_viewer, title)
         // The viewer is a window of its own, over the screen's snackbars, so it says things itself.
         val snackbarHostState = remember { SnackbarHostState() }
-        SaveResultSnackbar(saveResult, snackbarHostState, onSaveResultShown)
+        SaveResultNotice(saveResult, snackbarHostState, onSaveResultShown)
         BarIconsFollowTheme()
         Box(
             modifier = Modifier
@@ -157,14 +159,17 @@ internal fun CoverViewer(
 }
 
 @Composable
-private fun SaveResultSnackbar(result: Boolean?, hostState: SnackbarHostState, onShown: () -> Unit) {
+private fun SaveResultNotice(result: Boolean?, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val context = LocalContext.current
     val resources = LocalResources.current
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(result) {
         if (result == null) return@LaunchedEffect
-        hostState.showSnackbar(
-            resources.getString(if (result) R.string.details_cover_saved else R.string.details_cover_save_failed)
-        )
+        if (result) {
+            context.toast(R.string.details_cover_saved)
+        } else {
+            hostState.showSnackbar(resources.getString(R.string.details_cover_save_failed))
+        }
         currentOnShown()
     }
 }

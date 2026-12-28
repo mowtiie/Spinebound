@@ -49,6 +49,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -75,6 +76,7 @@ import com.mowtiie.spinebound.ui.components.TwoPanes
 import com.mowtiie.spinebound.ui.components.hasRoomForTwoPanes
 import com.mowtiie.spinebound.ui.components.isAtLeastMedium
 import com.mowtiie.spinebound.ui.components.screenMargin
+import com.mowtiie.spinebound.ui.components.toast
 import com.mowtiie.spinebound.ui.reader.BookmarkRow
 import com.mowtiie.spinebound.ui.reader.HighlightRow
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -111,7 +113,7 @@ fun NotebookScreen(uiState: NotebookUiState, actions: NotebookActions, modifier:
     }
     val snackbarHostState = remember { SnackbarHostState() }
     UndoSnackbar(uiState.removed, snackbarHostState, actions)
-    NotesSavedSnackbar(uiState.areNotesSaved, snackbarHostState, actions.onNotesNoticeShown)
+    NotesSavedNotice(uiState.areNotesSaved, snackbarHostState, actions.onNotesNoticeShown)
     // The bar stays the color of the page: the tabs under it would otherwise be the only part to lift.
     val barColors = TopAppBarDefaults.topAppBarColors(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -363,13 +365,17 @@ private fun NotesMenu(isExportable: Boolean, actions: NotebookActions) {
 }
 
 @Composable
-private fun NotesSavedSnackbar(isSaved: Boolean?, hostState: SnackbarHostState, onShown: () -> Unit) {
+private fun NotesSavedNotice(isSaved: Boolean?, hostState: SnackbarHostState, onShown: () -> Unit) {
+    val context = LocalContext.current
     val resources = LocalResources.current
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(isSaved) {
         if (isSaved == null) return@LaunchedEffect
-        val message = if (isSaved) R.string.notebook_notes_saved else R.string.notebook_notes_save_failed
-        hostState.showSnackbar(resources.getString(message))
+        if (isSaved) {
+            context.toast(R.string.notebook_notes_saved)
+        } else {
+            hostState.showSnackbar(resources.getString(R.string.notebook_notes_save_failed))
+        }
         currentOnShown()
     }
 }

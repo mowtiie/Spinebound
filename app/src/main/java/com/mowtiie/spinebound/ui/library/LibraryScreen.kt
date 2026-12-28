@@ -65,6 +65,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -93,6 +94,7 @@ import com.mowtiie.spinebound.ui.components.isAtLeastMedium
 import com.mowtiie.spinebound.ui.components.message
 import com.mowtiie.spinebound.ui.components.navigationKind
 import com.mowtiie.spinebound.ui.components.screenMargin
+import com.mowtiie.spinebound.ui.components.toast
 import com.mowtiie.spinebound.ui.components.windowSize
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
@@ -211,7 +213,7 @@ fun LibraryScreen(
     UndoRemovalSnackbar(uiState.removedIds, snackbarHostState, actions)
     UndoResetSnackbar(uiState.resetStates, snackbarHostState, actions)
     ImportSummarySnackbar(uiState.importState.summary, snackbarHostState, actions.onImportSummaryShown)
-    UpToDateSnackbar(uiState.isUpToDate, snackbarHostState, actions.onUpToDateShown)
+    UpToDateToast(uiState.isUpToDate, actions.onUpToDateShown)
     BackHandler(enabled = uiState.isSelecting, onBack = actions.onSelectionCleared)
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -709,12 +711,12 @@ private fun UndoRemovalSnackbar(removedIds: Set<Long>, hostState: SnackbarHostSt
 }
 
 @Composable
-private fun UpToDateSnackbar(isUpToDate: Boolean, hostState: SnackbarHostState, onShown: () -> Unit) {
-    val message = stringResource(R.string.library_refresh_up_to_date)
+private fun UpToDateToast(isUpToDate: Boolean, onShown: () -> Unit) {
+    val context = LocalContext.current
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(isUpToDate) {
         if (!isUpToDate) return@LaunchedEffect
-        hostState.showSnackbar(message)
+        context.toast(R.string.library_refresh_up_to_date)
         currentOnShown()
     }
 }

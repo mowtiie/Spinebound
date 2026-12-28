@@ -83,6 +83,7 @@ import com.mowtiie.spinebound.ui.components.capWidth
 import com.mowtiie.spinebound.ui.components.formatPublishedDate
 import com.mowtiie.spinebound.ui.components.screenMargin
 import com.mowtiie.spinebound.ui.components.sharedCover
+import com.mowtiie.spinebound.ui.components.toast
 import com.mowtiie.spinebound.ui.theme.LocalProgressTrack
 import com.mowtiie.spinebound.ui.theme.SpineboundTheme
 import java.text.DateFormat
@@ -126,7 +127,7 @@ fun BookDetailsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var isConfirmingRemoval by rememberSaveable { mutableStateOf(false) }
     LocateResultSnackbar(uiState.locateResult, snackbarHostState, onLocateResultShown)
-    EditSavedSnackbar(isEditSaved, snackbarHostState, onEditSavedShown)
+    EditSavedToast(isEditSaved, onEditSavedShown)
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -457,12 +458,12 @@ private fun Details(book: Book, location: String) {
 }
 
 @Composable
-private fun EditSavedSnackbar(isSaved: Boolean, hostState: SnackbarHostState, onShown: () -> Unit) {
-    val resources = LocalResources.current
+private fun EditSavedToast(isSaved: Boolean, onShown: () -> Unit) {
+    val context = LocalContext.current
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(isSaved) {
         if (!isSaved) return@LaunchedEffect
-        hostState.showSnackbar(resources.getString(R.string.details_edit_saved))
+        context.toast(R.string.details_edit_saved)
         currentOnShown()
     }
 }

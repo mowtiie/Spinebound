@@ -702,7 +702,6 @@
     <string name="settings_security">Security and privacy</string>
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_summary">Ask for this device\'s unlock to open Spinebound</string>
-    <string name="settings_app_lock_limit">App lock keeps people out of Spinebound. It does not encrypt your books, which other apps can still open, or exported backups.</string>
     <string name="settings_lock_after">Lock after</string>
     <string name="settings_block_screenshots">Block screenshots</string>
     <string name="settings_block_screenshots_summary">Also blocks screen recording and hides the app in recent apps</string>

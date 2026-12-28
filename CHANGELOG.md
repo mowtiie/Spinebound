@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Security and privacy settings no longer show the note about encryption under Block screenshots.
+- The License screen's top bar lifts as the text scrolls under it.
 - Short confirmations, such as "Details saved" or "Library emptied", show as brief pop-up messages instead of bars at the bottom of the screen.
 - The auto-scroll bar stays solid instead of fading while the page scrolls.
 - Auto-scroll speed in Reader controls is a slider with a sample that moves at that pace.

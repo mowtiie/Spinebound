@@ -246,14 +246,6 @@ private fun CategorySettings(
     if (category == SettingsCategory.LIBRARY && uiState.isScanning) {
         ScanProgress(uiState.scanProgress, Modifier.fillMaxWidth().padding(top = 8.dp))
     }
-    if (category == SettingsCategory.SECURITY) {
-        Text(
-            text = stringResource(R.string.settings_app_lock_limit),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
 }
 
 // How far along is only known while new folders are first read.
